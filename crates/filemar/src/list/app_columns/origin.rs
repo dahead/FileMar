@@ -32,13 +32,13 @@ struct OriginCell;
 impl ColumnCell for OriginCell {
     fn text(&self, cx: &mut CellCx<'_>, out: &mut String) {
         out.clear();
-        if let Some(folder) = cell_info(cx).and_then(|info| info.trash_entry(cx.item)?.original.parent()) {
+        if let Some(folder) = cell_info(cx).and_then(|info| info.trash_entry(cx.item)?.original.as_deref()?.parent()) {
             out.push_str(&folder.to_string_lossy());
         }
     }
 
     fn sort_value<'s>(&self, cx: &SortCx<'s>, item: ItemIx) -> SortValue<'s> {
-        match sort_info(cx).and_then(|(_, info)| info.trash_entry(item)?.original.parent()) {
+        match sort_info(cx).and_then(|(_, info)| info.trash_entry(item)?.original.as_deref()?.parent()) {
             Some(folder) => SortValue::Text(Path::to_string_lossy(folder)),
             None => SortValue::Missing,
         }

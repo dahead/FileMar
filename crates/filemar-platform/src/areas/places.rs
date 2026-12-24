@@ -36,7 +36,7 @@ pub trait Places: Send + Sync {
     fn disk_space(&self, path: &LocalPath) -> Option<DiskSpace>;
 }
 
-/// Mounting and unmounting volumes by the user ([`crate::Platform::volumes`]; Linux UDisks2).
+/// Mounting and unmounting volumes by the user ([`crate::Platform::volumes`]; Linux UDisks2, macOS `diskutil`).
 pub trait Volumes: Send + Sync {
     /// The volume mounted at `path` may be unmounted by the user (not the system's root).
     fn can_unmount(&self, path: &LocalPath) -> bool;

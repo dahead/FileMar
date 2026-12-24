@@ -1,12 +1,12 @@
 //! macOS implementation of the areas about programs and the process: launcher, system, shells.
 
-use super::{MacPlatform, opener, programs, pty};
+use super::{MacPlatform, applications, opener, programs, pty};
 use crate::areas::{Elevation, Launcher, Shells, System};
 use crate::common::unsupported;
 use crate::pty::{PtySize, SpawnedPty};
 use crate::types::{
-    AccentColors, AppInfo, AppsFor, Installation, LaunchRequest, Locale, ParentWindow, RunAs, Started, TrayCallback,
-    TrayHandle, TraySpec,
+    AccentColors, AppInfo, AppStart, AppsFor, Installation, LaunchRequest, Locale, ParentWindow, RunAs, Started,
+    TrayCallback, TrayHandle, TraySpec,
 };
 use crate::unix;
 use filemar_core::launch::ShellInfo;
@@ -26,16 +26,20 @@ impl Launcher for MacPlatform {
         opener::open_url(url)
     }
 
-    fn apps_for(&self, _file: AppsFor<'_>) -> Vec<AppInfo> {
-        Vec::new()
+    fn apps_for(&self, file: AppsFor<'_>) -> Vec<AppInfo> {
+        applications::apps_for(file)
     }
 
     fn folder_programs(&self) -> Vec<filemar_core::folder_apps::FolderApp> {
-        Vec::new()
+        applications::for_folders()
     }
 
-    fn open_with(&self, _path: &LocalPath, _app: Option<&AppInfo>, _parent: Option<ParentWindow>) -> io::Result<()> {
-        Err(unsupported())
+    fn open_with(&self, path: &LocalPath, app: Option<&AppInfo>, _parent: Option<ParentWindow>) -> io::Result<()> {
+        match app.map(|app| &app.start) {
+            Some(AppStart::Bundle(bundle)) => opener::open_with(path, bundle),
+            Some(AppStart::Entry(_)) => Err(unsupported()),
+            None => Err(crate::PlatformError::NoOpenWithDialog.into()),
+        }
     }
 
     fn elevation(&self) -> Option<&dyn Elevation> {

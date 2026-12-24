@@ -7,8 +7,8 @@
 //! ([`favorites_target`]).
 //!
 //! Effect rules (Explorer): nothing into one of the dragged folders, nothing into the folder the items come from
-//! (except a copy with Ctrl); Ctrl copies, Shift moves; otherwise items move within one drive and are copied to
-//! another one. Files from other programs are copied unless Shift is held: GPUI does not say which effects the source
+//! (except a copy on request); Ctrl copies, Shift moves (on a Mac Option and Cmd); otherwise items move within one drive and are copied to
+//! another one. Files from other programs are copied unless a move is asked for: GPUI does not say which effects the source
 //! allows, and a source that only offers a copy (a viewer, a mail attachment) would lose its file. Items inside a
 //! ZIP file are extracted on a worker when the drag starts and can only be copied.
 //!
@@ -21,7 +21,7 @@ use filemar_fs::listing::{ItemKind, stat_std};
 use filemar_fs::path::{Item, ItemPath, LocalPath, MountPoints, Place};
 use filemar_fs::tags::TagId;
 use filemar_fs::transfer::TransferMode;
-use filemar_platform::dnd::{DragKeys, DropEffect};
+use filemar_platform::dnd::{DropEffect, DropWish};
 use filemar_ui_base::place_label::PlaceLabel as _;
 use filemar_view::view_roles::{DraggedItem, DropTaker};
 use gpui::{
@@ -301,7 +301,7 @@ impl Drag {
         Drag::new(Load::External(paths.paths().into()), cx)
     }
 
-    /// The effect of a drop with neither Ctrl nor Shift held, into a folder on the items' drive (`same_drive`) or
+    /// The effect of a drop no key says more about, into a folder on the items' drive (`same_drive`) or
     /// on another one.
     fn plain_effect(&self, same_drive: bool) -> DropEffect {
         match self.origin() {
@@ -314,8 +314,8 @@ impl Drag {
         }
     }
 
-    /// The effect of dropping into `folder` with `keys` held.
-    pub(crate) fn effect_into(&self, folder: &Place, keys: DragKeys) -> DropEffect {
+    /// The effect of dropping into `folder` when the keys held ask for `wish`.
+    pub(crate) fn effect_into(&self, folder: &Place, wish: DropWish) -> DropEffect {
         // Only a folder on this computer or a server takes items.
         let Some(target) = folder.item_path() else { return DropEffect::None };
         if self.count() == 0 {
@@ -327,11 +327,11 @@ impl Drag {
         }
         let first = self.sources.first();
         let same_folder = first.and_then(ItemPath::parent).is_some_and(|p| p.same(&target, case));
-        // Alt or Ctrl+Shift links (Explorer), only items on this computer into a folder on it: not to items inside
-        // an archive, nor to or from a server.
+        // Links only from items on this computer into a folder on it: not to items inside an archive, nor to or from
+        // a server.
         let in_archive = self.extraction().is_some();
         let linkable = !in_archive && folder.items_local() && first.is_some_and(ItemPath::is_local);
-        if (keys.alt || (keys.ctrl && keys.shift)) && linkable {
+        if wish == DropWish::Link && linkable {
             return DropEffect::Link;
         }
         if in_archive {
@@ -339,13 +339,15 @@ impl Drag {
             return if same_folder { DropEffect::None } else { DropEffect::Copy };
         }
         if same_folder {
-            // Ctrl duplicates in place ("name - Copy"); anything else would do nothing.
-            return if keys.ctrl { DropEffect::Copy } else { DropEffect::None };
+            // A copy asked for duplicates in place ("name - Copy"); anything else would do nothing.
+            return if wish == DropWish::Copy { DropEffect::Copy } else { DropEffect::None };
         }
-        match (keys.ctrl, keys.shift) {
-            (true, _) => DropEffect::Copy,
-            (false, true) => DropEffect::Move,
-            (false, false) => self.plain_effect(first.is_some_and(|first| self.same_drive(first, &target))),
+        match wish {
+            DropWish::Copy => DropEffect::Copy,
+            DropWish::Move => DropEffect::Move,
+            DropWish::Usual | DropWish::Link => {
+                self.plain_effect(first.is_some_and(|first| self.same_drive(first, &target)))
+            }
         }
     }
 
@@ -361,9 +363,9 @@ impl Drag {
     }
 }
 
-fn keys(window: &Window) -> DragKeys {
-    let m = window.modifiers();
-    DragKeys { ctrl: m.control || m.platform, shift: m.shift, alt: m.alt }
+fn wish(window: &Window) -> DropWish {
+    let held = filemar_ui_base::keys::modifiers(&window.modifiers());
+    DropWish::of(held, filemar_ui_base::keys::keyboard())
 }
 
 /// The `on_drag` constructor for file lists: fills the drag from `source` and returns the badge that follows the
@@ -427,7 +429,7 @@ impl DropGoal {
     /// asks for a new frame with `refresh`.
     pub(crate) fn hover(&self, drag: &Drag, window: &mut Window, cx: &mut App) {
         let target = match self {
-            DropGoal::Folder(folder) => DropTarget::folder(folder, drag.effect_into(folder, keys(window))),
+            DropGoal::Folder(folder) => DropTarget::folder(folder, drag.effect_into(folder, wish(window))),
             DropGoal::Taker(taker) => DropTarget::Taker(taker.label()),
         };
         let hover = cx.default_global::<DropHover>();
@@ -636,7 +638,7 @@ fn over(
     cx: &mut App,
 ) -> gpui::StyleRefinement {
     let target = match folder {
-        Some(folder) => DropTarget::folder(folder, drag.effect_into(folder, keys(window))),
+        Some(folder) => DropTarget::folder(folder, drag.effect_into(folder, wish(window))),
         None => DropTarget::Refused,
     };
     let takes = target != DropTarget::Refused;
@@ -661,7 +663,7 @@ fn over(
 /// Runs the drop of `drag` into `folder`: a copy or move operation for the window's undo stack. ZIP items are
 /// copied from their extracted files (waiting for them in the background if the extraction is still running).
 pub(crate) fn drop_into(drag: &Drag, folder: &Place, window: &mut Window, cx: &mut App) {
-    let effect = drag.effect_into(folder, keys(window));
+    let effect = drag.effect_into(folder, wish(window));
     if drag.is_from_shelf() && effect != DropEffect::None {
         crate::shelf::remove(&drag.sources, cx);
     }
@@ -678,7 +680,7 @@ pub(crate) fn drop_into(drag: &Drag, folder: &Place, window: &mut Window, cx: &m
 }
 
 /// For `.external_drag_payload::<FileDrag>(crate::drop::external_payload)` on list rows: what GPUI hands to the
-/// system when the drag leaves the window (Wayland). ZIP items go as their extracted copies once ready.
+/// system when the drag leaves the window (Wayland, macOS). ZIP items go as their extracted copies once ready.
 pub(crate) fn external_payload(drag: &FileDrag, _: &mut Window, _: &mut App) -> Option<gpui::ExternalDragPayload> {
     let drag = drag.current()?;
     let files: Vec<Item> = match drag.prepared() {

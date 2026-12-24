@@ -4150,10 +4150,7 @@ extern "C" fn dragging_entered(
     if let Some(event) = paths.map(|paths| FileDropEvent::Entered { position, paths })
         && send_file_drop_event(window_state, event)
     {
-        if is_source_window {
-            return NSDragOperation::Move;
-        }
-        return NSDragOperation::Copy;
+        return accepted_operation(dragging_info, is_source_window);
     }
     NSDragOperation::None
 }
@@ -4167,14 +4164,32 @@ extern "C" fn dragging_updated(
     let window_state = unsafe { get_window_state(this) };
     let position = drag_event_position(&window_state, dragging_info);
     if send_file_drop_event(window_state, FileDropEvent::Pending { position }) {
-        if is_source_window {
-            NSDragOperation::Move
-        } else {
-            NSDragOperation::Copy
-        }
+        accepted_operation(dragging_info, is_source_window)
     } else {
         NSDragOperation::None
     }
+}
+
+/// The operation to answer a drag with that this window takes. AppKit narrows what the source allows by the
+/// modifier keys held (Option: copy, Command: generic, Control: link) and refuses the drop when the answer is not
+/// among it, so another allowed operation stands in for the usual one. What the drop does is up to the application.
+fn accepted_operation(dragging_info: *mut AnyObject, is_source_window: bool) -> NSDragOperation {
+    let allowed: NSDragOperation = unsafe { msg_send![dragging_info, draggingSourceOperationMask] };
+    let usual = if is_source_window {
+        NSDragOperation::Move
+    } else {
+        NSDragOperation::Copy
+    };
+    [
+        usual,
+        NSDragOperation::Copy,
+        NSDragOperation::Move,
+        NSDragOperation::Generic,
+        NSDragOperation::Link,
+    ]
+    .into_iter()
+    .find(|operation| allowed.contains(*operation))
+    .unwrap_or(NSDragOperation::None)
 }
 
 extern "C" fn dragging_exited(this: &AnyObject, _: Sel, _: *mut AnyObject) {
@@ -4222,11 +4237,11 @@ extern "C" fn dragging_session_source_operation_mask(
     _: *mut AnyObject,
     context: NSDraggingContext,
 ) -> NSDragOperation {
-    let operation = match context {
-        NSDraggingContext::OutsideApplication => NSDragOperation::Copy,
-        NSDraggingContext::WithinApplication => NSDragOperation::Copy | NSDragOperation::Move,
-        _ => NSDragOperation::Copy | NSDragOperation::Move,
-    };
+    // The target chooses, as with files dragged out of the Finder; the modifier keys narrow the choice.
+    let operation = NSDragOperation::Copy
+        | NSDragOperation::Move
+        | NSDragOperation::Generic
+        | NSDragOperation::Link;
     log::debug!(
         "dragging_session_source_operation_mask: context={}, operation={}",
         context.0,
@@ -4307,10 +4322,23 @@ fn send_file_drop_event(
         FileDropEvent::Exited | FileDropEvent::Ended => Some(false),
         _ => None,
     };
+    // AppKit reports no modifier changes to the window during a drag session.
+    let modifiers_changed = match file_drop_event {
+        FileDropEvent::Entered { .. }
+        | FileDropEvent::Pending { .. }
+        | FileDropEvent::Submit { .. } => Some(ModifiersChangedEvent {
+            modifiers: current_modifiers(),
+            capslock: current_capslock(),
+        }),
+        FileDropEvent::Exited | FileDropEvent::Ended => None,
+    };
 
     let mut lock = window_state.lock();
     if let Some(mut callback) = lock.event_callback.take() {
         drop(lock);
+        if let Some(modifiers_changed) = modifiers_changed {
+            callback(PlatformInput::ModifiersChanged(modifiers_changed));
+        }
         callback(PlatformInput::FileDrop(file_drop_event));
         let mut lock = window_state.lock();
         lock.event_callback = Some(callback);

@@ -3,7 +3,7 @@
 
 use super::desktop_entry::command_line;
 use crate::OpenFailure;
-use crate::types::AppInfo;
+use crate::types::{AppInfo, AppStart, DesktopApp};
 use crate::unix::spawn::spawn_detached;
 use filemar_core::update::HttpsUrl;
 use std::ffi::{OsStr, OsString};
@@ -29,11 +29,11 @@ pub(super) fn open(path: &Path) -> io::Result<()> {
         open_with_tool(path.as_os_str(), dir)
     };
     match super::desktop_entry::apps_for(path).into_iter().next() {
-        Some(app) => match open_with(path, &app) {
+        Some(AppInfo { name, start: AppStart::Entry(app), .. }) => match start_entry(path, &name, &app) {
             Err(_) if !app.terminal => open_by_tool(),
             result => result,
         },
-        None => open_by_tool(),
+        Some(AppInfo { start: AppStart::Bundle(_), .. }) | None => open_by_tool(),
     }
 }
 
@@ -88,13 +88,21 @@ pub(super) fn launch(program: &OsStr, args: &[OsString], dir: Option<&Path>) -> 
 }
 
 pub(super) fn open_with(path: &Path, app: &AppInfo) -> io::Result<()> {
+    match &app.start {
+        AppStart::Entry(entry) => start_entry(path, &app.name, entry),
+        AppStart::Bundle(_) => Err(crate::common::unsupported()),
+    }
+}
+
+/// Starts the application `app`, called `name`, with `path`.
+fn start_entry(path: &Path, name: &str, app: &DesktopApp) -> io::Result<()> {
     let terminal = match app.terminal {
         true => Some(
             super::terminal::run_prefix().ok_or_else(|| io::Error::from(crate::PlatformError::NoTerminalEmulator))?,
         ),
         false => None,
     };
-    let args = command_line(app, path, terminal);
+    let args = command_line(name, app, path, terminal);
     let (program, rest): (&OsString, _) =
         args.split_first().ok_or_else(|| io::Error::from(crate::PlatformError::DesktopEntryNoCommand))?;
     spawn_detached(program, rest, path.parent())

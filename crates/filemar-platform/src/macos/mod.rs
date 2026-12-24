@@ -1,21 +1,31 @@
 //! macOS implementation of the [`Platform`] trait: listing folders, places, opening files and starting programs, the
-//! embedded shells and videos through an installed `ffmpeg`. Tags, system icons, the clipboard, reading the trash,
-//! ejecting, network drives, the menu bar icon and starting at login are not built yet and answer "not supported".
+//! embedded shells, videos through an installed `ffmpeg`, and what the Finder shares: tags, icons, thumbnails, the
+//! clipboard, the trash and volumes. Network drives, the menu bar icon and starting at login are not built yet and
+//! answer "not supported".
 
 mod accounts;
+mod applications;
 mod areas_files;
 mod areas_programs;
+mod clipboard;
 mod content_copy;
 mod dir_reader;
 mod ffmpeg_host;
+mod file_url;
+mod icons;
 mod locations;
 mod mounts;
 mod opener;
+mod origins;
+mod pixels;
+mod plist;
 mod programs;
 mod pty;
 pub(crate) mod sockets;
 mod tags;
+mod thumbnails;
 mod trash;
+mod volumes;
 
 use crate::areas::Platform;
 use crate::types::Capabilities;
@@ -65,7 +75,7 @@ impl Platform for MacPlatform {
     }
 
     fn tags(&self) -> Arc<dyn filemar_core::tags::TagStore> {
-        Arc::new(tags::NoTags)
+        Arc::new(tags::FinderTags)
     }
 
     fn trash_bin(&self) -> &dyn crate::areas::TrashBin {
@@ -109,7 +119,7 @@ impl Platform for MacPlatform {
     }
 
     fn volumes(&self) -> Option<&dyn crate::areas::Volumes> {
-        None
+        Some(self)
     }
 
     fn previews(&self) -> Option<&dyn crate::areas::Previews> {

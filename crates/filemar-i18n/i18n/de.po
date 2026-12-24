@@ -4555,6 +4555,9 @@ msgstr "In filemar öffnen"
 msgid "platform.original_location_taken"
 msgstr "Der ursprüngliche Ort ist belegt"
 
+msgid "platform.original_location_unknown"
+msgstr "Der ursprüngliche Ort ist nicht bekannt; stattdessen aus dem Papierkorb ziehen"
+
 msgid "platform.pasted_files_cannot_written"
 msgstr "Die eingefügten Dateien können nicht geschrieben werden: {}"
 

@@ -10,6 +10,11 @@ pub fn keyboard() -> Keyboard {
     filemar_platform::current().capabilities().os.keyboard()
 }
 
+/// The modifiers GPUI reports held, as the app's.
+pub fn modifiers(held: &gpui::Modifiers) -> Modifiers {
+    Modifiers { ctrl: held.control, alt: held.alt, shift: held.shift, cmd: held.platform }
+}
+
 /// A key value read from a GPUI keystroke.
 pub trait Pressed: Sized {
     /// The value `keystroke` stands for (`None` for keys the app never reacts to).
@@ -30,7 +35,7 @@ impl Pressed for KeyboardShortcut {
         if m.platform && keyboard() == Keyboard::Pc {
             return None;
         }
-        let mut modifiers = Modifiers { ctrl: m.control, alt: m.alt, shift: m.shift, cmd: m.platform };
+        let mut modifiers = modifiers(&m);
         let key = match Key::from_name(&keystroke.key)? {
             Key::Equals if modifiers.shift => {
                 modifiers.shift = false;

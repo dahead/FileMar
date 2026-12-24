@@ -4555,6 +4555,9 @@ msgstr "Open in filemar"
 msgid "platform.original_location_taken"
 msgstr "The original location is taken"
 
+msgid "platform.original_location_unknown"
+msgstr "Its original location is not known; drag it out of the trash instead"
+
 msgid "platform.pasted_files_cannot_written"
 msgstr "The pasted files cannot be written: {}"
 

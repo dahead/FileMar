@@ -13,8 +13,11 @@ filemar-fs.workspace = true
 filemar-i18n.workspace = true
 dirs = "7.0.0"
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "bmp", "webp", "ico", "tiff"] }
-trash = "5.3.0"
 raw-window-handle = "0.6.2"
+
+# macOS' trash is filled and read without it.
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+trash = "5.3.0"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62.2", features = [
@@ -80,6 +83,15 @@ x11rb = "0.14.0"
 # The mount table, user and group names and the user at the other end of a socket, which `rustix` lacks on macOS.
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = "0.2.191"
+# The Finder's side of the system: icons, tags, pasteboard, trash, volumes, Quick Look.
+block2 = "0.6.2"
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSGraphicsContext", "NSImage", "NSImageRep", "NSPasteboard", "NSPasteboardItem", "NSWorkspace", "objc2-core-foundation", "objc2-core-graphics", "objc2-uniform-type-identifiers"] }
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFCGTypes"] }
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGBitmapContext", "CGColorSpace", "CGContext", "CGImage"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "block2", "NSArray", "NSData", "NSDate", "NSDictionary", "NSEnumerator", "NSError", "NSFileManager", "NSGeometry", "NSNotification", "NSOperation", "NSPropertyList", "NSString", "NSURL", "NSValue"] }
+objc2-quick-look-thumbnailing = { version = "0.3.2", default-features = false, features = ["std", "bitflags", "block2", "objc2-core-foundation", "objc2-core-graphics", "QLThumbnailGenerationRequest", "QLThumbnailGenerator", "QLThumbnailRepresentation"] }
+objc2-uniform-type-identifiers = { version = "0.3.2", default-features = false, features = ["std", "UTCoreTypes", "UTType"] }
 
 [lints]
 workspace = true

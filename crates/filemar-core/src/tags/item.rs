@@ -11,8 +11,13 @@ impl ItemTags {
     /// The tags of a stored value: names separated by commas. Names that are no valid [`TagName`] and repeated
     /// ones are left out.
     pub fn parse(stored: &str) -> ItemTags {
+        ItemTags::of(stored.split(',').filter_map(|n| TagName::parse(n).ok()))
+    }
+
+    /// The tags named `given`, repeated ones left out.
+    pub fn of(given: impl IntoIterator<Item = TagName>) -> ItemTags {
         let mut names: Vec<TagName> = Vec::new();
-        for name in stored.split(',').filter_map(|n| TagName::parse(n).ok()) {
+        for name in given {
             if !names.contains(&name) {
                 names.push(name);
             }

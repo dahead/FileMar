@@ -28,7 +28,10 @@ impl FileList {
             .sel()
             .in_order(self.core.shown().view())
             .filter_map(|i| self.trash_entry(i))
-            .map(|e| SelectedTrash { id: e.id.clone(), original: e.original.clone() })
+            .map(|e| SelectedTrash {
+                id: e.id.clone(),
+                shown: e.original.clone().unwrap_or_else(|| e.name.clone().into()),
+            })
             .collect()
     }
 }
@@ -36,6 +39,6 @@ impl FileList {
 /// A selected item of the trash.
 pub(crate) struct SelectedTrash {
     pub(crate) id: TrashId,
-    /// Where it was before it was deleted (what the card of deleting it for good names).
-    pub(crate) original: PathBuf,
+    /// What the card of deleting it for good names: where it was before it was deleted, else its name.
+    pub(crate) shown: PathBuf,
 }

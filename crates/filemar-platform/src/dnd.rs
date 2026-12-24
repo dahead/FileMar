@@ -4,6 +4,7 @@
 //! where GPUI cannot ([`crate::WindowChrome::start_file_drag`], Windows) and lets GPUI's drop target take virtual files
 //! ([`crate::WindowChrome::accept_virtual_files`]).
 
+use filemar_core::keys::{Keyboard, Modifiers};
 use std::sync::Arc;
 
 /// What a drop does with the files.
@@ -30,12 +31,32 @@ impl DropEffects {
     pub const COPY_MOVE: DropEffects = DropEffects { copy: true, move_: true, link: false };
 }
 
-/// Modifier keys held during a drag.
+/// What the user asks a drop for with the modifier keys held.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct DragKeys {
-    pub ctrl: bool,
-    pub shift: bool,
-    pub alt: bool,
+pub enum DropWish {
+    /// No key says: what fits the items and the folder.
+    #[default]
+    Usual,
+    Copy,
+    Move,
+    Link,
+}
+
+impl DropWish {
+    /// The wish `held` means on `keyboard`: as in Explorer (Ctrl copies, Shift moves, Alt or both link) or as in the
+    /// Finder (Option copies, Cmd moves, both link).
+    pub fn of(held: Modifiers, keyboard: Keyboard) -> DropWish {
+        let (copy, move_, link) = match keyboard {
+            Keyboard::Pc => (held.ctrl, held.shift, held.alt || (held.ctrl && held.shift)),
+            Keyboard::Mac => (held.alt, held.cmd, held.alt && held.cmd),
+        };
+        match (link, copy, move_) {
+            (true, _, _) => DropWish::Link,
+            (false, true, _) => DropWish::Copy,
+            (false, false, true) => DropWish::Move,
+            (false, false, false) => DropWish::Usual,
+        }
+    }
 }
 
 /// Called (on any thread) when a drag out of filemar ended, with what the target did ([`DropEffect::None`]:

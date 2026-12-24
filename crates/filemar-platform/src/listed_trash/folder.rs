@@ -3,7 +3,7 @@
 //! path of its content inside the trash (from [`crate::TrashBin::trash_content`]), so it can be opened, previewed
 //! and copied out like any file.
 
-use crate::common::trash::cause;
+use super::delete::cause;
 use crate::types::{PurgeScope, TrashEntry, TrashId, TrashPurged, TrashRestored};
 use filemar_fs::time::Timestamp;
 use filemar_fs::transfer::{OpCause, OpError};
@@ -25,7 +25,7 @@ pub(crate) fn list(content: &dyn Fn(&TrashId) -> std::path::PathBuf) -> io::Resu
             let meta = real.symlink_metadata().ok();
             let is_dir = meta.as_ref().is_some_and(std::fs::Metadata::is_dir);
             TrashEntry {
-                original,
+                original: Some(original),
                 size: meta.filter(|_| !is_dir).map_or(0, |m| m.len()),
                 is_dir,
                 real,

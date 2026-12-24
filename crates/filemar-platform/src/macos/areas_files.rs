@@ -1,7 +1,7 @@
 //! macOS implementation of the areas about files and places: trash, icons, clipboard, items, places, network.
 
 use super::trash::FileManagerTrash;
-use super::{MacPlatform, accounts, locations};
+use super::{MacPlatform, accounts, clipboard, icons, locations, thumbnails, trash, volumes};
 use crate::areas::{Clipboard, Icons, Items, Network, Places, Platform, TrashBin};
 use crate::common::{cloud_clients, unsupported};
 use crate::types::{
@@ -12,7 +12,7 @@ use crate::unix::{details, ssh_agent};
 use filemar_fs::cache_folder::CacheFolder;
 use filemar_fs::listing::{Attrs, Ext, FileType, ItemKind, UnixMode};
 use filemar_fs::path::{DriveLetter, LocalPath};
-use filemar_fs::transfer::{OpError, Trash, TrashRoom};
+use filemar_fs::transfer::{Trash, TrashRoom};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -32,51 +32,46 @@ impl TrashBin for MacPlatform {
     }
 
     fn trash_items(&self) -> io::Result<Vec<TrashEntry>> {
-        Err(unsupported())
+        trash::list()
     }
 
     fn trash_restore_each(&self, ids: &[TrashId], each: &mut dyn FnMut(usize, TrashRestored) -> bool) {
-        for i in 0..ids.len() {
-            if !each(i, TrashRestored::Failed(OpError::whole(unsupported()))) {
-                return;
-            }
-        }
+        trash::restore_each(ids, each);
     }
 
-    fn trash_purge_each(&self, _scope: &PurgeScope, _each: &mut dyn FnMut(TrashPurged) -> bool) -> io::Result<()> {
-        Err(unsupported())
+    fn trash_purge_each(&self, scope: &PurgeScope, each: &mut dyn FnMut(TrashPurged) -> bool) -> io::Result<()> {
+        trash::purge_each(scope, each)
     }
 }
 
-/// No icons of the system's yet: filemar draws its own.
 impl Icons for MacPlatform {
-    fn type_icon(&self, _ty: &FileType, _size: u32) -> Option<Image> {
-        None
+    fn type_icon(&self, ty: &FileType, size: u32) -> Option<Image> {
+        icons::type_icon(ty, size)
     }
 
-    fn needs_item_icon(&self, _ext: Option<&Ext>, _kind: ItemKind, _attrs: Attrs) -> bool {
-        false
+    fn needs_item_icon(&self, ext: Option<&Ext>, kind: ItemKind, _attrs: Attrs) -> bool {
+        icons::has_own(ext, kind)
     }
 
-    fn item_icon(&self, _path: &LocalPath, _size: u32) -> Option<Image> {
-        None
+    fn item_icon(&self, path: &LocalPath, size: u32) -> Option<Image> {
+        icons::item_icon(path, size)
     }
 
-    fn program_icon(&self, _program: &str, _size: u32) -> Option<Image> {
-        None
+    fn program_icon(&self, program: &str, size: u32) -> Option<Image> {
+        icons::program_icon(program, size)
     }
 
-    fn place_icon(&self, _place: PlaceIcon, _path: &Path, _size: u32) -> Option<Image> {
-        None
+    fn place_icon(&self, place: PlaceIcon, path: &Path, size: u32) -> Option<Image> {
+        icons::place_icon(place, path, size)
     }
 
-    fn type_name(&self, _ty: &FileType) -> Option<String> {
-        None
+    fn type_name(&self, ty: &FileType) -> Option<String> {
+        icons::type_name(ty)
     }
 
-    /// Of images only, which filemar decodes itself.
+    /// Images Quick Look has nothing for filemar decodes itself.
     fn thumbnail(&self, path: &LocalPath, size: u32) -> Option<Image> {
-        crate::common::image_thumbnail(path, size)
+        thumbnails::thumbnail(path, size).or_else(|| crate::common::image_thumbnail(path, size))
     }
 
     fn thumbnail_cache(&self) -> Option<CacheFolder> {
@@ -85,12 +80,12 @@ impl Icons for MacPlatform {
 }
 
 impl Clipboard for MacPlatform {
-    fn set_clipboard_files(&self, _paths: &[PathBuf], _intent: ClipboardIntent) -> io::Result<()> {
-        Err(unsupported())
+    fn set_clipboard_files(&self, paths: &[PathBuf], intent: ClipboardIntent) -> io::Result<()> {
+        clipboard::set_files(paths, intent)
     }
 
     fn clipboard_files(&self) -> io::Result<Option<ClipboardFiles>> {
-        Err(unsupported())
+        Ok(clipboard::files())
     }
 }
 
@@ -113,8 +108,12 @@ impl Items for MacPlatform {
 }
 
 impl Places for MacPlatform {
-    fn eject(&self, _path: &Path) -> io::Result<()> {
-        Err(unsupported())
+    fn eject(&self, path: &Path) -> io::Result<()> {
+        volumes::eject(path)
+    }
+
+    fn watch_volumes(&self, changed: Box<dyn Fn() + Send>) {
+        volumes::watch(changed);
     }
 
     /// Explorer's names lead nowhere here.

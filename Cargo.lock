@@ -1911,6 +1911,7 @@ version = "0.1.25-alpha"
 name = "filemar-platform"
 version = "0.1.25-alpha"
 dependencies = [
+ "block2 0.6.2",
  "dirs 7.0.0",
  "filemar-core",
  "filemar-fs",
@@ -1920,6 +1921,13 @@ dependencies = [
  "ksni",
  "libc",
  "md-5",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation 0.3.2",
+ "objc2-quick-look-thumbnailing",
+ "objc2-uniform-type-identifiers",
  "percent-encoding",
  "png",
  "raw-window-handle",
@@ -4594,6 +4602,7 @@ dependencies = [
  "block2 0.6.2",
  "objc2 0.6.5",
  "objc2-core-foundation",
+ "objc2-core-graphics",
  "objc2-foundation 0.3.2",
  "objc2-quartz-core 0.3.2",
  "objc2-uniform-type-identifiers",
@@ -4815,6 +4824,20 @@ dependencies = [
  "objc2-core-graphics",
  "objc2-foundation 0.3.2",
  "objc2-metal 0.3.2",
+]
+
+[[package]]
+name = "objc2-quick-look-thumbnailing"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ac8e00da1ca87ffe3ea8d20981026f013df91072a140432f0f88da9a356d9b3c"
+dependencies = [
+ "bitflags 2.13.2",
+ "block2 0.6.2",
+ "objc2 0.6.5",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation 0.3.2",
 ]
 
 [[package]]

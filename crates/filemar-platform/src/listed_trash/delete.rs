@@ -1,5 +1,4 @@
 //! Moving items to the system's trash through the `trash` crate, which hides the differences between the systems.
-//! Listing and restoring what lies there is not part of it, as the crate can do that on some systems only.
 
 use filemar_fs::transfer::{OpCause, OpError};
 use std::path::PathBuf;

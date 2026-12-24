@@ -1,5 +1,5 @@
-//! "Open with …" where the system has no dialog of its own (Linux): the applications that can open the file (from
-//! the desktop entries, read on a worker), the default one first and selected; Up/Down choose, Enter or a double
+//! "Open with …" where the system has no dialog of its own (Linux, macOS): the applications that can open the file
+//! (read on a worker), the default one first and selected; Up/Down choose, Enter or a double
 //! click opens, Esc cancels.
 
 use super::base::DialogEvent;

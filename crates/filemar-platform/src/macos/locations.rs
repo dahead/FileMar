@@ -1,10 +1,13 @@
 //! Sidebar locations on macOS: the home folder with the user folders in it, and the mounted volumes the Finder shows.
 //! Nothing here touches a network server.
 
+use super::file_url;
 use super::mounts::{self, Mount};
 use crate::LocationName;
 use crate::types::{DevicePath, DiskSpace, Location, LocationGroup, LocationKind, NetworkSource};
 use filemar_fs::path::LocalPath;
+use objc2::rc::autoreleasepool;
+use objc2_foundation::{NSURLVolumeIsEjectableKey, NSURLVolumeIsInternalKey, NSURLVolumeIsRemovableKey};
 use std::path::{Path, PathBuf};
 
 /// Where volumes are mounted; the volume the system started from has a link to `/` there, named like it.
@@ -57,11 +60,33 @@ fn location(mount: Mount) -> Location {
             ..Location::new(name, path, LocationGroup::Network, kind)
         };
     }
-    let kind = if mount.is_optical() { LocationKind::OpticalDrive } else { LocationKind::FixedDrive };
+    let kind = if mount.is_optical() {
+        LocationKind::OpticalDrive
+    } else if removable(&mount) {
+        LocationKind::RemovableDrive
+    } else {
+        LocationKind::FixedDrive
+    };
     Location {
         device: DevicePath::of_mount_source(&mount.source),
         ..Location::new(name, path, LocationGroup::Drives, kind)
     }
+}
+
+/// A volume the Finder offers to eject: on an external disk, a card or a disk image.
+fn removable(mount: &Mount) -> bool {
+    if mount.is_root() {
+        return false;
+    }
+    autoreleasepool(|_| {
+        let Ok(url) = file_url::of(&mount.point) else { return false };
+        // SAFETY: constants of the framework.
+        let (ejectable, removable, internal) =
+            unsafe { (NSURLVolumeIsEjectableKey, NSURLVolumeIsRemovableKey, NSURLVolumeIsInternalKey) };
+        file_url::flag(&url, ejectable) == Some(true)
+            || file_url::flag(&url, removable) == Some(true)
+            || file_url::flag(&url, internal) == Some(false)
+    })
 }
 
 /// The name of the volume the system started from ("Macintosh HD").

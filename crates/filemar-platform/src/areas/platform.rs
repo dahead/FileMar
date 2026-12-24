@@ -40,7 +40,7 @@ pub trait Platform: Send + Sync {
     fn shells(&self) -> &dyn Shells;
     /// Decoding videos for the video folder view: facts, stills and playback (worker threads).
     fn videos(&self) -> &dyn Videos;
-    /// Mounting and unmounting volumes (Linux UDisks2); `None` where the user cannot.
+    /// Mounting and unmounting volumes (Linux UDisks2, macOS `diskutil`); `None` where the user cannot.
     fn volumes(&self) -> Option<&dyn Volumes>;
     /// The system's preview handlers (Windows); `None` where it has none.
     fn previews(&self) -> Option<&dyn Previews>;

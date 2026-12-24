@@ -1,5 +1,5 @@
 //! Dragging files out of the window. GPUI hands a drag that leaves the window to the system itself where its
-//! backend can (Wayland, through `external_drag_payload` on the list rows: `crate::drop::external_payload`);
+//! backend can (Wayland and macOS, through `external_drag_payload` on the list rows: `crate::drop::external_payload`);
 //! elsewhere (Windows) the window watches the drag and passes it to `WindowChrome::start_file_drag` when the pointer
 //! leaves. X11 cannot drag files out yet. Drops into filemar are GPUI's (`crate::drop`); what a drop does in the
 //! window it lands in is [`WindowDrops`].

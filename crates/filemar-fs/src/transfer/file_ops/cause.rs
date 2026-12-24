@@ -99,6 +99,8 @@ pub enum OpCause {
     OriginalNameTaken,
     /// Restoring from the trash: another item is at the original place.
     OriginalPlaceTaken,
+    /// Restoring from the trash: nothing says where the item was.
+    OriginalPlaceUnknown,
     NotFoundInTrash,
     NotInTrash,
     /// A file is no longer as it was compared.
@@ -167,6 +169,7 @@ impl fmt::Display for OpCause {
             }
             OpCause::OriginalNameTaken => t("ops.original_name_taken"),
             OpCause::OriginalPlaceTaken => t("platform.original_location_taken"),
+            OpCause::OriginalPlaceUnknown => t("platform.original_location_unknown"),
             OpCause::NotFoundInTrash => t("platform.not_found_trash"),
             OpCause::NotInTrash => t("ops.not_trash"),
             OpCause::ChangedSince => t("compare.changed_since"),

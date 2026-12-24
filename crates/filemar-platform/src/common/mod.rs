@@ -13,7 +13,6 @@ pub(crate) mod programs;
 pub(crate) mod storyboard_cache;
 pub(crate) mod temp_dir;
 pub(crate) mod thumbnail;
-pub(crate) mod trash;
 pub(crate) mod virtual_folders;
 
 pub use error::PlatformError;

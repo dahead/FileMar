@@ -249,16 +249,31 @@ impl std::fmt::Display for DesktopId {
     }
 }
 
-/// An application that can open a file (Linux desktop entry).
+/// An application that can open a file.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AppInfo {
-    pub id: DesktopId,
     pub name: String,
+    /// The default application for this file type.
+    pub is_default: bool,
+    pub start: AppStart,
+}
+
+/// How the system starts an application with a file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AppStart {
+    /// By the command line of its desktop entry (Linux).
+    Entry(DesktopApp),
+    /// By its application folder, `/Applications/Preview.app` (macOS).
+    Bundle(PathBuf),
+}
+
+/// What a desktop entry says about starting its application (Linux).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DesktopApp {
+    pub id: DesktopId,
     /// The `Exec` value with its field codes.
     pub exec: crate::common::ExecLine<crate::common::FieldCode>,
     pub icon: Option<String>,
-    /// The default application for this file type.
-    pub is_default: bool,
     /// Runs in a terminal (desktop entry `Terminal=true`: vim, htop); started inside the desktop's terminal.
     pub terminal: bool,
 }
@@ -665,7 +680,6 @@ pub struct Installation {
 pub struct TrashId(std::ffi::OsString);
 
 impl TrashId {
-    #[cfg_attr(target_os = "macos", expect(dead_code, reason = "macOS' trash is not listed yet"))]
     pub(crate) fn new(id: std::ffi::OsString) -> Self {
         TrashId(id)
     }
@@ -689,8 +703,8 @@ pub struct TrashEntry {
     pub id: TrashId,
     /// Its name before it was deleted.
     pub name: std::ffi::OsString,
-    /// Where it was (full path).
-    pub original: PathBuf,
+    /// Where it was (full path); `None` where the trash does not say (macOS: deleted by another program).
+    pub original: Option<PathBuf>,
     /// Its content inside the trash (open, preview, copy out).
     pub real: filemar_fs::path::LocalPath,
     /// When it was deleted.

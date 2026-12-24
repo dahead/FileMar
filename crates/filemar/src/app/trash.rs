@@ -35,7 +35,7 @@ pub(super) fn run(cmd: Cmd, wcx: &mut WinCx<'_, '_>) -> bool {
         Cmd::Delete | Cmd::DeletePermanently if in_trash && wcx.read.pane_row().is_none() => {
             let selected = list.map(|l| l.read(cx).selected_trash()).unwrap_or_default();
             if !selected.is_empty() {
-                let (ids, names) = selected.into_iter().map(|s| (s.id, s.original)).unzip();
+                let (ids, names) = selected.into_iter().map(|s| (s.id, s.shown)).unzip();
                 confirm_purge(PurgeScope::Items(ids), names, wcx);
             }
         }
@@ -60,7 +60,7 @@ pub(super) fn enabled(cmd: Cmd, read: WinRead<'_>, cx: &App) -> Option<bool> {
     })
 }
 
-/// Deletes the trash items `scope` names (`names`: their original paths) for good, after asking unless the setting
+/// Deletes the trash items `scope` names (`names`: their original paths, or names where these are unknown) for good, after asking unless the setting
 /// "Confirm before deleting permanently" is off.
 pub(super) fn confirm_purge(scope: PurgeScope, names: Vec<PathBuf>, wcx: &mut WinCx<'_, '_>) {
     let trash = t(filemar_platform::current().capabilities().trash_name.label());

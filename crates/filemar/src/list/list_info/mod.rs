@@ -220,7 +220,7 @@ impl<'a> ListInfo<'a> {
         out.clear();
         match self.spot(i) {
             Spot::Trash(entry) => {
-                if let Some(parent) = entry.original.parent() {
+                if let Some(parent) = entry.original.as_deref().and_then(std::path::Path::parent) {
                     out.push_str(&parent.to_string_lossy());
                 }
             }

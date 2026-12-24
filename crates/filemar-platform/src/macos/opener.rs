@@ -9,7 +9,9 @@ use std::io;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-const OPEN: &str = "/usr/bin/open";
+pub(super) const OPEN: &str = "/usr/bin/open";
+/// The option of `open` that names the application to open something with.
+pub(super) const WITH_APPLICATION: &str = "-a";
 /// The terminal every Mac has.
 const TERMINAL: &str = "Terminal";
 
@@ -28,7 +30,12 @@ pub(super) fn open_url(url: &HttpsUrl) -> io::Result<()> {
 
 /// Opens a terminal window in the folder `dir`.
 pub(super) fn open_terminal(dir: &Path) -> io::Result<()> {
-    start_open(&["-a", TERMINAL], dir.as_os_str())
+    open_with(dir, Path::new(TERMINAL))
+}
+
+/// Opens `path` with the application `app` (its folder, or its name alone).
+pub(super) fn open_with(path: &Path, app: &Path) -> io::Result<()> {
+    start_open(&[OsStr::new(WITH_APPLICATION), app.as_os_str()], path.as_os_str())
 }
 
 /// Starts `program` with `args` in `dir` (`None`: filemar's own); what cannot be started without arguments (a
@@ -44,7 +51,7 @@ pub(super) fn launch(program: &OsStr, args: &[OsString], dir: Option<&Path>) -> 
 
 /// Runs `open` with `options` for `what` (a path or an address). Whether it found an application shows only in its
 /// exit code, after this call returned: a failure is reported to the user then.
-fn start_open(options: &[&str], what: &OsStr) -> io::Result<()> {
+fn start_open(options: &[&OsStr], what: &OsStr) -> io::Result<()> {
     let mut command = Command::new(OPEN);
     command.args(options).arg(what).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     let mut child = command.spawn()?;

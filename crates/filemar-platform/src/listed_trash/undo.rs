@@ -2,7 +2,7 @@
 //! that came from a path goes back there. On Windows the `trash` crate initializes COM single-threaded (STA) per
 //! thread; the other COM users of this crate use the same model.
 
-use crate::common::trash::{cause, delete};
+use super::delete::{cause, delete};
 use filemar_fs::path::PathCase;
 use filemar_fs::transfer::{OpCause, OpError, Trash};
 use std::collections::HashMap;

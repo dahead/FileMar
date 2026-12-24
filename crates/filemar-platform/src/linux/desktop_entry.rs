@@ -6,7 +6,7 @@
 use super::mime::{MimeDb, MimeType, UNKNOWN};
 use super::xdg;
 use crate::common::{ExecLine, FieldCode};
-use crate::types::{AppInfo, DesktopId};
+use crate::types::{AppInfo, AppStart, DesktopApp, DesktopId};
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
@@ -303,17 +303,18 @@ fn read_apps(db: &MimeDb, mime: &MimeType, sources: &Sources) -> Vec<AppInfo> {
         let Some(entry) = find_desktop_file(&id).and_then(|p| DesktopEntry::load(&p)) else { continue };
         let (Some(exec), false) = (entry.exec, entry.hidden) else { continue };
         let is_default = apps.is_empty();
-        apps.push(AppInfo { id, name: entry.name, exec, icon: entry.icon, is_default, terminal: entry.terminal });
+        let start = AppStart::Entry(DesktopApp { id, exec, icon: entry.icon, terminal: entry.terminal });
+        apps.push(AppInfo { name: entry.name, is_default, start });
     }
     apps
 }
 
-/// Command line for starting `app` with `file`: field codes expanded (also inside an argument, `--file=%f`), the
+/// Command line for starting `app`, called `name`, with `file`: field codes expanded (also inside an argument, `--file=%f`), the
 /// file appended if the entry has none; an entry with `Terminal=true` runs inside `terminal` (the desktop's
 /// terminal with its option for a command to run, [`super::terminal::run_prefix`]). A code inside a quoted command
 /// string (`sh -c "convert %f out.png"`) expands shell-quoted, as in GLib, so a file name cannot add commands.
 /// The arguments are built from bytes, so a file name that is no UTF-8 reaches the program unchanged.
-pub(super) fn command_line(app: &AppInfo, file: &Path, terminal: Option<Vec<String>>) -> Vec<OsString> {
+pub(super) fn command_line(name: &str, app: &DesktopApp, file: &Path, terminal: Option<Vec<String>>) -> Vec<OsString> {
     let path = file.as_os_str().as_bytes();
     let uri = xdg::file_uri(file);
     let mut result: Vec<OsString> =
@@ -328,7 +329,7 @@ pub(super) fn command_line(app: &AppInfo, file: &Path, terminal: Option<Vec<Stri
         let value = |code| match code {
             FieldCode::File | FieldCode::Files => Some(Cow::Borrowed(path)),
             FieldCode::Url | FieldCode::Urls => Some(Cow::Borrowed(uri.as_bytes())),
-            FieldCode::Name => Some(Cow::Borrowed(app.name.as_bytes())),
+            FieldCode::Name => Some(Cow::Borrowed(name.as_bytes())),
             // The icon only as an argument of its own.
             FieldCode::Icon => None,
         };
