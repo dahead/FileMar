@@ -126,11 +126,27 @@ pub enum Os {
 }
 
 impl Os {
-    /// How paths are written here.
-    pub fn path_style(self) -> filemar_core::copy_path::PathStyle {
+    /// The address of a share as it is typed here, the example in an empty address field.
+    pub fn share_example(self) -> &'static str {
         match self {
-            Os::Linux => filemar_core::copy_path::PathStyle::Unix,
-            Os::Windows => filemar_core::copy_path::PathStyle::Windows,
+            Os::Linux => "smb://server/share",
+            Os::Windows => r"\\server\share",
+        }
+    }
+
+    /// A folder of the user's as it is typed here, the example in an empty folder field.
+    pub fn folder_example(self) -> &'static str {
+        match self {
+            Os::Linux => "/home/me/site",
+            Os::Windows => r"C:\Users\me\site",
+        }
+    }
+
+    /// Where to get rsync when it is missing, a message id.
+    pub fn rsync_source(self) -> &'static str {
+        match self {
+            Os::Linux => filemar_i18n::tr_mark!("prefs.rsync_get_linux"),
+            Os::Windows => filemar_i18n::tr_mark!("prefs.rsync_get_windows"),
         }
     }
 

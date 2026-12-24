@@ -10,7 +10,6 @@
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::dropdown::{DropdownSlot, dropdown, value_entries};
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
-use filemar_core::copy_path::PathStyle;
 use filemar_core::keys::Key;
 use filemar_fs::path::{DriveLetter, Place};
 use filemar_fs::server::Secret;
@@ -146,11 +145,7 @@ impl ConnectServer {
         };
         let platform = filemar_platform::current();
         let letters = platform.network().free_drive_letters();
-        let example = match platform.capabilities().os.path_style() {
-            PathStyle::Windows => r"\\server\share",
-            PathStyle::Unix => "smb://server/share",
-        };
-        let address_field = field(example, false, window, cx);
+        let address_field = field(platform.capabilities().os.share_example(), false, window, cx);
         address_field.update(cx, |a, cx| {
             a.set_text(address, cx);
             a.select_all(cx);

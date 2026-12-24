@@ -8,7 +8,6 @@ use crate::dialogs::DialogMode;
 use crate::network::NetworkMonitor;
 use crate::widgets::{self, InputEvent, TextInput, controls, modal};
 use filemar_core::cloud::{Direction, DryRun, SyncFailure, SyncPair, SyncPairId};
-use filemar_core::copy_path::PathStyle;
 use filemar_core::keys::Key;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
@@ -101,10 +100,7 @@ impl SyncPairDialog {
         let excludes = pair.excludes.join("\n");
         let local_text = pair.local.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
         let remote_text = pair.remote.as_ref().map(ToString::to_string).unwrap_or_default();
-        let example_local = match filemar_platform::current().capabilities().os.path_style() {
-            PathStyle::Windows => r"C:\Users\me\site",
-            PathStyle::Unix => "/home/me/site",
-        };
+        let example_local = filemar_platform::current().capabilities().os.folder_example();
         Self {
             id: pair.id,
             name: field(&pair.name, t("cloud.pair_name_placeholder"), 1, window, cx),
