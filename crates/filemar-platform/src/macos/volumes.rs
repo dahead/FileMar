@@ -49,7 +49,7 @@ impl Volumes for MacPlatform {
 
     fn mount(&self, device: &DevicePath) -> io::Result<LocalPath> {
         diskutil(&[OsStr::new("mount"), device.as_path().as_os_str()])?;
-        let mounted = |mount: &Mount| DevicePath::of_mount_source(&mount.source).as_ref() == Some(device);
+        let mounted = |mount: &Mount| mount.device().as_ref() == Some(device);
         let mount = mounts::mounts().into_iter().find(mounted);
         mount.map(|mount| LocalPath::from_system(mount.point)).ok_or_else(|| PlatformError::DeviceNotFound.into())
     }

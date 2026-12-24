@@ -4432,6 +4432,9 @@ msgstr "{} take the way"
 msgid "plat.world_map"
 msgstr "World map"
 
+msgid "platform.allow_full_disk_access"
+msgstr "filemar may not read this place yet. To allow it, turn on filemar under\nSystem Settings → Privacy & Security → Full Disk Access and start it again."
+
 msgid "platform.already_exists_move_away"
 msgstr "“{}” already exists – move it away first"
 
@@ -4592,7 +4595,7 @@ msgid "platform.system_menu_cannot_shown"
 msgstr "The system menu cannot be shown: {}"
 
 msgid "platform.system_reconnects_network"
-msgstr "On Linux the system reconnects network mounts itself"
+msgstr "The system reconnects network mounts itself"
 
 msgid "platform.systems_opener_ended_error"
 msgstr "the system's opener ended with error {}"

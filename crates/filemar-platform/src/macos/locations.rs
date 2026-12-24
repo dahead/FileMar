@@ -4,7 +4,7 @@
 use super::file_url;
 use super::mounts::{self, Mount};
 use crate::LocationName;
-use crate::types::{DevicePath, DiskSpace, Location, LocationGroup, LocationKind, NetworkSource};
+use crate::types::{DiskSpace, Location, LocationGroup, LocationKind};
 use filemar_fs::path::LocalPath;
 use objc2::rc::autoreleasepool;
 use objc2_foundation::{NSURLVolumeIsEjectableKey, NSURLVolumeIsInternalKey, NSURLVolumeIsRemovableKey};
@@ -56,7 +56,7 @@ fn location(mount: Mount) -> Location {
     if mount.is_network() {
         let kind = LocationKind::NetworkDrive { connected: true };
         return Location {
-            network: Some(NetworkSource::Mount(mount.source)),
+            network: Some(mount.network_source()),
             ..Location::new(name, path, LocationGroup::Network, kind)
         };
     }
@@ -67,10 +67,7 @@ fn location(mount: Mount) -> Location {
     } else {
         LocationKind::FixedDrive
     };
-    Location {
-        device: DevicePath::of_mount_source(&mount.source),
-        ..Location::new(name, path, LocationGroup::Drives, kind)
-    }
+    Location { device: mount.device(), ..Location::new(name, path, LocationGroup::Drives, kind) }
 }
 
 /// A volume the Finder offers to eject: on an external disk, a card or a disk image.

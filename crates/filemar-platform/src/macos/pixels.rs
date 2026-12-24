@@ -1,10 +1,13 @@
-//! Pictures of the system's (`CGImage`, `NSImage`) as filemar's own [`Image`]s.
+//! Pictures of the system's (`CGImage`, `NSImage`) as filemar's own [`Image`]s, and the other way round.
 
 use crate::types::Image;
+use objc2::AnyThread;
+use objc2::rc::Retained;
 use objc2_app_kit::NSImage;
-use objc2_core_foundation::{CGPoint, CGRect, CGSize};
+use objc2_core_foundation::{CFRetained, CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{
-    CGBitmapContextCreate, CGColorSpace, CGContext, CGImage, CGImageAlphaInfo, CGImageByteOrderInfo,
+    CGBitmapContextCreate, CGBitmapContextCreateImage, CGColorSpace, CGContext, CGImage, CGImageAlphaInfo,
+    CGImageByteOrderInfo,
 };
 
 const BYTES_PER_PIXEL: usize = 4;
@@ -21,25 +24,51 @@ pub(super) fn image(picture: &CGImage, max: u32) -> Option<Image> {
     let scaled = |side: usize| ((side as f64 * scale).round() as usize).max(1);
     let (width, height) = (scaled(width), scaled(height));
     let mut rgba = vec![0u8; width * height * BYTES_PER_PIXEL];
-    let colors = CGColorSpace::new_device_rgb()?;
-    let format = CGImageAlphaInfo::PremultipliedLast.0 | CGImageByteOrderInfo::Order32Big.0;
-    // SAFETY: the buffer has `height` rows of the length given and outlives the context, which is dropped below.
-    let context = unsafe {
-        CGBitmapContextCreate(
-            rgba.as_mut_ptr().cast(),
-            width,
-            height,
-            BITS_PER_CHANNEL,
-            width * BYTES_PER_PIXEL,
-            Some(&colors),
-            format,
-        )
-    }?;
+    // SAFETY: the buffer outlives the context, which is dropped below.
+    let context = unsafe { context(&mut rgba, width, height) }?;
     let all = CGRect::new(CGPoint::new(0.0, 0.0), CGSize::new(width as f64, height as f64));
     CGContext::draw_image(Some(&context), all, Some(picture));
     drop(context);
     rgba.as_chunks_mut().0.iter_mut().for_each(straighten);
     Some(Image { width: u32::try_from(width).ok()?, height: u32::try_from(height).ok()?, rgba })
+}
+
+/// A drawing context over `rgba`, whose colors have the alpha multiplied in; `None` when the buffer is no picture of
+/// `width` × `height`.
+///
+/// # Safety
+/// `rgba` must outlive the context, which draws into it.
+unsafe fn context(rgba: &mut [u8], width: usize, height: usize) -> Option<CFRetained<CGContext>> {
+    let row = width.checked_mul(BYTES_PER_PIXEL)?;
+    if row.checked_mul(height)? != rgba.len() {
+        return None;
+    }
+    let colors = CGColorSpace::new_device_rgb()?;
+    let format = CGImageAlphaInfo::PremultipliedLast.0 | CGImageByteOrderInfo::Order32Big.0;
+    let start = rgba.as_mut_ptr().cast();
+    // SAFETY: the buffer has `height` rows of the length given, and the caller keeps it.
+    unsafe { CGBitmapContextCreate(start, width, height, BITS_PER_CHANNEL, row, Some(&colors), format) }
+}
+
+/// `image` as the system's own picture, shown with its longer side at `points`.
+pub(super) fn native(image: &Image, points: f64) -> Option<Retained<NSImage>> {
+    let (width, height) = (usize::try_from(image.width).ok()?, usize::try_from(image.height).ok()?);
+    let mut rgba = image.rgba.clone();
+    rgba.as_chunks_mut().0.iter_mut().for_each(multiply);
+    // SAFETY: the buffer lives until the end of this function; the picture made of the context is a copy.
+    let context = unsafe { context(&mut rgba, width, height) }?;
+    let picture = CGBitmapContextCreateImage(Some(&context))?;
+    let scale = points / f64::from(image.width.max(image.height));
+    let size = CGSize::new(f64::from(image.width) * scale, f64::from(image.height) * scale);
+    Some(NSImage::initWithCGImage_size(NSImage::alloc(), &picture, size))
+}
+
+/// Multiplies the alpha into the colors of a pixel, as the system wants them.
+fn multiply(pixel: &mut [u8; BYTES_PER_PIXEL]) {
+    let [colors @ .., alpha] = pixel;
+    for color in colors {
+        *color = u8::try_from(u32::from(*color) * u32::from(*alpha) / u32::from(u8::MAX)).unwrap_or(u8::MAX);
+    }
 }
 
 /// Takes the alpha out of the colors of a pixel, which the system multiplies in.

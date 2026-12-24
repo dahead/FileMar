@@ -18,6 +18,11 @@ impl IoFailure {
     pub fn kind(&self) -> io::ErrorKind {
         self.0.kind()
     }
+
+    /// The error as the system reported it.
+    pub fn error(&self) -> &io::Error {
+        &self.0
+    }
 }
 
 impl From<io::Error> for IoFailure {

@@ -1,7 +1,7 @@
-//! `ffmpeg` on macOS ([`FfmpegHost`]): an installed program, run without a sandbox; the storyboards are kept in the
-//! cache folder `filemar/storyboards`.
+//! `ffmpeg` on macOS ([`FfmpegHost`]): an installed program, run in macOS' sandbox; the storyboards are kept in
+//! the cache folder `filemar/storyboards`.
 
-use super::programs;
+use super::{ffmpeg_sandbox, programs};
 use crate::unix::ffmpeg::FfmpegHost;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -13,8 +13,9 @@ impl FfmpegHost for InstalledFfmpeg {
         programs::find(program).is_some()
     }
 
-    fn reader(&self, program: &str, _input: &Path) -> Command {
-        Command::new(programs::find(program).unwrap_or_else(|| PathBuf::from(program)))
+    fn reader(&self, program: &str, input: &Path) -> Command {
+        let program = programs::find(program).unwrap_or_else(|| PathBuf::from(program));
+        ffmpeg_sandbox::reader(&program, input)
     }
 
     fn storyboards(&self) -> PathBuf {

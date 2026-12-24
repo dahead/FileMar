@@ -4432,6 +4432,9 @@ msgstr "{} Weg nehmen"
 msgid "plat.world_map"
 msgstr "Weltkarte"
 
+msgid "platform.allow_full_disk_access"
+msgstr "filemar darf diesen Ort noch nicht lesen. Zum Erlauben filemar einschalten unter\nSystemeinstellungen → Datenschutz & Sicherheit → Festplattenvollzugriff und neu starten."
+
 msgid "platform.already_exists_move_away"
 msgstr "„{}“ existiert bereits – zuerst verschieben"
 
@@ -4592,7 +4595,7 @@ msgid "platform.system_menu_cannot_shown"
 msgstr "Das Systemmenü kann nicht angezeigt werden: {}"
 
 msgid "platform.system_reconnects_network"
-msgstr "Unter Linux verbindet das System Netzwerkfreigaben selbst wieder"
+msgstr "Das System verbindet Netzwerkfreigaben selbst wieder"
 
 msgid "platform.systems_opener_ended_error"
 msgstr "das Öffnen durch das System endete mit Fehler {}"

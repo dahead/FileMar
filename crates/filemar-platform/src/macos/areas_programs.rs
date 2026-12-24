@@ -1,12 +1,12 @@
 //! macOS implementation of the areas about programs and the process: launcher, system, shells.
 
-use super::{MacPlatform, applications, opener, programs, pty};
+use super::{MacPlatform, accent, applications, autostart, language, opener, privacy, programs, pty, tray};
 use crate::areas::{Elevation, Launcher, Shells, System};
 use crate::common::unsupported;
 use crate::pty::{PtySize, SpawnedPty};
 use crate::types::{
-    AccentColors, AppInfo, AppStart, AppsFor, Installation, LaunchRequest, Locale, ParentWindow, RunAs, Started,
-    TrayCallback, TrayHandle, TraySpec,
+    AccentColors, AccessGrant, AppInfo, AppStart, AppsFor, Installation, LaunchRequest, Locale, ParentWindow, RunAs,
+    Started, TrayCallback, TrayHandle, TraySpec,
 };
 use crate::unix;
 use filemar_core::launch::ShellInfo;
@@ -84,11 +84,11 @@ impl System for MacPlatform {
     }
 
     fn autostart_enabled(&self) -> bool {
-        false
+        autostart::is_enabled()
     }
 
-    fn set_autostart(&self, _exe: Option<&Path>) -> io::Result<()> {
-        Err(unsupported())
+    fn set_autostart(&self, exe: Option<&Path>) -> io::Result<()> {
+        autostart::set(exe)
     }
 
     fn default_file_manager(&self, _exe: &Path) -> bool {
@@ -99,8 +99,8 @@ impl System for MacPlatform {
         Err(unsupported())
     }
 
-    fn create_tray(&self, _spec: TraySpec, _on_event: TrayCallback) -> io::Result<Box<dyn TrayHandle>> {
-        Err(unsupported())
+    fn create_tray(&self, spec: TraySpec, on_event: TrayCallback) -> io::Result<Box<dyn TrayHandle>> {
+        tray::create(&spec, on_event)
     }
 
     /// GPUI's default is the system's own font.
@@ -109,11 +109,15 @@ impl System for MacPlatform {
     }
 
     fn ui_language(&self) -> Option<Locale> {
-        None
+        language::ui_language()
     }
 
     fn accent_colors(&self) -> Option<AccentColors> {
-        None
+        accent::accent_colors()
+    }
+
+    fn missing_grant(&self, error: &io::Error) -> Option<AccessGrant> {
+        privacy::missing_grant(error)
     }
 
     /// No package an update could replace yet: filemar only tells about new versions.

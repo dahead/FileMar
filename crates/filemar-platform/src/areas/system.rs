@@ -1,5 +1,5 @@
 use crate::types::TrayCallback;
-use crate::types::{AccentColors, Installation, Locale, TrayHandle, TraySpec};
+use crate::types::{AccentColors, AccessGrant, Installation, Locale, TrayHandle, TraySpec};
 use filemar_core::machine::FontFace;
 use std::io;
 use std::path::Path;
@@ -35,6 +35,11 @@ pub trait System: Send + Sync {
     fn ui_language(&self) -> Option<Locale>;
     /// The user's accent color, if the system has one. May block (D-Bus on Linux): call it from a worker.
     fn accent_colors(&self) -> Option<AccentColors>;
+    /// What the user can allow in the system's settings so that reading does not fail with `error` again (macOS'
+    /// privacy protection); `None` where nothing can be allowed. Cheap.
+    fn missing_grant(&self, _error: &io::Error) -> Option<AccessGrant> {
+        None
+    }
     /// How filemar is installed; `None` when a package manager owns the program (it updates it, not filemar).
     fn installation(&self) -> Option<Installation>;
     /// Process `pid` still runs (when that cannot be told: `true`). Cheap.

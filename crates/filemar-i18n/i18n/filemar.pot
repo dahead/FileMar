@@ -4432,6 +4432,9 @@ msgstr ""
 msgid "plat.world_map"
 msgstr ""
 
+msgid "platform.allow_full_disk_access"
+msgstr ""
+
 msgid "platform.already_exists_move_away"
 msgstr ""
 

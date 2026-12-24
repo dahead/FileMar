@@ -1,9 +1,9 @@
 //! macOS implementation of the areas about files and places: trash, icons, clipboard, items, places, network.
 
 use super::trash::FileManagerTrash;
-use super::{MacPlatform, accounts, clipboard, icons, locations, thumbnails, trash, volumes};
+use super::{MacPlatform, accounts, clipboard, connect, icons, locations, netwatch, thumbnails, trash, volumes};
 use crate::areas::{Clipboard, Icons, Items, Network, Places, Platform, TrashBin};
-use crate::common::{cloud_clients, unsupported};
+use crate::common::cloud_clients;
 use crate::types::{
     ClipboardFiles, ClipboardIntent, ConnectRequest, DiskSpace, Duplex, FileDetails, Image, Interaction, Location,
     NetworkSource, PlaceIcon, PurgeScope, TrashEntry, TrashId, TrashPurged, TrashRestored,
@@ -152,20 +152,21 @@ impl Places for MacPlatform {
 
 impl Network for MacPlatform {
     fn reconnect_network(&self, _source: &NetworkSource, _interaction: Interaction) -> io::Result<()> {
-        Err(unsupported())
+        Err(crate::PlatformError::SystemReconnects.into())
     }
 
-    fn disconnect_network(&self, _path: &Path) -> io::Result<()> {
-        Err(unsupported())
+    /// Network volumes are taken out like disks.
+    fn disconnect_network(&self, path: &Path) -> io::Result<()> {
+        volumes::eject(path)
     }
 
-    fn connect_server(&self, _request: &ConnectRequest) -> io::Result<LocalPath> {
-        Err(unsupported())
+    fn connect_server(&self, request: &ConnectRequest) -> io::Result<LocalPath> {
+        connect::connect(request)
     }
 
-    /// None yet; SFTP and FTP filemar speaks itself (`filemar-remote`).
+    /// SFTP and FTP filemar speaks itself (`filemar-remote`).
     fn server_schemes(&self) -> &'static [filemar_fs::server::Scheme] {
-        &[]
+        connect::SCHEMES
     }
 
     fn ssh_agent(&self) -> io::Result<Box<dyn Duplex>> {
@@ -176,6 +177,7 @@ impl Network for MacPlatform {
         None
     }
 
-    /// Not told yet: the network monitor's regular round finds the changes.
-    fn watch_network(&self, _changed: Box<dyn Fn() + Send>) {}
+    fn watch_network(&self, changed: Box<dyn Fn() + Send>) {
+        netwatch::watch(changed);
+    }
 }

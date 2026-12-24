@@ -635,6 +635,23 @@ pub struct AccentColors {
     pub dark: filemar_core::folder_colors::Rgb,
 }
 
+/// A right the user gives a program in the system's settings, and without which the system keeps items from it whatever
+/// their own permissions are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AccessGrant {
+    /// Reading every folder, also the trash and other programs' data (macOS).
+    FullDiskAccess,
+}
+
+impl AccessGrant {
+    /// Where the user gives it, a message id.
+    pub fn hint(self) -> &'static str {
+        match self {
+            AccessGrant::FullDiskAccess => filemar_i18n::tr_mark!("platform.allow_full_disk_access"),
+        }
+    }
+}
+
 /// The system's name of a language and region, as it gives it ("de-DE", "en_US.UTF-8").
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Locale(String);

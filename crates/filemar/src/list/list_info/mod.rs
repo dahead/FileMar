@@ -10,6 +10,7 @@ use super::grouping::Grouping;
 use super::{FileList, Scope, interaction};
 use crate::compared::Shown;
 use crate::icons::{ItemAt, LocalItem};
+use crate::list::read_error::ReadError;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::view_sections::ViewSections;
 use filemar_fs::archive::FolderFormat;
@@ -431,6 +432,13 @@ impl<'a> ListInfo<'a> {
         let color = if error.is_some() { filemar_view::paint::ERROR } else { p.text_tertiary };
         let pos = v2(clip.center().x, clip.top() + 48.0 + painter.line_height(Size::Body) / 2.0);
         painter.text(pos, Align::Center, text, Size::Body, color);
+        // Below an error the user can do something about: what, one line of the text per line.
+        let grant = self.browsing.error().filter(|_| !silent).and_then(ReadError::missing_grant);
+        let hint = grant.map_or("", |grant| t(grant.hint()));
+        for (line, below) in hint.lines().zip(1u8..) {
+            let pos = v2(pos.x, pos.y + f32::from(below) * painter.line_height(Size::Body));
+            painter.text(pos, Align::Center, line, Size::Body, p.text_secondary);
+        }
     }
 }
 

@@ -1913,6 +1913,7 @@ version = "0.1.25-alpha"
 dependencies = [
  "block2 0.6.2",
  "dirs 7.0.0",
+ "dispatch2",
  "filemar-core",
  "filemar-fs",
  "filemar-i18n",

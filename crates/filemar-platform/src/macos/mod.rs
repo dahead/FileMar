@@ -1,30 +1,38 @@
 //! macOS implementation of the [`Platform`] trait: listing folders, places, opening files and starting programs, the
 //! embedded shells, videos through an installed `ffmpeg`, and what the Finder shares: tags, icons, thumbnails, the
-//! clipboard, the trash and volumes. Network drives, the menu bar icon and starting at login are not built yet and
-//! answer "not supported".
+//! clipboard, the trash and volumes, and filemar's place in the system: accent color, language, the icon in the menu
+//! bar, starting at login and network drives.
 
+mod accent;
 mod accounts;
 mod applications;
 mod areas_files;
 mod areas_programs;
+mod autostart;
 mod clipboard;
+mod connect;
 mod content_copy;
 mod dir_reader;
 mod ffmpeg_host;
+mod ffmpeg_sandbox;
 mod file_url;
 mod icons;
+mod language;
 mod locations;
 mod mounts;
+mod netwatch;
 mod opener;
 mod origins;
 mod pixels;
 mod plist;
+mod privacy;
 mod programs;
 mod pty;
 pub(crate) mod sockets;
 mod tags;
 mod thumbnails;
 mod trash;
+mod tray;
 mod volumes;
 
 use crate::areas::Platform;
