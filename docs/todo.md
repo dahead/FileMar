@@ -79,3 +79,12 @@ What is left of the zoom bug reported on 2026-12-19.
   standard size, 7 to 9 ms at 38 %, 17 to 20 ms at 25 % and about 61 ms at 13 % (8.3 ms would be 120 pictures a second).
 - The time grows with the number of the image's pixels, so the last two steps need another way of drawing: e.g. keep
   the background and draw only the columns that come into view, or end the zoom earlier.
+
+## 88. Office: leave it when the folder changes, and integrate it better
+
+Reported on 2026-12-24 on macOS; it is the same on Linux and Windows. Meant for the next session.
+
+- **Folder change:** when the office is shown and another folder is opened, the office stays. That is confusing, as
+  one expects to see the new folder. What is shown instead is still to be decided.
+- **Integration:** the office shows the same room whatever folder the tab is in, so it does not quite fit in as a view
+  of a folder. How it belongs into filemar better is still open and to be discussed first.
