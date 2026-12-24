@@ -1,16 +1,19 @@
-# filemar – build, install, package and publish (Linux).
+# filemar – build, install, package and publish (Linux; `make app` and `make app-package` on a Mac).
 #
 #   make build                  own build (profile `release`, thin LTO) into publish/
 #   make run [ARGS=...]         debug build and start
 #   make start [ARGS=...]       start the debug build that is there (target/debug/filemar), without building
 #   make check                  rustfmt, clippy and the translation check
 #   make fmt | make i18n        format the code | re-extract the message ids into the catalogs
-#   make icons                  render the program icon's PNGs and Windows ICO from assets/icon/*.svg (resvg, python3)
+#   make icons                  render the program icon's PNGs, Windows ICO and macOS ICNS from assets/icon/*.svg
+#                               (resvg, python3)
 #   make vptr                   build the virtual mouse for tests in a headless sway into target/tools/vptr
 #   make dist [BUMP=...]        public build (profile `dist`, fat LTO) into publish/, sets the release version first
 #   make install                install publish/filemar (or target/release/filemar) with menu entry and icon
 #   make uninstall              remove it again, with its autostart entry and folder association
 #   make package                pack the public build into dist/: tarball, AppImage, .deb, update manifest
+#   make app [PROFILE=dist]     Mac: build publish/filemar.app for Apple Silicon (needs Xcode), signed ad hoc
+#   make app-package            Mac: pack the public build of filemar.app into dist/: ZIP, update manifest
 #   make publish                sign the update manifests and publish dist/ as a GitHub release (or SHARE=dir);
 #                               after a GitHub release Cargo.toml goes on to the next version as a pre-release
 #   make release [REF=...]      source ZIP and program ZIP of a commit or tag, built from a clean export
@@ -25,7 +28,7 @@
 #   PREFIX=<dir>                install/uninstall below <dir> (bin/, share/applications/, share/icons/)
 #   BIN=<file>                  install: the program to install
 #   NODEPS=1                    install: skip the check for the run-time libraries
-#   NOTES="text"                package: short text about the version, shown in the app's update notification
+#   NOTES="text"                package, app-package: short text about the version, shown in the app's update notification
 #   APPIMAGE=1                  package: fail without appimagetool ($APPIMAGETOOL or PATH)
 #   DEB=1                       package: also build a .deb (needs `cargo install cargo-deb`)
 #   SHARE=<dir>                 publish: into a folder used as update source instead of GitHub
@@ -86,7 +89,7 @@ size() { stat -c %s "$$1"; }
 dry() { [[ "$(DRY_RUN)" == 1 ]]; }
 endef
 
-.PHONY: help build run start check fmt i18n icons vptr dist install uninstall package publish release sync-maynard clean
+.PHONY: help build run start check fmt i18n icons vptr dist install uninstall package app app-package publish release sync-maynard clean
 
 help:
 	@sed -n '2,/^$$/p' $(firstword $(MAKEFILE_LIST)) | sed 's/^# \{0,1\}//'
@@ -117,7 +120,8 @@ i18n:
 
 # The icon is drawn in two SVGs: filemar.svg for 32 px and up, filemar-small.svg (fewer, bolder shapes) for 16 to
 # 24 px. The 256 px PNG serves Linux (menu entry, tray, About page) and the README; the ICO holds every size Windows
-# asks for.
+# asks for. filemar-macos.svg sets filemar.svg on the plate a macOS icon has; the ICNS holds the sizes the Finder and
+# the Dock ask for.
 icons:
 	@$(LIB)
 	command -v resvg > /dev/null || die "resvg is missing"
@@ -139,7 +143,22 @@ icons:
 	entries = [struct.pack("<BBBBHHII", w % 256, h % 256, 0, 0, 1, 32, len(d), o) for (w, h), d, o in zip(sizes, data, offsets)]
 	sys.stdout.buffer.write(struct.pack("<HHH", 0, 1, len(data)) + b"".join(entries) + b"".join(data))
 	PY
-	echo "icons written: assets/linux/filemar.png, assets/readme/logo.png, assets/windows/filemar.ico"
+	mac=()
+	for s in 32 64 128 256 512 1024; do
+	    resvg -w $$s -h $$s "$$src/filemar-macos.svg" "$$tmp/mac-$$s.png"; mac+=("$$tmp/mac-$$s.png")
+	done
+	# An ICNS of PNG images: each size under its type, and again as the double resolution of the half size. 16 and
+	# 32 px of single resolution are left out (they would need another format): macOS scales a bigger one down.
+	mkdir -p "$$root/assets/macos"
+	python3 - "$${mac[@]}" > "$$root/assets/macos/filemar.icns" <<-'PY'
+	import struct, sys
+	types = {32: ["ic11"], 64: ["ic12"], 128: ["ic07"], 256: ["ic13", "ic08"], 512: ["ic14", "ic09"], 1024: ["ic10"]}
+	data = [open(f, "rb").read() for f in sys.argv[1:]]
+	images = [(t, d) for d in data for t in types[struct.unpack(">I", d[16:20])[0]]]
+	body = b"".join(t.encode() + struct.pack(">I", 8 + len(d)) + d for t, d in images)
+	sys.stdout.buffer.write(b"icns" + struct.pack(">I", 8 + len(body)) + body)
+	PY
+	echo "icons written: assets/linux/filemar.png, assets/readme/logo.png, assets/windows/filemar.ico, assets/macos/filemar.icns"
 
 # A virtual mouse for driving filemar by script in a headless sway, which has no input devices of its own:
 # `WAYLAND_DISPLAY=<socket> target/tools/vptr W H move X Y click [l|r|m] down up scroll N sleep MS` (W H: the
@@ -405,6 +424,14 @@ package:
 	mv "$$dist/$$manifest.tmp" "$$dist/$$manifest"
 	echo "Manifest: dist/$$manifest"
 	echo "Publish with: make publish   (or make publish SHARE=<folder>)"
+
+# filemar.app and its release ZIP, on a Mac. The work is in a script: macOS brings GNU make 3.81, which runs every line
+# of a recipe in a shell of its own, and bash 3.2.
+app:
+	@"$(ROOT)/tools/macos/bundle.sh" build "$(or $(PROFILE),release)"
+
+app-package:
+	@"$(ROOT)/tools/macos/bundle.sh" package
 
 # ---- Publish --------------------------------------------------------------------------------------------------
 

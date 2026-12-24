@@ -144,10 +144,10 @@ impl System for MacPlatform {
 
 impl Shells for MacPlatform {
     fn shells(&self) -> Vec<ShellInfo> {
-        unix::pty::shells()
+        pty::shells()
     }
 
     fn spawn_shell(&self, shell: &ShellInfo, dir: &LocalPath, size: PtySize) -> io::Result<SpawnedPty> {
-        unix::pty::spawn(pty::open()?, shell, dir, size)
+        unix::pty::spawn(pty::open()?, shell, dir, size, pty::missing_locale().as_ref())
     }
 }

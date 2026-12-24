@@ -1,0 +1,9 @@
+/* The German reasons macOS shows when it asks the user for access. */
+"NSDesktopFolderUsageDescription" = "filemar zeigt und verwaltet die Dateien auf deinem Schreibtisch.";
+"NSDocumentsFolderUsageDescription" = "filemar zeigt und verwaltet die Dateien in deinem Dokumente-Ordner.";
+"NSDownloadsFolderUsageDescription" = "filemar zeigt und verwaltet die Dateien in deinem Downloads-Ordner.";
+"NSRemovableVolumesUsageDescription" = "filemar zeigt und verwaltet die Dateien auf externen Laufwerken.";
+"NSNetworkVolumesUsageDescription" = "filemar zeigt und verwaltet die Dateien auf Netzlaufwerken.";
+"NSFileProviderDomainUsageDescription" = "filemar zeigt und verwaltet die Dateien deines Cloud-Speichers.";
+"NSLocalNetworkUsageDescription" = "filemar verbindet sich mit Servern in deinem Netzwerk, etwa über SFTP, FTP, SMB und WebDAV.";
+"NSAppleEventsUsageDescription" = "Ein Programm in der Shell von filemar möchte eine andere App steuern.";

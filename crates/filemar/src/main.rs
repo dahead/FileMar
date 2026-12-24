@@ -124,7 +124,9 @@ fn main() {
     }
     let target = command_line.target;
 
-    gpui_platform::application().run(move |cx: &mut App| {
+    let application = gpui_platform::application();
+    application.on_reopen(runner::on_reopen);
+    application.run(move |cx: &mut App| {
         filemar_ui_base::trace::mark("event loop running");
         let repaint = filemar_ui_base::worker::repaint_waker(cx);
         let start = app_state::startup::Start {

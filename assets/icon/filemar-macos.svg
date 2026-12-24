@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- The program icon the way macOS draws its icons: the drawing of filemar.svg on a plate of 824 of the 1024 px with
+       round corners. An icon without a plate gets a gray one from newer systems. -->
+  <defs>
+    <linearGradient id="plate" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FBFAFF"/><stop offset="1" stop-color="#D8CEF3"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#plate)"/>
+  <image href="filemar.svg" x="212" y="206" width="600" height="600"/>
+</svg>

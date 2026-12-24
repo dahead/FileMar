@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- What macOS reads about filemar.app. Both versions are filled in when the app is put together. -->
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.dahead.filemar</string>
+	<key>CFBundleName</key>
+	<string>filemar</string>
+	<key>CFBundleDisplayName</key>
+	<string>filemar</string>
+	<key>CFBundleExecutable</key>
+	<string>filemar</string>
+	<key>CFBundleIconFile</key>
+	<string>filemar</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.0.0</string>
+	<key>CFBundleVersion</key>
+	<string>0</string>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>de</string>
+	</array>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.utilities</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>12.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<!-- The reasons macOS shows when it asks the user for access. -->
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>filemar shows and manages the files on your desktop.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>filemar shows and manages the files in your Documents folder.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>filemar shows and manages the files in your Downloads folder.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>filemar shows and manages the files on external disks.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>filemar shows and manages the files on network drives.</string>
+	<key>NSFileProviderDomainUsageDescription</key>
+	<string>filemar shows and manages the files of your cloud storage.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>filemar connects to servers in your network, such as SFTP, FTP, SMB and WebDAV.</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>A program running in filemar's shell wants to control another app.</string>
+</dict>
+</plist>

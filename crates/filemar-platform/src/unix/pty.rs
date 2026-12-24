@@ -2,6 +2,7 @@
 //! terminal, filemar keeps the master side. Shells are found in `/etc/shells`, the user's `$SHELL` first.
 
 use crate::pty::{PtyControl, PtySize, SpawnedPty};
+use crate::types::Locale;
 use filemar_core::launch::{ShellFamily, ShellId, ShellInfo, ShellName};
 use rustix::fd::{AsFd, BorrowedFd, OwnedFd};
 use rustix::process::{Pid, Signal};
@@ -52,8 +53,15 @@ pub(crate) struct PtyPair {
     pub(crate) slave: OwnedFd,
 }
 
-/// Starts `shell` in the pseudo terminal `pair`, in the folder `dir`.
-pub(crate) fn spawn(pair: PtyPair, shell: &ShellInfo, dir: &Path, size: PtySize) -> io::Result<SpawnedPty> {
+/// Starts `shell` in the pseudo terminal `pair`, in the folder `dir`. `locale` is the shell's `LANG` where filemar's own
+/// environment names no locale (`None`: it stays without).
+pub(crate) fn spawn(
+    pair: PtyPair,
+    shell: &ShellInfo,
+    dir: &Path,
+    size: PtySize,
+    locale: Option<&Locale>,
+) -> io::Result<SpawnedPty> {
     let PtyPair { master, slave } = pair;
     rustix::termios::tcsetwinsize(&master, winsize(size))?;
 
@@ -67,6 +75,9 @@ pub(crate) fn spawn(pair: PtyPair, shell: &ShellInfo, dir: &Path, size: PtySize)
         .stdin(Stdio::from(slave.try_clone()?))
         .stdout(Stdio::from(slave.try_clone()?))
         .stderr(Stdio::from(slave));
+    if let Some(locale) = locale {
+        cmd.env("LANG", locale.as_str());
+    }
     if dir.is_dir() {
         cmd.current_dir(dir);
     }

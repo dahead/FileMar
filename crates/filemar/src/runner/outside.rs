@@ -1,6 +1,7 @@
 //! Command lines from outside: the start's own and those later instances hand over (single instance). A folder
 //! opens as a tab in the most recently used window (or activates the tab showing it); no folder opens a new window.
 
+use super::state::Runner;
 use crate::action_error::Action;
 use crate::window_list::{TabBundle, Windows};
 use crate::windows;
@@ -61,6 +62,16 @@ pub(super) fn on_launch(target: Target, new_window: bool, cx: &mut App) {
         });
     })
     .detach();
+}
+
+/// The program was started again, or its Dock icon clicked, while none of its windows shows (macOS, which starts an
+/// application only once): the windows waiting in the background come back, or a new one opens.
+pub(crate) fn on_reopen(cx: &mut App) {
+    if Runner::try_get(cx).is_some_and(Runner::has_hidden) {
+        super::tray::activate(cx);
+    } else if cx.windows().is_empty() {
+        windows::open_bundle(home_bundle(), None, None, cx);
+    }
 }
 
 /// The most recently focused window's session id.

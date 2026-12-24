@@ -152,6 +152,6 @@ impl Shells for LinuxPlatform {
         dir: &LocalPath,
         size: crate::pty::PtySize,
     ) -> io::Result<crate::pty::SpawnedPty> {
-        unix::pty::spawn(pty::open()?, shell, dir, size)
+        unix::pty::spawn(pty::open()?, shell, dir, size, None)
     }
 }

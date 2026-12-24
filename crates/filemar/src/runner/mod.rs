@@ -20,6 +20,7 @@ use filemar_platform::instance::Primary;
 use futures::StreamExt as _;
 use futures::channel::mpsc::unbounded;
 use gpui::App;
+pub(crate) use outside::on_reopen;
 use state::{Inbound, Runner};
 use std::sync::Arc;
 

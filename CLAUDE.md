@@ -46,9 +46,11 @@ once it is clippy-clean, and the user can start it right away),
 `make build` (profile `release`, thin LTO, into `publish/`), `make dist` (profile `dist`, fat LTO; sets the release
 version in `[workspace.package]` first, `BUMP=patch|minor|none`), `make install` / `make uninstall`, `make package`
 (tarball, AppImage, `DEB=1`, update manifest into `dist/`), `make publish` (signs the manifests with the release key
-and uploads to GitHub, or `SHARE=<dir>`), `make release`, `make sync-maynard`, `make clean`, `make check`, `make icons`
-(renders the program icon's PNG and ICO from the two SVGs in `assets/icon/`; needs `resvg`), `make vptr` (the
-virtual mouse for the headless sway, into `target/tools/vptr`). Do not run
+and uploads to GitHub, or `SHARE=<dir>`), `make release`, `make app` and `make app-package` (on a Mac only:
+`filemar.app`, signed ad hoc, and its release ZIP with manifest; the work is in `tools/macos/bundle.sh`, which must
+run with bash 3.2 and BSD tools), `make sync-maynard`, `make clean`, `make check`, `make icons` (renders the program
+icon's PNG, ICO and ICNS from the SVGs in `assets/icon/`; needs `resvg`), `make vptr` (the virtual mouse for the
+headless sway, into `target/tools/vptr`). Do not run
 version-bumping or publishing targets unless asked. Update manifests must be signed with a key from
 `assets/update-key.pub`, otherwise filemar refuses the update.
 
