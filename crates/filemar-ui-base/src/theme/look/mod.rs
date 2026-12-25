@@ -400,6 +400,8 @@ impl MenuForm {
 /// A box around related rows, with its heading.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GroupForm {
+    /// Width of the line around it.
+    pub border: f32,
     /// Space between the box and its rows, at the left and right.
     pub inset: f32,
     /// Whether lines divide its rows.
@@ -407,15 +409,19 @@ pub struct GroupForm {
     /// The letters of its heading.
     pub head_size: f32,
     pub head_weight: FontWeight,
+    /// Space between a page's title and its first heading.
+    pub below_title: f32,
 }
 
 impl GroupForm {
     /// A card.
     pub const CARD: GroupForm = GroupForm {
+        border: 1.0,
         inset: m::SETTINGS_SPACE_L,
         ruled: true,
         head_size: m::FONT_BODY,
         head_weight: FontWeight::SEMIBOLD,
+        below_title: m::SETTINGS_SPACE_M,
     };
 }
 

@@ -6,7 +6,7 @@
 
 use super::made::Made;
 use super::shade::{alpha, around, ring, shadow};
-use super::tint::{Step, gray, menu_button, settled, tone};
+use super::tint::{Step, gray, settled, tone};
 use super::{
     Caption, DialogCorner, DropMark, GroupForm, ItemForm, ItemSkin, ItemStanding, Look, MenuForm, PageListForm,
     PairPlate, Part, PlaceMark, Radii, Rounding, RowForm, ScrollThumb, Sizes, SliderForm, SortMark, Stage, State,
@@ -39,6 +39,8 @@ const DIALOG_TITLE: f32 = CAPTION.y;
 const COLORED_FROM: f32 = 0.045;
 /// Below this strength of color a theme is gray and gets the measured grounds of Windows 10.
 const GRAY_BELOW: f32 = 0.002;
+/// The least contrast of the lines between panes and rows to the page.
+const DIVIDER_CONTRAST: f32 = 1.38;
 /// The least contrast of text on the title bar, of quiet text there, and of quiet text on a highlight.
 const TITLE_CONTRAST: f32 = 7.0;
 const TITLE_QUIET_CONTRAST: f32 = 4.5;
@@ -50,7 +52,11 @@ const CLOSE_PRESSED: Rgba = hex(0xF1707A);
 
 /// How much of the text color lies over the ground in the grays of Windows 10's lists and controls.
 mod share {
-    /// Under the pointer in a list or bar.
+    /// Under the pointer in a bar, a menu or the navigation pane.
+    pub(super) const TRACE: f32 = 0.06;
+    /// Switched on or shown there.
+    pub(super) const ON: f32 = 0.16;
+    /// Under the pointer on the title bar and in a list's head.
     pub(super) const LOW: f32 = 0.10;
     /// Pressed there; a push button at rest.
     pub(super) const MEDIUM: f32 = 0.20;
@@ -89,7 +95,11 @@ impl Windows10 {
                     colors.content
                 },
                 popup: gray(colors, colors.popup, 0xF2F2F2, 0x2B2B2B),
-                divider: gray(colors, colors.divider, 0xD9D9D9, 0x3A3A3A),
+                divider: if stark(colors) {
+                    colors.divider
+                } else {
+                    gray(colors, colors.divider, 0xD9D9D9, 0x3A3A3A).legible_on(colors.content, DIVIDER_CONTRAST)
+                },
                 ..*colors
             })
         })
@@ -97,8 +107,11 @@ impl Windows10 {
 
     /// The color of the title bar.
     fn title_bar(self, colors: &Palette) -> Rgba {
-        /// The lightest and strongest a title bar gets in dark themes, whose accent colors shine.
-        const NIGHT: (f32, f32) = (0.45, 0.12);
+        /// The lightest and strongest a title bar gets in dark themes, whose accent colors shine: white is just
+        /// legible on it.
+        const NIGHT: (f32, f32) = (0.54, 0.15);
+        /// The hues, in degrees, that turn to mud when they are darkened: they stay as bright as they are.
+        const MUDDY: std::ops::Range<f32> = 45.0..125.0;
         if !self.window_active {
             return gray(colors, colors.layer, 0xDADADA, 0x101010);
         }
@@ -106,6 +119,9 @@ impl Windows10 {
             return colors.window;
         }
         let accent = Oklch::of(colors.accent);
+        if stark(colors) || MUDDY.contains(&accent.hue.to_degrees().rem_euclid(360.0)) {
+            return colors.accent;
+        }
         colors
             .brightness
             .dark_or(
@@ -124,18 +140,47 @@ impl Windows10 {
         }
     }
 
+    /// The plate under the tabs of a split view: a step from the title bar.
+    fn pair_plate(self, p: &Palette) -> Rgba {
+        /// How far the plate goes towards black, and towards the letters where the bar is nearly black.
+        const DARKER: f32 = 0.16;
+        const LIGHTER: f32 = 0.18;
+        if !self.window_active && p.brightness.dark_or(true, false) {
+            mix(p.window, self.title_ink(p), LIGHTER)
+        } else {
+            mix(p.window, BLACK, DARKER)
+        }
+    }
+
     /// Quiet text on the title bar: the tabs behind.
     fn title_quiet_ink(self, p: &Palette) -> Rgba {
-        mix(self.title_ink(p), p.window, 0.12).legible_on(p.window, TITLE_QUIET_CONTRAST)
+        mix(self.title_ink(p), p.window, 0.12)
+            .legible_on(p.window, TITLE_QUIET_CONTRAST)
+            .legible_on(self.pair_plate(p), TITLE_QUIET_CONTRAST)
     }
 
     /// The fill of a flat thing on `ground` in `state`: nothing at rest.
     fn touch(ground: Rgba, state: State, p: &Palette) -> Rgba {
         match state {
             State::Rest | State::Focused | State::Disabled => CLEAR,
-            State::Hovered | State::Chosen => mix(ground, p.text, share::LOW),
+            State::Hovered => mix(ground, p.text, share::TRACE),
+            State::Chosen => mix(ground, p.text, share::ON),
             State::Pressed | State::ChosenHovered => mix(ground, p.text, share::MEDIUM),
         }
+    }
+
+    /// A toggle on `ground`: darker with a line in the accent color below it while it is on, as on the taskbar.
+    fn toggle(ground: Rgba, state: State, p: &Palette) -> Surface {
+        let toggle = Surface::filled(Self::touch(ground, state, p)).rounded(0.0);
+        match state {
+            State::Chosen | State::ChosenHovered => toggle.shaded([underline(p)]),
+            State::Rest | State::Hovered | State::Pressed | State::Focused | State::Disabled => toggle,
+        }
+    }
+
+    /// The line around the window and its dialogs.
+    fn edge(self, p: &Palette) -> Rgba {
+        if self.window_active { p.window } else { p.brightness.dark_or(hex(0x434343), hex(0xAAAAAA)) }
     }
 
     /// The ground of a dialog: the page's white, and in dark themes a gray that stands out from the black page.
@@ -170,6 +215,7 @@ impl Windows10 {
     fn field(p: &Palette, state: State) -> Surface {
         let line = match state {
             State::Focused => p.accent,
+            State::Rest | State::Pressed | State::Chosen if stark(p) => p.divider,
             State::Hovered | State::ChosenHovered => mix(p.content, p.text, share::FRAME_HOVERED),
             State::Rest | State::Pressed | State::Chosen => mix(p.content, p.text, share::FRAME),
             State::Disabled => mix(p.content, p.text, share::MEDIUM),
@@ -190,6 +236,13 @@ impl Windows10 {
     }
 }
 
+/// Whether the theme draws hard lines: then they stay as they are, and what is chosen is filled with the accent color.
+fn stark(p: &Palette) -> bool {
+    /// From this contrast to the page on a line is a hard one.
+    const HARD: f32 = 4.0;
+    p.divider.contrast(p.content) >= HARD
+}
+
 /// The accent line below what is on or in front, as under the running programs of the taskbar.
 fn underline(p: &Palette) -> BoxShadow {
     BoxShadow::new(px(0.0), px(-STROKE), p.accent.into()).inset()
@@ -200,9 +253,7 @@ impl Look for Windows10 {
         let chosen = matches!(state, State::Chosen | State::ChosenHovered);
         match part {
             Part::TabStrip => Surface::filled(p.window).bordered(alpha(self.title_ink(p), 0.30)),
-            Part::WindowEdge => {
-                Surface::filled(CLEAR).bordered(if self.window_active { p.window } else { hex(0xAAAAAA) })
-            }
+            Part::WindowEdge => Surface::filled(CLEAR).bordered(self.edge(p)),
             Part::CaptionButton => {
                 let ink = self.title_ink(p);
                 Surface::filled(match state {
@@ -219,15 +270,10 @@ impl Look for Windows10 {
                     Surface::filled(CLEAR).inked(self.title_ink(p))
                 }
             },
-            // A dialog's title bar runs into its page; only the buttons show that it is there.
-            Part::DialogTitle => Surface::filled(Self::sheet(p)).bordered(p.accent).inked(p.text).rounded(0.0),
-            Part::DialogMaximize => Surface::filled(Self::touch(Self::sheet(p), state, p)).inked(p.text).rounded(0.0),
-            Part::DialogClose => match state {
-                State::Hovered | State::ChosenHovered => Surface::filled(CLOSE_HOVERED).inked(WHITE),
-                State::Pressed => Surface::filled(CLOSE_PRESSED).inked(BLACK),
-                State::Rest | State::Chosen | State::Focused | State::Disabled => Surface::filled(CLEAR).inked(p.text),
-            }
-            .rounded(0.0),
+            // A dialog is a window: its title bar has the window's color.
+            Part::DialogTitle => Surface::filled(p.window).bordered(p.window).inked(self.title_ink(p)).rounded(0.0),
+            Part::DialogMaximize => self.surface(Part::CaptionButton, state, p).rounded(0.0),
+            Part::DialogClose => self.surface(Part::CaptionClose, state, p).rounded(0.0),
             // The front tab, the bars and the navigation pane are one gray sheet, the files a white page in it.
             Part::Frame => Surface::filled(p.layer),
             Part::Bar => Surface::filled(CLEAR).bordered(CLEAR),
@@ -249,19 +295,13 @@ impl Look for Windows10 {
                 }
             }
             .rounded(0.0),
-            Part::TabPair => Surface::filled(mix(p.window, BLACK, 0.16)).bordered(CLEAR),
-            Part::HalfHead if chosen => Surface::filled(p.layer).bordered(p.divider).shaded([underline(p)]),
+            Part::TabPair => Surface::filled(self.pair_plate(p)).bordered(CLEAR),
             Part::HalfHead => Surface::filled(p.layer).bordered(p.divider),
             Part::ToolRow => Surface::filled(CLEAR),
             Part::ToolDivider => Surface::filled(p.divider_on(p.layer)),
             Part::ToolButton(_) => {
-                let button = Surface::filled(Self::touch(p.layer, state, p)).rounded(0.0);
-                match state {
-                    // Several are on all the time: a line below them says so, as on the taskbar.
-                    State::Chosen | State::ChosenHovered => button.shaded([underline(p)]),
-                    State::Disabled => button.inked(p.disabled_on(p.layer)),
-                    State::Rest | State::Hovered | State::Pressed | State::Focused => button,
-                }
+                let button = Self::toggle(p.layer, state, p);
+                if state == State::Disabled { button.inked(p.disabled_on(p.layer)) } else { button }
             }
             Part::BarField => {
                 let line = match state {
@@ -278,20 +318,17 @@ impl Look for Windows10 {
             Part::Pill if chosen => Surface::filled(p.content).shaded([underline(p)]).rounded(0.0),
             Part::Pill => Surface::filled(Self::touch(p.layer, state, p)).rounded(0.0),
             Part::MenuEntry => Surface::filled(Self::touch(p.popup, state, p)).rounded(0.0),
-            Part::MenuButton => Surface::filled(menu_button(state, p)),
+            Part::MenuButton => {
+                let share = if state == State::Rest { share::MEDIUM } else { share::HIGH };
+                Surface::filled(mix(p.popup, p.text, share)).rounded(0.0)
+            }
             Part::Chip if chosen => Self::button(p, state, p.accent, p.accent.text_on()),
             Part::Chip => Self::button(p, state, mix(p.layer, p.text, share::LOW), p.text),
             Part::Button => Self::button(p, state, mix(Self::sheet(p), p.text, share::MEDIUM), p.text),
             Part::PrimaryButton => Self::button(p, state, p.accent, p.accent.text_on()),
             Part::DropDown => Self::field(p, state),
             Part::DropDownEnd => Surface::filled(CLEAR).inked(p.text),
-            Part::IconButton if chosen => {
-                let ink = p.accent.text_on();
-                Self::button(p, state, p.accent, ink).marked(ink)
-            }
-            Part::IconButton => {
-                Surface::filled(Self::touch(p.content, state, p)).bordered(CLEAR).marked(p.text).rounded(0.0)
-            }
+            Part::IconButton => Self::toggle(Self::sheet(p), state, p).bordered(CLEAR).marked(p.text),
             Part::CheckMark => Self::tick(p, state, p.accent).marked(p.accent.text_on()).rounded(0.0),
             Part::RadioRing => Self::tick(p, state, CLEAR).marked(mix(p.content, p.text, share::MARK)),
             Part::Switch => Self::tick(p, state, p.accent),
@@ -305,22 +342,22 @@ impl Look for Windows10 {
             Part::ProgressTrack => Surface::filled(mix(p.layer, p.text, share::MEDIUM)).rounded(0.0),
             Part::GrooveFilled | Part::ProgressDone => Surface::filled(p.accent).rounded(0.0),
             Part::Field => Self::field(p, state),
-            Part::Group => Surface::filled(CLEAR).bordered(p.divider).rounded(0.0),
+            Part::Group => Surface::filled(CLEAR).bordered(CLEAR).rounded(0.0),
             Part::SideEntry if chosen => Surface::filled(Self::touch(p.layer, state, p)).marked(p.accent).rounded(0.0),
             Part::SideEntry => Surface::filled(Self::touch(p.layer, state, p)).rounded(0.0),
-            Part::PageList => Surface::filled(CLEAR),
+            Part::PageList => Surface::filled(p.popup),
             Part::PageEntry => {
-                let entry = Surface::filled(Self::touch(p.layer, state, p)).inked(p.text).rounded(0.0);
+                let entry = Surface::filled(Self::touch(p.popup, state, p)).inked(p.text).rounded(0.0);
                 if chosen { entry.marked(p.accent) } else { entry }
             }
             Part::Popup => Surface::filled(p.popup)
-                .bordered(mix(p.popup, p.text, share::MEDIUM))
+                .bordered(if stark(p) { p.divider } else { mix(p.popup, p.text, share::MEDIUM) })
                 .rounded(0.0)
                 .shaded([shadow(4.0, 12.0, -2.0, p.brightness.dark_or(0.6, 0.22))]),
             Part::Dialog => Surface::filled(Self::sheet(p))
                 .bordered(Self::sheet(p))
                 .rounded(0.0)
-                .shaded([shadow(10.0, 40.0, 0.0, p.brightness.dark_or(0.7, 0.35)), around(p.accent, EDGE)]),
+                .shaded([shadow(8.0, 24.0, 0.0, p.brightness.dark_or(0.6, 0.25)), around(self.edge(p), EDGE)]),
             Part::ColumnHead => Surface::filled(match state {
                 State::Hovered | State::ChosenHovered => mix(p.content, p.text, share::LOW),
                 State::Pressed => mix(p.content, p.text, share::MEDIUM),
@@ -334,7 +371,19 @@ impl Look for Windows10 {
     fn item(&self, _: ItemForm, standing: ItemStanding, p: &Palette) -> ItemSkin {
         let accent = |day, night| Self::on_page(p, day, night);
         let touched = standing.touched || standing.pressed;
-        let fill = match (standing.chosen, standing.idle) {
+        let resting = standing.idle || (!self.window_active && !touched);
+        if standing.chosen && !resting && stark(p) {
+            let ink = p.accent.text_on();
+            return ItemSkin {
+                ground: Some(Surface::filled(p.accent).rounded(0.0)),
+                under: p.accent,
+                ink,
+                quiet_ink: ink,
+                plate: None,
+                focus_line: Some(p.text),
+            };
+        }
+        let fill = match (standing.chosen, resting) {
             (true, true) => Some(mix(p.content, p.text, 0.15)),
             (true, false) if touched => Some(accent((0.875, 0.070, 0.0), (0.460, 0.100, 0.0))),
             (true, false) => Some(accent((0.910, 0.048, 0.0), (0.390, 0.090, 0.0))),
@@ -395,29 +444,36 @@ impl Look for Windows10 {
                 weight: FontWeight(350.0),
                 growth: 4.0,
                 front_tab: FontWeight::NORMAL,
-                default_button: FontWeight::MEDIUM,
-                line: Titles::LINE,
-                below: 6.0,
+                default_button: FontWeight::NORMAL,
+                line: 34.0 / 24.0,
+                below: 8.0,
             },
-            pair_plate: PairPlate { head: 2.0, end: 2.0, foot: 0.0 },
+            pair_plate: PairPlate { head: m::TAB_TOP_GAP, end: 2.0, foot: 0.0 },
             check: 20.0,
-            tick: TickForm::USUAL,
+            tick: TickForm { scale: 1.5, line: 1.5 },
             radio_dot: 10.0,
             place_mark: PlaceMark { width: 4.0, side_height: 26.0, page_height: 36.0, radius: 0.0 },
-            rows: RowForm::INSET,
-            menu: MenuForm::INSET,
-            group: GroupForm::CARD,
-            page_list: PageListForm::Divided,
+            rows: RowForm { list_inset: 0.0, side_margin: V2::ZERO },
+            menu: MenuForm { row_margin: 0.0, divider_margin: 12.0 },
+            group: GroupForm {
+                border: 0.0,
+                inset: 0.0,
+                ruled: false,
+                head_size: 20.0,
+                head_weight: FontWeight::NORMAL,
+                below_title: m::SETTINGS_SPACE_L,
+            },
+            page_list: PageListForm::Pane,
             switch: v2(44.0, m::SWITCH_HEIGHT),
             item_line: 0.0,
             focused_foot: STROKE,
             tool_button: TOOL_BUTTON,
             tool_rim: 0.0,
-            tool_gap: 0.0,
+            tool_gap: 2.0,
             nav_gap: 0.0,
             bar_field: BAR_FIELD,
             push_button: CONTROL,
-            small_button: 24.0,
+            small_button: 28.0,
             field: CONTROL,
             switch_knob: v2(10.0, 10.0),
             head_inset: V2::ZERO,

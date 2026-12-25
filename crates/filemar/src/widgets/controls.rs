@@ -129,7 +129,12 @@ pub(crate) fn icon_choices<T: Choice>(
 
 /// A group box: a card (Windows 11 settings) around related setting rows; the rows bring their own padding.
 pub(crate) fn group_box(p: &Palette) -> Div {
-    div().flex().flex_col().rounded(px(p.control_radius())).border_1().dress(&p.surface(Part::Group, State::Rest))
+    div()
+        .flex()
+        .flex_col()
+        .rounded(px(p.control_radius()))
+        .border(px(p.look.sizes().group.border))
+        .dress(&p.surface(Part::Group, State::Rest))
 }
 
 /// A Fluent toggle switch with "On" / "Off" left of it; the caller adds `on_click`. A Tab stop that Space toggles.

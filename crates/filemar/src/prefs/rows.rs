@@ -197,7 +197,7 @@ impl<'a> Rows<'a> {
     fn heading(&mut self, title: &str, section: Option<SettingsSection>) {
         self.close_card();
         let form = self.p.look.sizes().group;
-        let gap = if self.first_section { m::SETTINGS_SPACE_M } else { m::SETTINGS_SPACE_XL };
+        let gap = if self.first_section { form.below_title } else { m::SETTINGS_SPACE_XL };
         self.first_section = false;
         if section.is_some() && self.anchor.section == section {
             self.anchor.at = Some(self.column.len());

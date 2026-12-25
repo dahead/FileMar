@@ -22,12 +22,17 @@ pub fn palette(theme: Theme, window: &Window, cx: &gpui::App) -> &'static Palett
         WindowAppearance::Dark | WindowAppearance::VibrantDark => palettes::dark(cx),
         WindowAppearance::Light | WindowAppearance::VibrantLight => palettes::light(cx),
     });
+    in_look(colors, window.is_window_active(), cx)
+}
+
+/// `colors` in the look chosen in the settings, as in a window that is `active`.
+pub fn in_look(colors: &'static Palette, active: bool, cx: &gpui::App) -> &'static Palette {
     let Some(appearance) = settings(cx).map(|s| &s.appearance) else { return colors };
     match appearance.look {
         InterfaceLook::Flat => colors,
-        InterfaceLook::Aqua => look::Aqua::new(appearance.see_through, window.is_window_active()).palette(colors),
-        InterfaceLook::Windows8 => look::Windows8::new(window.is_window_active()).palette(colors),
-        InterfaceLook::Windows10 => look::Windows10::new(window.is_window_active()).palette(colors),
+        InterfaceLook::Aqua => look::Aqua::new(appearance.see_through, active).palette(colors),
+        InterfaceLook::Windows8 => look::Windows8::new(active).palette(colors),
+        InterfaceLook::Windows10 => look::Windows10::new(active).palette(colors),
     }
 }
 
