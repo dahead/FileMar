@@ -133,6 +133,6 @@ impl Render for Disconnect {
             }))
             .child(controls::heading(t("connect.disconnect_title"), m::FONT_HEADING, p))
             .child(list)
-            .child(modal::button_row([close.into_any_element()]))
+            .child(modal::button_row([close.into_any_element()], p))
     }
 }

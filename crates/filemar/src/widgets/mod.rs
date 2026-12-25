@@ -51,6 +51,7 @@ pub(crate) fn text_field(input: &Entity<TextInput>, p: &Palette, window: &Window
         .border_1()
         .dress(&p.surface(Part::Field, if focused { State::Focused } else { State::Rest }))
         .when(focused, |d| d.border_b(px(p.look.sizes().focused_foot)))
+        .when_some(p.look.sizes().field_line, |d, line| d.line_height(px(line)))
         .child(input.clone())
 }
 
@@ -71,15 +72,20 @@ pub(crate) fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, p
     focus::rounded_control(id, inner, Kind::Button, push_radius(Part::Button, p), p)
 }
 
+/// The button of a page's main action: as prominent as the default button in most looks, but Enter does not click it.
+pub(crate) fn action_button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Control {
+    prominent(Part::ActionButton, id.into(), label.into(), p)
+}
+
 /// The dialog's default button (accent fill).
 pub(crate) fn primary_button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Control {
-    let id = id.into();
-    let inner = button_base(id.clone(), label, p).font_weight(p.look.sizes().titles.default_button).dress_as(
-        Part::PrimaryButton,
-        State::Rest,
-        p,
-    );
-    focus::rounded_control(id, inner, Kind::Button, push_radius(Part::PrimaryButton, p), p)
+    prominent(Part::PrimaryButton, id.into(), label.into(), p)
+}
+
+fn prominent(part: Part, id: ElementId, label: SharedString, p: &Palette) -> Control {
+    let weight = p.look.sizes().titles.default_button;
+    let inner = button_base(id.clone(), label, p).font_weight(weight).dress_as(part, State::Rest, p);
+    focus::rounded_control(id, inner, Kind::Button, push_radius(part, p), p)
 }
 
 /// The corners of the push button `part`.

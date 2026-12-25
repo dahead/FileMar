@@ -235,7 +235,7 @@ impl Look for Windows8 {
             })
             .inked(Self::frame_ink(p)),
             Part::DialogMaximize => self.surface(Part::CaptionButton, state, p),
-            Part::DialogTitle => {
+            Part::DialogTitle | Part::AlertTitle => {
                 Surface::filled(p.window).bordered(Self::frame_edge(p)).inked(Self::frame_ink(p)).rounded(0.0)
             }
             Part::CaptionClose | Part::DialogClose => self.close(state),
@@ -286,7 +286,7 @@ impl Look for Windows8 {
             }
             Part::Button | Part::DropDown => Self::button(p, state),
             Part::DropDownEnd => Surface::filled(CLEAR).inked(p.text_secondary),
-            Part::PrimaryButton => {
+            Part::PrimaryButton | Part::ActionButton => {
                 let button = Self::button(p, state);
                 let line = tone(p, p.brightness.dark_or((0.640, 0.120, 0.0), (0.640, 0.155, 0.0)));
                 button.bordered(line)
@@ -346,7 +346,7 @@ impl Look for Windows8 {
                 .rounded(0.0)
                 .shaded([menu_shadow(p)]),
             // A window of its own: the colored frame lies around it and takes no room.
-            Part::Dialog => Surface::filled(p.content).bordered(p.content).rounded(0.0).shaded([
+            Part::Dialog | Part::Alert => Surface::filled(p.content).bordered(p.content).rounded(0.0).shaded([
                 shadow(6.0, 22.0, FRAME, 0.35),
                 around(Self::frame_edge(p), FRAME),
                 around(p.window, FRAME - LINE),
@@ -427,6 +427,9 @@ impl Look for Windows8 {
                 title_bar: DIALOG_TITLE,
                 frame: FRAME,
                 title: TitlePlace::Middle,
+                behind: super::Behind::Dimmed,
+                alert: None,
+                buttons: super::ButtonRow::USUAL,
             },
             slider: SliderForm { knob: v2(11.0, 11.0), groove: 11.0, shape: KnobShape::Plate },
             scroll: ScrollForm::Overlay(ScrollThumb { width: 8.0, active_width: 10.0, radius: 0.0 }),
@@ -452,6 +455,7 @@ impl Look for Windows8 {
             page_list: PageListForm::Divided,
             switch: SwitchForm::Track { track: v2(50.0, m::SWITCH_HEIGHT), knob: v2(12.0, m::SWITCH_HEIGHT) },
             arrows: super::ArrowForm::Lines,
+            in_effect: super::EffectMark::Accent,
             item_line: LINE,
             focused_foot: LINE,
             tool_button: TOOL_BUTTON,
@@ -463,6 +467,7 @@ impl Look for Windows8 {
             strip_button: m::NEW_TAB_BUTTON,
             small_button: 24.0,
             field: CONTROL,
+            field_line: None,
             head_boxes: false,
             head_inset: V2::ZERO,
             head_line_inset: 0.0,

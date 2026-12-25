@@ -8,6 +8,7 @@ use super::part::{OwnTabs, WinCx};
 use super::workspace;
 use crate::tabs::{Half, TabKind, Tabs};
 use filemar_core::session::SplitRatio;
+use filemar_ui_base::theme::look::EffectMark;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, Context, CursorStyle, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Pixels,
@@ -218,7 +219,7 @@ fn half(tabs: &Tabs, index: usize, p: &'static Palette, wcx: &mut WinCx<'_, '_, 
         }))
         .children(header)
         .child(div().flex_1().min_h_0().child(content))
-        .when(marked, |d| d.child(accent_line(p)))
+        .when(marked && p.look.sizes().in_effect == EffectMark::Accent, |d| d.child(accent_line(p)))
         .into_any_element()
 }
 

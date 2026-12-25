@@ -187,6 +187,9 @@ impl Frame {
         let skin = p.surface(Part::DialogTitle, State::Rest);
         // The title stands in the middle of the window, whatever lies beside it.
         let beside = |buttons: Vec<AnyElement>| div().flex().flex_none().items_center().gap(px(gap)).children(buttons);
+        let form = p.look.sizes().caption;
+        let width = |buttons: &[AnyElement]| buttons.len() as f32 * (form.button.x + form.gap);
+        let lean = width(&end) - width(&start);
         div()
             .absolute()
             .top_0()
@@ -199,7 +202,12 @@ impl Frame {
             .gap(px(gap))
             .dress(&skin)
             .child(beside(start))
-            .child(modal::titled(self.shown_name().unwrap_or(filemar_core::APP_NAME).to_owned(), p))
+            .child(modal::titled(
+                self.shown_name().unwrap_or(filemar_core::APP_NAME).to_owned(),
+                Part::DialogTitle,
+                lean,
+                p,
+            ))
             .child(beside(end))
     }
 

@@ -155,11 +155,14 @@ impl Render for OpenWith {
             .on_key_down(cx.listener(Self::key_down))
             .child(controls::heading(tf!("openwith.title", name), m::FONT_HEADING, p).mb(px(8.0)))
             .child(body)
-            .child(modal::button_row([
-                open.into_any_element(),
-                button("cancel", t("common.cancel"), p)
-                    .on_click(cx.listener(|_, _, _, cx| cx.emit(DialogEvent::Close)))
-                    .into_any_element(),
-            ]))
+            .child(modal::button_row(
+                [
+                    open.into_any_element(),
+                    button("cancel", t("common.cancel"), p)
+                        .on_click(cx.listener(|_, _, _, cx| cx.emit(DialogEvent::Close)))
+                        .into_any_element(),
+                ],
+                p,
+            ))
     }
 }

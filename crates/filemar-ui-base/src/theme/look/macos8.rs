@@ -6,17 +6,17 @@
 //! same light.
 
 use super::made::Made;
-use super::shade::{alpha, around, ring};
+use super::shade::{around, ring};
 use super::tint::{Step, accent, gray, settled, slope};
 use super::{
-    Caption, CaptionMarks, CaptionPlace, DialogCorner, DropMark, GroupForm, HeadPlace, ItemForm, ItemSkin,
-    ItemStanding, KnobShape, ListSheet, Look, MenuForm, PageListForm, PairPlate, Part, Pinstripes, PlaceMark,
-    ProgressForm, Radii, Rounding, RowForm, ScrollForm, Sizes, SliderForm, SortMark, Stage, State, Surface, SwitchForm,
-    TabForm, TickForm, TitleBarForm, TitlePlace, Titles,
+    AlertForm, ArrowForm, Behind, ButtonOrder, ButtonRow, Caption, CaptionMarks, CaptionPlace, DialogCorner, DropMark,
+    EffectMark, GroupForm, HeadPlace, ItemForm, ItemSkin, ItemStanding, KnobShape, ListSheet, Look, MenuForm,
+    PageListForm, PairPlate, Part, Pinstripes, PlaceMark, ProgressForm, Radii, Rounding, RowForm, ScrollForm, Sizes,
+    SliderForm, SortMark, Stage, State, Surface, SwitchForm, TabForm, TickForm, TitleBarForm, TitlePlace, Titles,
 };
 use crate::color::{RgbaExt as _, hex, hex_alpha};
 use crate::geom::{V2, v2};
-use crate::theme::{Palette, metrics as m};
+use crate::theme::{Palette, metrics as m, mix};
 use gpui::{BoxShadow, FontWeight, Rgba, px};
 
 /// No fill.
@@ -27,6 +27,8 @@ const BLACK: Rgba = hex(0x000000);
 const LINE: f32 = 1.0;
 /// The frame around the window and around dialogs, with its outline.
 const FRAME: f32 = 6.0;
+/// The edge around an alert, with its outline.
+const ALERT_FRAME: f32 = 2.0;
 /// Height of a title bar.
 const TITLE_BAR: f32 = 22.0;
 /// Side of the boxes in a title bar.
@@ -35,6 +37,8 @@ const CAPTION: f32 = 13.0;
 const BUTTON_RADIUS: f32 = 3.0;
 /// The ring around the default button.
 const DEFAULT_RING: f32 = 3.0;
+/// How far quiet text sinks into the gray of a window that is not in front.
+const QUIET_BEHIND: f32 = 0.35;
 /// The least contrast of quiet text.
 const QUIET_CONTRAST: f32 = 4.5;
 
@@ -69,6 +73,10 @@ enum Gray {
     Light,
     /// The line between two rows of a list.
     RowLine,
+    /// The sorted column of a list.
+    Sorted,
+    /// What a menu or window throws on what lies below.
+    Shadow,
 }
 
 impl Gray {
@@ -86,8 +94,35 @@ impl Gray {
             Gray::Sheet => (0xF1F1F1, 0x2B2B2B),
             Gray::Light => (0xFFFFFF, 0x6A6A6A),
             Gray::RowLine => (0xFFFFFF, 0x3A3A3A),
+            Gray::Sorted => (0xE6E6E6, 0x232323),
+            Gray::Shadow => (0x222222, 0x000000),
         };
         gray(p, p.layer, day, night)
+    }
+}
+
+/// The reds of an alert's frame, by day and by night, whatever the theme.
+#[derive(Clone, Copy)]
+enum Red {
+    /// The face of its title bar.
+    Face,
+    /// The edge turned to the light.
+    Edge,
+    /// The dark stripes and the edge turned away from the light.
+    Deep,
+    /// The light stripes.
+    Light,
+}
+
+impl Red {
+    fn of(self, p: &Palette) -> Rgba {
+        let (day, night) = match self {
+            Red::Face => (0xFED6D5, 0x5C2B2A),
+            Red::Edge => (0xFDABA9, 0x8A4442),
+            Red::Deep => (0xFC7D78, 0x3A1716),
+            Red::Light => (0xFFFFFF, 0x94504E),
+        };
+        p.brightness.dark_or(hex(night), hex(day))
     }
 }
 
@@ -174,7 +209,8 @@ impl MacOs8 {
                     layer: face,
                     popup: face,
                     divider: Gray::Rule.of(colors),
-                    text_secondary: colors.text_secondary.legible_on(face, QUIET_CONTRAST),
+                    // Gray says that something cannot be used now, so quiet text is only a little lighter.
+                    text_secondary: mix(colors.text, face, if self.window_active { 0.06 } else { QUIET_BEHIND }),
                     ..*colors
                 }
             })
@@ -208,7 +244,7 @@ impl MacOs8 {
             gpui::linear_color_stop(from.of(p), 0.0),
             gpui::linear_color_stop(to.of(p), 1.0),
         );
-        Surface::filled(plate).marked(outline).rounded(0.0).shaded([
+        Surface::filled(plate).marked(p.brightness.dark_or(Gray::Light.of(p), outline)).rounded(0.0).shaded([
             ring(outline, 2.0 * LINE),
             upper_left(Gray::Rule.of(p), LINE),
             lower_right(Gray::Light.of(p), LINE),
@@ -236,7 +272,9 @@ impl MacOs8 {
     }
 
     /// A square plate of the bars, or, switched on, the hollow it leaves.
-    fn plate(p: &Palette, state: State) -> Surface {
+    fn plate(self, p: &Palette, state: State) -> Surface {
+        // The tools of a window that is not in front are out of reach.
+        let state = if self.window_active { state } else { State::Disabled };
         let cut = |face: Gray, cut: Cut| Surface::filled(face.of(p)).shaded(cut.lines(0.0, p));
         match state {
             State::Rest | State::Hovered | State::Focused => {
@@ -340,7 +378,7 @@ impl Look for MacOs8 {
             Part::MenuTitle => match state {
                 State::Pressed | State::Chosen | State::ChosenHovered => Self::menu_bar(p),
                 State::Rest | State::Hovered | State::Focused | State::Disabled => {
-                    Surface::filled(CLEAR).inked(p.text).rounded(0.0)
+                    Surface::filled(CLEAR).inked(self.title_ink(p)).rounded(0.0)
                 }
             },
             Part::StatusBar => Surface::filled(pane).bordered(self.outline(p)).shaded([BoxShadow::new(
@@ -349,9 +387,11 @@ impl Look for MacOs8 {
                 light.into(),
             )
             .inset()]),
-            Part::Sidebar => Surface::filled(Gray::Sheet.of(p)).bordered(outline),
+            Part::Sidebar => {
+                Surface::filled(Gray::Sheet.of(p)).bordered(self.outline(p)).shaded([copy(self.outline(p), 0.0, -LINE)])
+            }
             Part::Files | Part::SideColumn => {
-                Surface::filled(p.content).bordered(outline).shaded([copy(self.outline(p), 0.0, -LINE)])
+                Surface::filled(p.content).bordered(self.outline(p)).shaded([copy(self.outline(p), 0.0, -LINE)])
             }
             Part::Reflection => Surface::filled(CLEAR),
             Part::Shelf => Surface::filled(pane),
@@ -364,7 +404,7 @@ impl Look for MacOs8 {
                 Surface::filled(face.of(p)).bordered(line).beveled(Gray::Frame.of(p), Gray::Rule.of(p)).inked(p.text)
             }
             Part::StripButton => match state {
-                State::Pressed => Self::plate(p, state),
+                State::Pressed => self.plate(p, state),
                 State::Rest
                 | State::Hovered
                 | State::Chosen
@@ -372,11 +412,16 @@ impl Look for MacOs8 {
                 | State::Focused
                 | State::Disabled => Surface::filled(CLEAR).inked(self.title_ink(p)).rounded(0.0),
             },
-            Part::TabPair => Surface::filled(Gray::Dim.of(p)).bordered(CLEAR),
-            Part::HalfHead => Surface::filled(if chosen { pane } else { Gray::Frame.of(p) }).bordered(outline),
+            Part::TabPair => Surface::filled(CLEAR).bordered(CLEAR),
+            Part::HalfHead if chosen => Surface::filled(pane).bordered(self.outline(p)).inked(p.text),
+            Part::HalfHead => Surface::filled(Gray::Frame.of(p)).bordered(self.outline(p)).inked(mix(
+                p.text,
+                Gray::Frame.of(p),
+                QUIET_BEHIND,
+            )),
             Part::ToolRow => Surface::filled(CLEAR),
             Part::ToolDivider => Self::groove(p, copy(light, LINE, 0.0)),
-            Part::ToolButton(_) | Part::IconButton | Part::Chip => Self::plate(p, state).bordered(CLEAR),
+            Part::ToolButton(_) | Part::IconButton | Part::Chip => self.plate(p, state).bordered(CLEAR),
             Part::BarField | Part::Field => Self::field(p, state),
             Part::FieldButton => match state {
                 State::Pressed => Surface::filled(Self::selected(p, false)),
@@ -389,13 +434,13 @@ impl Look for MacOs8 {
             }
             .rounded(0.0),
             Part::Strip => Surface::filled(Gray::Frame.of(p)).bordered(outline),
-            Part::Pill => Self::plate(p, state),
+            Part::Pill => self.plate(p, state),
             Part::MenuEntry => Self::menu_bar(p),
             Part::MenuButton => match state {
                 State::Hovered | State::Pressed | State::ChosenHovered => Self::menu_bar(p),
-                State::Rest | State::Chosen | State::Focused | State::Disabled => Surface::filled(pane),
+                State::Rest | State::Chosen | State::Focused | State::Disabled => self.plate(p, State::Rest),
             },
-            Part::Button | Part::DropDown => Self::button(p, state),
+            Part::Button | Part::DropDown | Part::ActionButton => Self::button(p, state),
             // The end of a pop-up button, with a groove of its own.
             Part::DropDownEnd => Surface::filled(CLEAR).inked(p.text).shaded([
                 BoxShadow::new(px(2.0 * LINE), px(0.0), light.into()).inset(),
@@ -442,24 +487,46 @@ impl Look for MacOs8 {
             .inked(p.text)
             .marked(CLEAR)
             .rounded(0.0),
-            Part::PageList => Surface::filled(Gray::Sheet.of(p)).bordered(outline),
+            Part::PageList => Surface::filled(Gray::Sheet.of(p)).bordered(outline).shaded([
+                copy(light, 2.0 * LINE, 0.0),
+                copy(outline, LINE, 0.0),
+                BoxShadow::new(px(-LINE), px(0.0), Gray::Dim.of(p).into()).inset(),
+            ]),
             Part::Popup => Surface::filled(p.popup).bordered(outline).rounded(0.0).shaded([
-                copy(alpha(BLACK, 0.45), 2.0 * LINE, 2.0 * LINE),
+                copy(Gray::Shadow.of(p), LINE, LINE),
                 upper_left(light, 2.0 * LINE),
                 lower_right(Gray::Shade.of(p), 2.0 * LINE),
             ]),
             // A window of its own: the frame lies around it and takes no room.
             Part::Dialog => {
                 let frame = |color: Rgba, width: f32| around(color, width);
-                Surface::filled(p.layer).bordered(Gray::Shade.of(p)).rounded(0.0).shaded([
-                    copy(alpha(BLACK, 0.45), 2.0 * LINE, 2.0 * LINE).spread_radius(px(FRAME)),
+                Surface::filled(p.layer).bordered(outline).rounded(0.0).shaded([
+                    copy(Gray::Shadow.of(p), LINE, LINE).spread_radius(px(FRAME)),
                     frame(outline, FRAME),
                     frame(Gray::Shade.of(p), FRAME - LINE),
                     copy(light, -LINE, -LINE).spread_radius(px(FRAME - 2.0 * LINE)),
                     frame(Gray::Frame.of(p), FRAME - 2.0 * LINE),
+                    frame(Gray::Shade.of(p), LINE),
+                    upper_left(light, 2.0 * LINE),
                 ])
             }
+            // No frame but a red edge: only an answer closes it.
+            Part::Alert => Surface::filled(p.layer).bordered(Red::Deep.of(p)).rounded(0.0).shaded([
+                copy(Gray::Shadow.of(p), LINE, LINE).spread_radius(px(ALERT_FRAME)),
+                around(outline, ALERT_FRAME),
+                copy(Red::Edge.of(p), -LINE, 0.0),
+                around(Red::Deep.of(p), LINE),
+                upper_left(light, 2.0 * LINE),
+                lower_right(Gray::Shade.of(p), 2.0 * LINE),
+            ]),
+            Part::AlertTitle => Surface::filled(Red::Face.of(p)).bordered(outline).inked(p.text).rounded(0.0).shaded([
+                BoxShadow::new(px(-2.0 * LINE), px(-2.0 * LINE), Red::Edge.of(p).into()).inset(),
+                upper_left(Red::Light.of(p), 2.0 * LINE),
+                BoxShadow::new(px(0.0), px(-LINE), outline.into()).inset(),
+            ]),
             Part::ColumnHead => match state {
+                State::Chosen | State::ChosenHovered if !self.window_active => Surface::filled(Gray::Frame.of(p))
+                    .shaded([upper_left(Gray::Dim.of(p), LINE), lower_right(light, LINE)]),
                 State::Chosen | State::ChosenHovered | State::Pressed => Surface::filled(Gray::Shade.of(p))
                     .shaded([upper_left(Gray::Pressed.of(p), LINE), lower_right(Gray::Dim.of(p), LINE)]),
                 State::Rest | State::Hovered | State::Focused | State::Disabled => Surface::filled(Gray::Face.of(p))
@@ -574,6 +641,9 @@ impl Look for MacOs8 {
                 title_bar: TITLE_BAR,
                 frame: FRAME,
                 title: TitlePlace::Middle,
+                behind: Behind::Inactive,
+                alert: Some(AlertForm { frame: ALERT_FRAME, sign: 32.0, gap: 20.0 }),
+                buttons: ButtonRow { gap: 12.0, order: ButtonOrder::ActionLast },
             },
             slider: SliderForm { knob: v2(17.0, 18.0), shape: KnobShape::Pointer, groove: 5.0 },
             scroll: ScrollForm::Channel { breadth: 16.0, arrow: 16.0 },
@@ -605,7 +675,8 @@ impl Look for MacOs8 {
             },
             page_list: PageListForm::Pane,
             switch: SwitchForm::CheckBox,
-            arrows: super::ArrowForm::Solid,
+            arrows: ArrowForm::Solid,
+            in_effect: EffectMark::Form,
             item_line: 0.0,
             focused_foot: LINE,
             tool_button: 24.0,
@@ -617,6 +688,7 @@ impl Look for MacOs8 {
             strip_button: 18.0,
             small_button: 22.0,
             field: 24.0,
+            field_line: Some(18.0),
             head_boxes: true,
             head_inset: V2::ZERO,
             head_line_inset: 0.0,
@@ -625,12 +697,16 @@ impl Look for MacOs8 {
         }
     }
 
-    fn pinstripes(&self, p: &Palette) -> Option<Pinstripes> {
-        self.window_active.then(|| Pinstripes { light: Gray::Light.of(p), shade: Gray::Deep.of(p), pairs: 6 })
+    fn pinstripes(&self, title: Part, p: &Palette) -> Option<Pinstripes> {
+        let (light, shade) = match title {
+            Part::AlertTitle => (Red::Light.of(p), Red::Deep.of(p)),
+            _ => (Gray::Light.of(p), Gray::Deep.of(p)),
+        };
+        self.window_active.then_some(Pinstripes { light, shade, pairs: 6 })
     }
 
     fn list_sheet(&self, p: &Palette) -> Option<ListSheet> {
-        Some(ListSheet { ground: Gray::Sheet.of(p), sorted: Gray::Pane.of(p), line: Gray::RowLine.of(p) })
+        Some(ListSheet { ground: Gray::Sheet.of(p), sorted: Gray::Sorted.of(p), line: Gray::RowLine.of(p) })
     }
 
     fn shows_activity(&self) -> bool {

@@ -464,6 +464,6 @@ impl Render for ConnectServer {
         frame
             .child(div().mt(px(12.0)).child(remember))
             .child(div().mt(px(8.0)).min_h(px(16.0)).text_size(px(m::FONT_SMALL)).text_color(color).child(status))
-            .child(modal::button_row([ok.into_any_element(), cancel.into_any_element()]))
+            .child(modal::button_row([ok.into_any_element(), cancel.into_any_element()], p))
     }
 }

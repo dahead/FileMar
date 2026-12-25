@@ -66,7 +66,14 @@ struct Look<'a> {
     colors: MenuColors,
     metrics: MenuMetrics,
     host: &'a dyn MenuHost,
+    word: WordShadows,
     columns: Columns,
+}
+
+/// The shadows of a word's button.
+struct WordShadows {
+    rest: Vec<BoxShadow>,
+    highlighted: Vec<BoxShadow>,
 }
 
 impl Look<'_> {
@@ -109,6 +116,10 @@ impl Render for PopupMenu {
             colors: host.colors(window, cx),
             metrics: host.metrics(window, cx),
             host: host.as_ref(),
+            word: WordShadows {
+                rest: host.button_shadows(false, window, cx),
+                highlighted: host.button_shadows(true, window, cx),
+            },
             columns: Columns::of(&self.entries),
         };
         let limit = PopupArea::of(window).height();
@@ -319,6 +330,17 @@ impl PopupMenu {
                     } else {
                         colors.button
                     })
+                    .shadow(if highlighted {
+                        look.word.highlighted.clone()
+                    } else {
+                        look.word.rest.clone()
+                    })
+                    .when_some(
+                        colors
+                            .highlight_text
+                            .filter(|_| highlighted && metrics.marks == MenuMarks::Solid),
+                        |d, text| d.text_color(text),
+                    )
                     .whitespace_nowrap()
                     .child(choice.label.clone()),
                 ChoiceFace::Icon(icon) => {

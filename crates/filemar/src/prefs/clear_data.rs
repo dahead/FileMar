@@ -5,7 +5,7 @@
 use super::dialog::SettingsDialog;
 use super::rows::Rows;
 use crate::widgets::controls::{disabled_button, help_text};
-use crate::widgets::{button, checkbox, primary_button};
+use crate::widgets::{action_button, button, checkbox};
 use filemar_i18n::t;
 use filemar_ui_base::notice::Severity;
 use filemar_ui_base::theme::Tone;
@@ -37,7 +37,7 @@ pub(crate) fn rows(d: &mut SettingsDialog, r: &mut Rows, cx: &mut Context<Settin
         disabled_button("clear-chosen", chosen_label, p)
     } else {
         let tx = tx.clone();
-        primary_button("clear-chosen", chosen_label, p).on_click(cx.listener(move |this, _, _, cx| {
+        action_button("clear-chosen", chosen_label, p).on_click(cx.listener(move |this, _, _, cx| {
             this.parts_mut().clear_data.clear_chosen(tx.clone(), cx);
             cx.notify();
         }))

@@ -140,7 +140,7 @@ impl Render for TagEdit {
             }))
             .child(label("tabs.color"))
             .child(self.swatches(p, cx))
-            .child(modal::button_row([ok.into_any_element(), cancel.into_any_element()]))
+            .child(modal::button_row([ok.into_any_element(), cancel.into_any_element()], p))
             .children(self.picker.as_ref().map(|pick| pick.overlay(p, window, cx)))
     }
 }

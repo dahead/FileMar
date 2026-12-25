@@ -249,7 +249,7 @@ impl OpsDialogs {
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(div().text_size(px(m::FONT_HEADING)).font_weight(FontWeight::SEMIBOLD).child(title))
             .child(body)
-            .child(div().flex().justify_end().gap(px(8.0)).child(primary).child(cancel));
+            .child(modal::button_row([primary.into_any_element(), cancel.into_any_element()], p).mt(px(0.0)));
         let backdrop = crate::widgets::focus::dialog_keys(&self.trap, div().id("ops-dialog-backdrop"))
             .on_key_down(cx.listener(|root, e: &KeyDownEvent, window, cx| {
                 root.with_part(file_ops::at, window, cx, |t, wcx| t.dialogs.key(e, wcx))
@@ -259,7 +259,7 @@ impl OpsDialogs {
             .flex()
             .items_center()
             .justify_center()
-            .bg(gpui::Rgba { a: 0.3, ..gpui::black().into() })
+            .bg(modal::veil(0.3, p))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|root, _, window, cx| {

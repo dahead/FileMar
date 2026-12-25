@@ -128,6 +128,6 @@ impl Render for PatternSelect {
             .child(widgets::text_field(&self.input, p, window, cx))
             .child(div().mt(px(6.0)).text_size(px(m::FONT_SMALL)).text_color(status_color).child(self.status()))
             .child(div().mt(px(10.0)).child(mode))
-            .child(modal::button_row([ok.into_any_element(), cancel.into_any_element()]))
+            .child(modal::button_row([ok.into_any_element(), cancel.into_any_element()], p))
     }
 }

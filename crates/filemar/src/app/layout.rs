@@ -41,8 +41,10 @@ impl Render for Root {
         crate::drop::begin_frame(cx);
         super::system_menu::follow(self.win_read(), window, cx);
         filemar_ui_base::trace::first_frame();
+        theme::cover(self.dialogs.is_open() || self.transfers.dialogs.is_open(), window, cx);
         let settings = SettingsStore::read(cx);
-        let p = theme::palette(settings.appearance.theme, window, cx);
+        let p = theme::palette_behind(settings.appearance.theme, window, cx);
+        let front = theme::palette(settings.appearance.theme, window, cx);
         let (show_sidebar, show_status) = (settings.layout.show_sidebar, settings.layout.show_status_bar);
         let bar_mode = self.bar_mode();
         let tab_bar = bar_mode.title_bar(window.is_fullscreen(), settings);
@@ -206,11 +208,11 @@ impl Render for Root {
                 cx,
             ))
             .children(self.with_part(shelf::at, window, cx, |s, wcx| s.flights(p, wcx.window, wcx.cx)))
-            .children(self.with_part(file_ops::at, window, cx, |t, wcx| t.dialogs.render(p, wcx)))
+            .children(self.with_part(file_ops::at, window, cx, |t, wcx| t.dialogs.render(front, wcx)))
             .child(self.panes.preview().quick_look_element())
             .children(self.bars.palette().overlay(window, cx))
             .children(self.bars.menus().popup_overlay(cx))
-            .children(self.dialogs.overlay(p, cx))
+            .children(self.dialogs.overlay(front, cx))
             .children(super::tab_drag::ghost(&self.workspace.tabs, p, window, cx))
             .children(super::overlay::render(self.bars.frame(), p, cx))
             .children(self.with_part(frame::at, window, cx, |f, wcx| f.border(p, wcx)))

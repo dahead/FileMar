@@ -10,7 +10,7 @@ pub(crate) use glyphs::Glyph;
 use crate::widgets::Tooltip;
 use filemar_core::toolbar::GroupFold;
 use filemar_ui_base::pen;
-use filemar_ui_base::theme::look::{Dress as _, DressControl as _, Part, Seat, State, Surface};
+use filemar_ui_base::theme::look::{Dress as _, DressControl as _, EffectMark, Part, Seat, State, Surface};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use filemar_view::registry::ModeIcon;
 use gpui::{
@@ -149,11 +149,13 @@ pub(crate) fn engraved<E: IntoElement>(skin: &Surface, color: Rgba, face: impl F
 
 /// The button for `item`; the caller adds `on_click` (only fire it while `item.enabled`).
 pub(crate) fn button(item: Item, p: &Palette) -> Stateful<Div> {
-    let state = State::toggle(item.checked, item.enabled);
+    // What is in effect is told by the accent color, or by a button that stays pressed.
+    let pressed = item.active && p.look.sizes().in_effect == EffectMark::Form;
+    let state = State::toggle(item.checked || pressed, item.enabled);
     let skin = p.surface(Part::ToolButton(item.seat), state);
     let mark = skin.mark_or(p.text);
     let accent = item.checked && item.enabled;
-    let active = item.active && item.enabled;
+    let active = item.active && item.enabled && !pressed;
     let mut el = div()
         .id(item.id)
         .flex()

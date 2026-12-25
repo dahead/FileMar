@@ -157,6 +157,7 @@ pub(super) fn paint(h: &mut Header, core: &ListCore, painter: &mut Painter, bar:
     let hover = if hovering { h.column_at(pointer).map(|c| c.column) } else { None };
     let held = h.held();
     let last = h.cols.last().filter(|_| h.total_width() <= h.avail + 0.5).map(|c| c.column);
+    let list_right = bar.right() - p.look.sizes().scroll.reserved();
     painter.clipped(bar, |pt| {
         for &ShownColumn { column: c, spec, x, width: w } in &h.cols {
             let rect = Rect::from_min_size(v2(left + x, bar.top()), v2(w, m::LIST_HEADER_HEIGHT));
@@ -175,6 +176,10 @@ pub(super) fn paint(h: &mut Header, core: &ListCore, painter: &mut Painter, bar:
                 if sizes.head_boxes && x == 0.0 {
                     // The first box begins with the list, not with its column.
                     head.min.x = bar.left();
+                }
+                if sizes.head_boxes && last == Some(c) {
+                    // The last one ends where the scroll bar begins.
+                    head.max.x = list_right + 1.0;
                 }
                 pt.surface(head, &skin, 0.0);
             }
@@ -209,12 +214,13 @@ pub(super) fn paint(h: &mut Header, core: &ListCore, painter: &mut Painter, bar:
                 sort_arrow(pt, at, direction, p.look.sizes().arrows, skin.mark_or(p.text_secondary));
             }
             // The last head ends with the list: nothing follows that a line would set it apart from.
-            if last == Some(c) {
-                continue;
-            }
-            let inset = p.look.sizes().head_line_inset;
-            let line =
-                Rect::from_min_max(v2(rect.right() - 1.0, rect.top() + inset), v2(rect.right(), rect.bottom() - inset));
+            let right = match last == Some(c) {
+                true if sizes.head_boxes => list_right + 1.0,
+                true => continue,
+                false => rect.right(),
+            };
+            let inset = sizes.head_line_inset;
+            let line = Rect::from_min_max(v2(right - 1.0, rect.top() + inset), v2(right, rect.bottom() - inset));
             pt.rect(line, 0.0, skin.border);
         }
         pt.rect(Rect::from_min_max(v2(bar.left(), bar.bottom() - 1.0), bar.max), 0.0, rest.border);

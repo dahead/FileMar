@@ -372,7 +372,7 @@ impl Look for Aqua {
                 State::Pressed => mix(p.content, p.text, 0.05),
                 State::Rest | State::Chosen | State::Focused | State::Disabled => CLEAR,
             }),
-            Part::DialogTitle => Surface::filled(CLEAR),
+            Part::DialogTitle | Part::AlertTitle => Surface::filled(CLEAR),
             Part::DialogClose | Part::DialogMaximize => Surface::filled(match state {
                 State::Hovered | State::ChosenHovered => mix(p.popup, p.text, 0.08),
                 State::Pressed => mix(p.popup, p.text, 0.14),
@@ -438,7 +438,7 @@ impl Look for Aqua {
             Part::MenuButton => Surface::filled(menu_button(state, p)),
             Part::Chip => self.metal_control(p, state, ROUND),
             Part::Button => Self::glass_control(p, state, false, ROUND),
-            Part::PrimaryButton => Self::glass_control(p, state, true, ROUND),
+            Part::PrimaryButton | Part::ActionButton => Self::glass_control(p, state, true, ROUND),
             Part::DropDown => Self::glass_control(p, state, false, CONTROL_RADIUS),
             // The colored end with the arrows, inside the box's outline.
             Part::DropDownEnd => Surface::filled(Self::lit_glass(p, State::Rest))
@@ -533,7 +533,7 @@ impl Look for Aqua {
                     shadow(8.0, 20.0, 0.0, night(0.6, 0.34)),
                     inner(1.0, 0.0, 0.0, alpha(WHITE, night(0.12, 0.9))),
                 ]),
-            Part::Dialog => Surface::filled(gray(p, p.popup, 0xE8E8E8, 0x34373D))
+            Part::Dialog | Part::Alert => Surface::filled(gray(p, p.popup, 0xE8E8E8, 0x34373D))
                 .bordered(alpha(BLACK, night(0.8, 0.45)))
                 .rounded(WINDOW_RADIUS)
                 .engraved(CLEAR)
@@ -663,6 +663,9 @@ impl Look for Aqua {
                 title_bar: 0.0,
                 frame: 0.0,
                 title: TitlePlace::Middle,
+                behind: super::Behind::Dimmed,
+                alert: None,
+                buttons: super::ButtonRow::USUAL,
             },
             slider: SliderForm { knob: v2(20.0, 20.0), groove: 4.0, shape: KnobShape::Plate },
             scroll: ScrollForm::Overlay(ScrollThumb { width: 4.0, active_width: 7.0, radius: ROUND }),
@@ -690,6 +693,7 @@ impl Look for Aqua {
                 knob: v2(SWITCH_KNOB, SWITCH_KNOB),
             },
             arrows: super::ArrowForm::Lines,
+            in_effect: super::EffectMark::Accent,
             item_line: 0.0,
             focused_foot: 2.0,
             tool_button: TOOL_BUTTON,
@@ -701,6 +705,7 @@ impl Look for Aqua {
             strip_button: m::NEW_TAB_BUTTON,
             small_button: 24.0,
             field: m::CONTROL_HEIGHT,
+            field_line: None,
             head_boxes: false,
             head_inset: V2::ZERO,
             head_line_inset: 7.0,

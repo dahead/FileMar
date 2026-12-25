@@ -47,6 +47,11 @@ impl MenuHost for AppMenus {
         p.look.sizes().menu.framed.then(|| p.surface(Part::Popup, State::Rest).shadows)
     }
 
+    fn button_shadows(&self, highlighted: bool, window: &Window, cx: &App) -> Vec<BoxShadow> {
+        let p = theme::palette(theme::chosen(cx), window, cx);
+        p.surface(Part::MenuButton, if highlighted { State::Hovered } else { State::Rest }).shadows
+    }
+
     fn metrics(&self, window: &Window, cx: &App) -> MenuMetrics {
         let p = theme::palette(theme::chosen(cx), window, cx);
         let form = p.look.sizes().menu;

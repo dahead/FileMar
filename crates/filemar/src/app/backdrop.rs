@@ -93,7 +93,7 @@ impl Backdrop {
 impl Render for Backdrop {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let settings = SettingsStore::read(cx);
-        let p = theme::palette(settings.appearance.theme, window, cx);
+        let p = theme::palette_behind(settings.appearance.theme, window, cx);
         let parallax: Parallax = settings.appearance.parallax;
         let still = anim::transitions_off(settings) || parallax.share() == 0.0;
         let room = div().absolute().inset_0();

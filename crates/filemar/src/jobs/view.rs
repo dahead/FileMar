@@ -149,7 +149,7 @@ impl Focusable for JobsView {
 
 impl Render for JobsView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window, cx);
+        let p = filemar_ui_base::theme::palette_behind(SettingsStore::read(cx).appearance.theme, window, cx);
         let reduced = SettingsStore::read(cx).appearance.reduce_motion == filemar_core::settings::ReduceMotion::On;
         let focused = self.focus.is_focused(window);
         let ops = Operations::get(cx);

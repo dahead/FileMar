@@ -8,7 +8,7 @@ use super::rows::Rows;
 use crate::action_error::Action;
 use crate::app_state::discovery::Discovery;
 use crate::widgets::controls::{disabled_button, help_text};
-use crate::widgets::{button, primary_button};
+use crate::widgets::{action_button, button};
 use filemar_core::settings::Settings;
 use filemar_i18n::t;
 use filemar_i18n::tf;
@@ -57,7 +57,7 @@ pub(crate) fn rows(d: &mut SettingsDialog, r: &mut Rows, settings: &Settings, cx
             div()
                 .flex()
                 .gap(px(m::SETTINGS_SPACE_M))
-                .child(primary_button("backup-yes", t("prefs.replace_settings"), p).on_click(cx.listener(
+                .child(action_button("backup-yes", t("prefs.replace_settings"), p).on_click(cx.listener(
                     move |this, _, _, cx| {
                         this.parts_mut().backup.replace(current.clone(), tx.clone(), cx);
                         cx.notify();

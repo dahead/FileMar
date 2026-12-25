@@ -117,6 +117,6 @@ impl Render for ScanFolder {
             .child(folder)
             .child(parts.child(tags))
             .child(controls::help_text(t("scan.help"), p).mt(px(12.0)))
-            .child(modal::button_row([cancel.into_any_element(), start.into_any_element()]))
+            .child(modal::button_row([cancel.into_any_element(), start.into_any_element()], p))
     }
 }

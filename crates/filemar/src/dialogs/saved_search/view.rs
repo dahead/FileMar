@@ -253,7 +253,7 @@ impl Render for SavedSearchDialog {
                     .mt(px(12.0))
                     .gap(px(8.0))
                     .children(status)
-                    .child(modal::button_row([save.into_any_element(), cancel.into_any_element()])),
+                    .child(modal::button_row([save.into_any_element(), cancel.into_any_element()], p)),
             )
             .child(dialog_size::maximize_button("ss-maximize", size, p, cx, SavedSearchDialog::toggle_maximized))
             .when(!size.maximized(), |f| {

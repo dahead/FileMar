@@ -350,8 +350,11 @@ impl Render for TabSessions {
                     }))),
             );
         }
-        frame.child(modal::button_row([button("close", t("common.close"), p)
-            .on_click(cx.listener(|_, _, _, cx| cx.emit(SessionAction::Close)))
-            .into_any_element()]))
+        frame.child(modal::button_row(
+            [button("close", t("common.close"), p)
+                .on_click(cx.listener(|_, _, _, cx| cx.emit(SessionAction::Close)))
+                .into_any_element()],
+            p,
+        ))
     }
 }

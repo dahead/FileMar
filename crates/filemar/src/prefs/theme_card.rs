@@ -60,7 +60,7 @@ fn preview(pal: &Palette, offset: f32) -> Div {
 pub(super) fn theme_card(th: Theme, name: &str, selected: bool, p: &Palette, cx: &gpui::App) -> Stateful<Div> {
     let (w, h) = (m::THEME_CARD_WIDTH, m::THEME_CARD_HEIGHT);
     let picture = div().relative().w(px(w)).h(px(h)).rounded(px(p.control_radius())).overflow_hidden();
-    let shown = |colors| theme::in_look(colors, true, cx);
+    let shown = |colors| theme::in_look(colors, theme::Standing::Front, cx);
     let picture = match theme::palettes::of(th, cx) {
         Some(pal) => picture.child(preview(shown(pal), 0.0)),
         None => picture

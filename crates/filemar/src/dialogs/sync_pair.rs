@@ -285,6 +285,9 @@ impl Render for SyncPairDialog {
             .child(label(tr_mark!("cloud.excludes")))
             .child(widgets::text_area_field(&self.excludes, p, window, cx))
             .child(div().mt(px(10.0)).min_h(px(16.0)).children(status))
-            .child(modal::button_row([preview.into_any_element(), save.into_any_element(), cancel.into_any_element()]))
+            .child(modal::button_row(
+                [preview.into_any_element(), save.into_any_element(), cancel.into_any_element()],
+                p,
+            ))
     }
 }

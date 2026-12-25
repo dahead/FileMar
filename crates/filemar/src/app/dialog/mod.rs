@@ -63,7 +63,7 @@ impl DialogHost {
         let root = cx.entity().downgrade();
         let dismiss = Rc::clone(&slot.dismiss);
         let close =
-            (!slot.kind.has_own_close()).then_some(move |window: &mut Window, cx: &mut App| dismiss(window, cx));
+            (!slot.kind.has_own_close(p)).then_some(move |window: &mut Window, cx: &mut App| dismiss(window, cx));
         Some(crate::widgets::modal::overlay(
             slot.view.clone(),
             &slot.trap,
@@ -157,7 +157,7 @@ impl Ask {
         answer: impl Fn(&mut P, A, &mut WinCx<'_, '_, T>) + 'static,
     ) -> Self {
         let cancel = |c: &Confirm<A>| c.cancel_answer().map(Chosen);
-        Self::new(confirm, Kind::Other, false, cancel, at, move |part, Chosen(a): &Chosen<A>, wcx| {
+        Self::new(confirm, Kind::Question, false, cancel, at, move |part, Chosen(a): &Chosen<A>, wcx| {
             wcx.request(WindowRequest::CloseDialog);
             answer(part, *a, wcx);
         })
@@ -237,14 +237,17 @@ pub(super) enum Kind {
     Settings(Entity<SettingsDialog>),
     /// maynard's color dialog: it has its own title and close button, so the window adds no close button.
     ColorDialog,
+    /// A question, which some looks let only an answer close.
+    Question,
     Other,
 }
 
 impl Kind {
-    /// The dialog draws its own close button.
-    fn has_own_close(&self) -> bool {
+    /// The window adds no close button: the dialog draws its own, or has none in this look.
+    fn has_own_close(&self, p: &Palette) -> bool {
         match self {
             Kind::ColorDialog => true,
+            Kind::Question => p.look.sizes().dialog.alert.is_some(),
             Kind::Settings(_) | Kind::Other => false,
         }
     }

@@ -48,7 +48,14 @@ impl ChannelBar {
             Axis::Vertical => Rect::from_min_max(r.min - v2(0.0, LINE), r.max + v2(0.0, LINE)),
             Axis::Horizontal => Rect::from_min_max(r.min - v2(LINE, 0.0), r.max + v2(LINE, 0.0)),
         };
-        p.surface(Part::ScrollTrack, state).paint(joined(self.track).bounds(), 0.0, LINE, window, cx);
+        let track = p.surface(Part::ScrollTrack, state);
+        // Behind another window the arrows do not show: one empty channel from end to end.
+        if p.surface(Part::ScrollArrow, state).ink.is_some_and(|ink| ink.a == 0.0) {
+            let whole = Rect::from_min_max(self.start_arrow.min, self.end_arrow.max);
+            track.paint(whole.bounds(), 0.0, LINE, window, cx);
+            return;
+        }
+        track.paint(joined(self.track).bounds(), 0.0, LINE, window, cx);
         for (end, at) in [(BarEnd::Start, self.start_arrow), (BarEnd::End, self.end_arrow)] {
             if !at.is_positive() {
                 continue;

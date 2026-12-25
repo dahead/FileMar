@@ -39,7 +39,8 @@ pub(super) fn half_header(
         };
         Some((label, tab.content().pane()?.clone()))
     });
-    let text = if focused { p.text } else { p.text_secondary };
+    let skin = p.surface(Part::HalfHead, State::toggle(focused, true));
+    let text = skin.ink_or(if focused { p.text } else { p.text_secondary });
     div()
         .relative()
         .flex()
@@ -50,7 +51,7 @@ pub(super) fn half_header(
         .h(px(m::HALF_HEADER_HEIGHT))
         .px(px(10.0))
         .border_b_1()
-        .dress(&p.surface(Part::HalfHead, State::toggle(focused, true)))
+        .dress(&skin)
         .text_size(px(m::FONT_SMALL))
         .text_color(text)
         .child(

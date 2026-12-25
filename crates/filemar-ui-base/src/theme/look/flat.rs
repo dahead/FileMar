@@ -101,7 +101,7 @@ impl Look for Flat {
                 State::Pressed => mix(p.content, p.text, 0.05),
                 State::Rest | State::Chosen | State::Focused | State::Disabled => CLEAR,
             }),
-            Part::DialogTitle => Surface::filled(CLEAR),
+            Part::DialogTitle | Part::AlertTitle => Surface::filled(CLEAR),
             Part::DialogClose | Part::DialogMaximize => Surface::filled(match state {
                 State::Hovered | State::ChosenHovered => mix(p.popup, p.text, 0.08),
                 State::Pressed => mix(p.popup, p.text, 0.14),
@@ -167,7 +167,9 @@ impl Look for Flat {
                 }
             }
             Part::DropDownEnd => Surface::filled(CLEAR).inked(p.text_secondary),
-            Part::PrimaryButton => Surface::filled(accent(state, p)).bordered(p.accent).inked(p.on_accent()),
+            Part::PrimaryButton | Part::ActionButton => {
+                Surface::filled(accent(state, p)).bordered(p.accent).inked(p.on_accent())
+            }
             Part::IconButton if chosen => {
                 Surface::filled(mix(p.content, p.accent, 0.18)).bordered(p.accent).marked(p.accent)
             }
@@ -216,7 +218,7 @@ impl Look for Flat {
             Part::Popup => Surface::filled(p.popup)
                 .bordered(mix(p.divider, p.text, 0.2))
                 .shaded([shadow(8.0, 20.0, -4.0, 0.16), shadow(2.0, 5.0, -1.0, 0.08)]),
-            Part::Dialog => Surface::filled(p.popup)
+            Part::Dialog | Part::Alert => Surface::filled(p.popup)
                 .bordered(mix(p.divider, p.text, 0.2))
                 .shaded([shadow(24.0, 56.0, -12.0, 0.30), shadow(4.0, 12.0, -4.0, 0.12)]),
             Part::ColumnHead => Surface::filled(trace(p.content, state, Some(0.0), 0.05, 0.10, p))
@@ -294,6 +296,9 @@ impl Look for Flat {
                 title_bar: 0.0,
                 frame: 0.0,
                 title: TitlePlace::Middle,
+                behind: super::Behind::Dimmed,
+                alert: None,
+                buttons: super::ButtonRow::USUAL,
             },
             slider: SliderForm { knob: v2(20.0, 20.0), groove: 4.0, shape: KnobShape::Plate },
             scroll: ScrollForm::Overlay(ScrollThumb { width: 4.0, active_width: 7.0, radius: ROUND }),
@@ -321,6 +326,7 @@ impl Look for Flat {
                 knob: v2(SWITCH_KNOB, SWITCH_KNOB),
             },
             arrows: super::ArrowForm::Lines,
+            in_effect: super::EffectMark::Accent,
             item_line: 0.0,
             focused_foot: 2.0,
             tool_button: TOOL_BUTTON,
@@ -332,6 +338,7 @@ impl Look for Flat {
             strip_button: m::NEW_TAB_BUTTON,
             small_button: 24.0,
             field: m::CONTROL_HEIGHT,
+            field_line: None,
             head_boxes: false,
             head_inset: v2(1.0, 2.0),
             head_line_inset: 7.0,

@@ -9,7 +9,7 @@ use super::record_rows::{EditedList, EditedRecord, add, fields, remove, step, un
 use super::rows::Rows;
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{help_text, label_column, radio_group, small_button};
-use crate::widgets::{TextInput, Tooltip, checkbox, primary_button, text_field};
+use crate::widgets::{TextInput, Tooltip, action_button, checkbox, text_field};
 use filemar_core::copy_path::PathStyle;
 use filemar_core::custom_commands::{CustomCommand, CustomCommandId};
 use filemar_core::program::{ArgTemplate, Placeholder, Program, RunAs, WorkingDir};
@@ -129,7 +129,7 @@ pub(crate) fn rows(
     let run_as_admin = filemar_platform::current().launcher().elevation().is_some();
     let commands = &s.tools.custom_commands;
     if !r.searching() {
-        let new = primary_button("add-command", format!("+ {}", t("prefs.add_command")), p).on_click(cx.listener(
+        let new = action_button("add-command", format!("+ {}", t("prefs.add_command")), p).on_click(cx.listener(
             |this, _, _, cx| {
                 let command = CustomCommand { name: t("prefs.new_command").to_owned(), ..Default::default() };
                 this.parts_mut().custom.set_expanded(Some(command.id));

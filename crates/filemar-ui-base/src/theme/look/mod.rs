@@ -18,8 +18,8 @@ mod windows8;
 pub use aqua::Aqua;
 pub use flat::Flat;
 pub use forms::{
-    ArrowForm, Bevel, CaptionMarks, CaptionPlace, HeadPlace, KnobShape, ListSheet, Pinstripes, ProgressForm,
-    ScrollForm, ScrollThumb, SliderForm, SwitchForm, TabForm, TitleBarForm,
+    ArrowForm, Bevel, CaptionMarks, CaptionPlace, EffectMark, HeadPlace, KnobShape, ListSheet, Pinstripes,
+    ProgressForm, ScrollForm, ScrollThumb, SliderForm, SwitchForm, TabForm, TitleBarForm,
 };
 pub use macos8::MacOs8;
 pub use surface::{Dress, DressControl, Rounding, Surface};
@@ -92,6 +92,8 @@ pub enum Part {
     Button,
     /// The dialog's default button.
     PrimaryButton,
+    /// The button of a page's main action, which Enter does not click.
+    ActionButton,
     /// A small framed button or toggle that shows only an icon.
     IconButton,
     /// A drop-down's closed box.
@@ -130,6 +132,9 @@ pub enum Part {
     Popup,
     /// A modal dialog.
     Dialog,
+    /// A question the program cannot go on without, and its title bar.
+    Alert,
+    AlertTitle,
     /// The button in a dialog's corner that closes it.
     DialogClose,
     /// The line above a half of a split view that names its folder; chosen: the half has the keyboard.
@@ -344,6 +349,48 @@ pub struct DialogCorner {
     /// Width of the frame that lies around the dialog and its title bar.
     pub frame: f32,
     pub title: TitlePlace,
+    pub behind: Behind,
+    /// How questions differ from the other dialogs; `None`: not at all.
+    pub alert: Option<AlertForm>,
+    pub buttons: ButtonRow,
+}
+
+/// What tells that a dialog keeps the window behind it out of reach.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Behind {
+    /// The window is dimmed.
+    Dimmed,
+    /// The window looks like one that is not in front.
+    Inactive,
+}
+
+/// A question in a frame of its own, with a sign beside it and without a close button: only an answer closes it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AlertForm {
+    /// Width of the frame around it and its title bar.
+    pub frame: f32,
+    /// Side of the sign.
+    pub sign: f32,
+    /// Space between the sign and the question.
+    pub gap: f32,
+}
+
+/// The buttons at the bottom of a dialog.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ButtonRow {
+    pub gap: f32,
+    pub order: ButtonOrder,
+}
+
+impl ButtonRow {
+    pub const USUAL: ButtonRow = ButtonRow { gap: 8.0, order: ButtonOrder::ActionFirst };
+}
+
+/// Where the button that does what the dialog is for stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ButtonOrder {
+    ActionFirst,
+    ActionLast,
 }
 
 /// Where a dialog's title bar writes the program's name.
@@ -502,6 +549,7 @@ pub struct Sizes {
     pub page_list: PageListForm,
     pub switch: SwitchForm,
     pub arrows: ArrowForm,
+    pub in_effect: EffectMark,
     /// Width of the line around a highlighted list item: a field over the item keeps clear of it.
     pub item_line: f32,
     /// The lower line of a text field that has the keyboard.
@@ -524,6 +572,8 @@ pub struct Sizes {
     pub small_button: f32,
     /// Height of the text fields in the content.
     pub field: f32,
+    /// Height of a line in them, and so of the caret; `None`: the text's usual one.
+    pub field_line: Option<f32>,
     /// Whether every column's head is a box of its own, not only the one that is pressed, sorted or pointed at.
     pub head_boxes: bool,
     /// How much smaller than its column a column's head is drawn, at each side.
@@ -561,7 +611,7 @@ pub trait Look: Sync {
     fn sizes(&self) -> Sizes;
 
     /// The lines across the title bars; `None`: they are plain.
-    fn pinstripes(&self, _: &Palette) -> Option<Pinstripes> {
+    fn pinstripes(&self, _title: Part, _: &Palette) -> Option<Pinstripes> {
         None
     }
 

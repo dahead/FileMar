@@ -109,6 +109,15 @@ impl TabForm {
     }
 }
 
+/// How a tool that is in effect, the title of a group and the front half of a split view stand out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EffectMark {
+    /// In the accent color.
+    Accent,
+    /// By their form alone: the tool stays pressed, the rest is plain text.
+    Form,
+}
+
 /// How the small arrows are drawn that open a menu, fold a branch or show a sort order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ArrowForm {

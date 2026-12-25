@@ -10,7 +10,7 @@ use crate::action_error::Action;
 use crate::update::Phase;
 use crate::widgets::controls::{busy_indicator, help_text, progress_bar};
 use crate::widgets::modal;
-use crate::widgets::{InputEvent, TextInput, button, primary_button, text_field};
+use crate::widgets::{InputEvent, TextInput, action_button, button, text_field};
 use filemar_core::settings::Settings;
 use filemar_core::update::{Release, releases_page};
 use filemar_i18n::t;
@@ -126,8 +126,7 @@ fn state(host: &Rc<dyn UpdateHost>, p: &filemar_ui_base::theme::Palette, cx: &mu
                         .flex()
                         .gap(px(m::SETTINGS_SPACE_M))
                         .child(
-                            primary_button("update-now", t("prefs.update_now"), p)
-                                .on_click(act(|h, cx| h.download(cx))),
+                            action_button("update-now", t("prefs.update_now"), p).on_click(act(|h, cx| h.download(cx))),
                         )
                         .child(button("skip", t("prefs.skip_version"), p).on_click(act(|h, cx| h.skip(cx)))),
                 );
@@ -170,7 +169,7 @@ fn state(host: &Rc<dyn UpdateHost>, p: &filemar_ui_base::theme::Palette, cx: &mu
         Phase::Ready { release, .. } => {
             can_check = false;
             let busy = host.busy(cx);
-            let restart = primary_button("restart", t("prefs.restart_filemar_now"), p);
+            let restart = action_button("restart", t("prefs.restart_filemar_now"), p);
             let restart = if busy { restart.opacity(0.5) } else { restart.on_click(act(|h, cx| h.install(cx))) };
             let note = if busy { t("prefs.waiting_file_operations_finish") } else { t("prefs.windows_tabs_come_back") };
             div()

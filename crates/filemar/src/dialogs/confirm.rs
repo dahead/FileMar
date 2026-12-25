@@ -167,10 +167,17 @@ impl<A: Copy + 'static> Render for Confirm<A> {
             let answer = *answer;
             b.on_click(cx.listener(move |_, _, _, cx| cx.emit(Chosen(answer)))).into_any_element()
         });
-        modal::dialog_frame(self.width, p)
-            .id("confirm")
-            .track_focus(&self.focus)
-            .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| match Key::of(&e.keystroke) {
+        let content = div()
+            .flex()
+            .flex_col()
+            // A question names files: it wraps instead of losing its end.
+            .child(
+                controls::heading(self.title.clone(), m::FONT_HEADING, p).whitespace_normal().line_clamp(TITLE_LINES),
+            )
+            .child(div().mt(px(p.look.sizes().titles.below)).text_color(p.text_secondary).child(self.text.clone()))
+            .child(modal::button_row(buttons.collect::<Vec<_>>(), p));
+        modal::question_frame(self.width, content, p).id("confirm").track_focus(&self.focus).on_key_down(cx.listener(
+            |this, e: &KeyDownEvent, window, cx| match Key::of(&e.keystroke) {
                 // Enter on a focused button clicks that button.
                 Some(Key::Enter) if !focus::on_button(window) => {
                     cx.stop_propagation();
@@ -185,12 +192,7 @@ impl<A: Copy + 'static> Render for Confirm<A> {
                     }
                 }
                 _ => {}
-            }))
-            // A question names files: it wraps instead of losing its end.
-            .child(
-                controls::heading(self.title.clone(), m::FONT_HEADING, p).whitespace_normal().line_clamp(TITLE_LINES),
-            )
-            .child(div().mt(px(p.look.sizes().titles.below)).text_color(p.text_secondary).child(self.text.clone()))
-            .child(modal::button_row(buttons.collect::<Vec<_>>()))
+            },
+        ))
     }
 }

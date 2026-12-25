@@ -14,7 +14,7 @@ use crate::view_host::ItemIcons;
 use filemar_fs::listing::{FileType, GroupLabel, Listing, Rows};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Painter, Size};
-use filemar_ui_base::theme::look::ArrowForm;
+use filemar_ui_base::theme::look::{ArrowForm, EffectMark, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::Rgba;
 use std::fmt::Write as _;
@@ -155,7 +155,11 @@ impl GroupHead {
         let count_width = f32::from(count.width());
         // The label gives way to the count and the button in a narrow head (one column of the list view).
         let room = (buttons_left - GAP - x - count_width - GAP).max(0.0);
-        let (label, _) = painter.name_line_in(text.label, Size::Body, text.tag.unwrap_or(p.accent), room);
+        let plain = match p.look.sizes().in_effect {
+            EffectMark::Accent => p.accent,
+            EffectMark::Form => p.text,
+        };
+        let (label, _) = painter.name_line_in(text.label, Size::Body, text.tag.unwrap_or(plain), room);
         painter.line(&label, x, y, Size::Body);
         x += f32::from(label.width()) + GAP;
         if text.count.is_some() {
@@ -165,6 +169,9 @@ impl GroupHead {
         let line = Rect::from_min_max(v2(x, y), v2(buttons_left - GAP, y + 1.0));
         if line.is_positive() {
             painter.rect(line, 0.0, p.divider);
+            if let Some(groove) = p.surface(Part::Separator, State::Rest).bevel {
+                painter.rect(line.translate(v2(0.0, 1.0)), 0.0, groove.light);
+            }
         }
         for (action, button) in self.buttons() {
             let over = hovered == Some(action);

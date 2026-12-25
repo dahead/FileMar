@@ -300,6 +300,6 @@ impl Render for DiskUsage {
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(UsageAction::Close)))
                 .into_any_element(),
         );
-        frame.child(modal::button_row(buttons))
+        frame.child(modal::button_row(buttons, p))
     }
 }

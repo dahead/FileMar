@@ -49,8 +49,13 @@ pub(super) fn paint(
                 Rect::from_min_max(v2(frame.clip.left(), rect.bottom() - 1.0), v2(frame.clip.right(), rect.bottom()));
             painter.rect(line, 0.0, sheet.line);
         }
+        // On a ruled sheet a selection goes from edge to edge.
+        let marked = match style.sheet {
+            Some(_) => Rect::from_min_max(v2(frame.clip.left(), rect.top()), v2(frame.clip.right(), rect.bottom())),
+            None => rect,
+        };
         let skin =
-            paint::background(painter, ItemPlace::Row(rect.shrink2(v2(0.0, p.look.sizes().rows.list_inset))), st, p);
+            paint::background(painter, ItemPlace::Row(marked.shrink2(v2(0.0, p.look.sizes().rows.list_inset))), st, p);
         let under = match skin.ground {
             Some(_) => skin.under,
             None if striped => stripe,

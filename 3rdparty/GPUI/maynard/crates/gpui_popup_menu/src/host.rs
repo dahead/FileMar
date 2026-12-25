@@ -130,6 +130,11 @@ pub trait MenuHost: 'static {
         None
     }
 
+    /// The shadows of a word's button in a row of choices, `highlighted` or at rest.
+    fn button_shadows(&self, _highlighted: bool, _: &Window, _: &App) -> Vec<BoxShadow> {
+        Vec::new()
+    }
+
     /// The sizes of a menu in `window` now.
     fn metrics(&self, window: &Window, cx: &App) -> MenuMetrics;
 

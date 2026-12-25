@@ -272,7 +272,9 @@ impl Look for Windows10 {
                 }
             },
             // A dialog is a window: its title bar has the window's color.
-            Part::DialogTitle => Surface::filled(p.window).bordered(p.window).inked(self.title_ink(p)).rounded(0.0),
+            Part::DialogTitle | Part::AlertTitle => {
+                Surface::filled(p.window).bordered(p.window).inked(self.title_ink(p)).rounded(0.0)
+            }
             Part::DialogMaximize => self.surface(Part::CaptionButton, state, p).rounded(0.0),
             Part::DialogClose => self.surface(Part::CaptionClose, state, p).rounded(0.0),
             // The front tab, the bars and the navigation pane are one gray sheet, the files a white page in it.
@@ -328,7 +330,7 @@ impl Look for Windows10 {
             Part::Chip if chosen => Self::button(p, state, p.accent, p.accent.text_on()),
             Part::Chip => Self::button(p, state, mix(p.layer, p.text, share::LOW), p.text),
             Part::Button => Self::button(p, state, mix(Self::sheet(p), p.text, share::MEDIUM), p.text),
-            Part::PrimaryButton => Self::button(p, state, p.accent, p.accent.text_on()),
+            Part::PrimaryButton | Part::ActionButton => Self::button(p, state, p.accent, p.accent.text_on()),
             Part::DropDown => Self::field(p, state),
             Part::DropDownEnd => Surface::filled(CLEAR).inked(p.text),
             Part::IconButton => Self::toggle(Self::sheet(p), state, p).bordered(CLEAR).marked(p.text),
@@ -357,7 +359,7 @@ impl Look for Windows10 {
                 .bordered(if stark(p) { p.divider } else { mix(p.popup, p.text, share::MEDIUM) })
                 .rounded(0.0)
                 .shaded([shadow(4.0, 12.0, -2.0, p.brightness.dark_or(0.6, 0.22))]),
-            Part::Dialog => Surface::filled(Self::sheet(p))
+            Part::Dialog | Part::Alert => Surface::filled(Self::sheet(p))
                 .bordered(Self::sheet(p))
                 .rounded(0.0)
                 .shaded([shadow(8.0, 24.0, 0.0, p.brightness.dark_or(0.6, 0.25)), around(self.edge(p), EDGE)]),
@@ -445,6 +447,9 @@ impl Look for Windows10 {
                 title_bar: DIALOG_TITLE,
                 frame: EDGE,
                 title: TitlePlace::Start,
+                behind: super::Behind::Dimmed,
+                alert: None,
+                buttons: super::ButtonRow::USUAL,
             },
             slider: SliderForm { knob: v2(8.0, 24.0), groove: STROKE, shape: KnobShape::Plate },
             scroll: ScrollForm::Overlay(ScrollThumb { width: 2.0, active_width: 10.0, radius: 0.0 }),
@@ -477,6 +482,7 @@ impl Look for Windows10 {
             page_list: PageListForm::Pane,
             switch: SwitchForm::Track { track: v2(44.0, m::SWITCH_HEIGHT), knob: v2(10.0, 10.0) },
             arrows: super::ArrowForm::Lines,
+            in_effect: super::EffectMark::Accent,
             item_line: 0.0,
             focused_foot: STROKE,
             tool_button: TOOL_BUTTON,
@@ -488,6 +494,7 @@ impl Look for Windows10 {
             strip_button: m::NEW_TAB_BUTTON,
             small_button: 28.0,
             field: CONTROL,
+            field_line: None,
             head_boxes: false,
             head_inset: V2::ZERO,
             head_line_inset: 0.0,
