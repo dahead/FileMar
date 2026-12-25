@@ -126,8 +126,3 @@ Only Windows can start a file or a custom command as administrator. Linux lacks 
 
 Windows starts filemar again with its windows after a system restart. On macOS only starting at login is there. Linux
 lacks this too.
-
-## 102. Linux: find more cloud folders
-
-On Linux only Nextcloud, ownCloud and Dropbox are found. OneDrive clients and rclone (its mounts) are missing. To find
-out first: which clients are common and where each says which folders it keeps.

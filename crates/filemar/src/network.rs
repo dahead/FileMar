@@ -94,7 +94,7 @@ pub(crate) struct NetSnapshot {
     pub(crate) drives: Vec<Location>,
     /// Volumes that are present but not mounted (Linux).
     pub(crate) volumes: Vec<filemar_platform::Volume>,
-    /// The sync clients' folders, as last read.
+    /// The sync clients' folders and mounted cloud storage, as last read.
     pub(crate) cloud: Vec<Location>,
     /// Counts the rounds that found other cloud folders.
     pub(crate) cloud_version: u64,
@@ -104,6 +104,13 @@ pub(crate) struct NetSnapshot {
     pub(crate) drives_changed: u64,
     /// Counts the snapshots: views compare it to see a new one (never the address, which a new snapshot can reuse).
     pub(crate) version: u64,
+}
+
+impl NetSnapshot {
+    /// The cloud folders that are mounts of their own, waiting for a server like a network location.
+    fn mounted_cloud(&self) -> impl Iterator<Item = &Location> {
+        self.cloud.iter().filter(|l| l.is_network_mount())
+    }
 }
 
 pub(crate) struct NetworkMonitor {
@@ -153,7 +160,7 @@ impl NetworkMonitor {
     /// system does not name.
     pub(crate) fn action_at(&self, path: &LocalPath) -> Option<NetworkAction> {
         let snapshot = self.snapshot();
-        let location = snapshot.locations.iter().find(|l| l.path == *path)?;
+        let location = snapshot.locations.iter().chain(snapshot.mounted_cloud()).find(|l| l.path == *path)?;
         match location.kind {
             LocationKind::NetworkDrive { connected: false } => location.network.clone().map(NetworkAction::Reconnect),
             _ => Some(NetworkAction::Disconnect),
@@ -273,7 +280,8 @@ fn run(
         let volumes = platform.volumes().map(|v| v.mountable_volumes()).unwrap_or_default();
         let folders = lock(pair_folders).clone();
         let missing_folders: Vec<PathBuf> = folders.into_iter().filter(|f| !f.is_dir()).collect();
-        let states = probe_all(&locations, &in_flight);
+        let mounted = cloud.iter().filter(|l| l.is_network_mount());
+        let states = probe_all(&locations.iter().chain(mounted).collect::<Vec<_>>(), &in_flight);
         let changed = {
             let mut current = lock(snapshot);
             let other_drives = current.locations != locations || current.drives != drives;
@@ -310,7 +318,7 @@ fn run(
 }
 
 /// Checks all `locations` in parallel; remembered drives that answer are reconnected.
-fn probe_all(locations: &[Location], in_flight: &Arc<Mutex<HashSet<LocalPath>>>) -> HashMap<LocalPath, NetState> {
+fn probe_all(locations: &[&Location], in_flight: &Arc<Mutex<HashSet<LocalPath>>>) -> HashMap<LocalPath, NetState> {
     let platform = filemar_platform::current();
     let (tx, rx) = channel::<Probed>();
     let mut pending = 0;

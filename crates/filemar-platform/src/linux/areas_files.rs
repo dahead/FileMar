@@ -1,11 +1,13 @@
 //! Linux implementation of the areas about files and places: trash, icons, clipboard, items, places, network.
 
+use super::cloud_mounts::CloudMounts;
+use super::onedrive_client::OneDriveClient;
 use super::{
     LinuxPlatform, accounts, clipboard, connect, icons, locations, netwatch, shell_folders, thumbnails, trash_room,
     udisks,
 };
 use crate::areas::{Clipboard, Icons, Items, Launcher, Network, Places, Platform, TrashBin};
-use crate::common::cloud_sources::CloudSources;
+use crate::common::cloud_sources::{CloudSource, CloudSources};
 use crate::listed_trash::folder;
 use crate::listed_trash::undo::SystemTrash;
 use crate::types::{ClipboardFiles, DiskSpace, Image, LaunchRequest, Location, PlaceIcon, RunAs};
@@ -141,11 +143,19 @@ impl Places for LinuxPlatform {
     }
 
     fn cloud_sources(&self) -> CloudSources {
-        CloudSources::new(self.path_case(), crate::common::cloud_clients::ConfigFile::sources().collect())
+        let mut sources: Vec<Box<dyn CloudSource>> = crate::common::cloud_clients::ConfigFile::sources().collect();
+        sources.push(Box::new(OneDriveClient));
+        sources.push(Box::new(CloudMounts));
+        CloudSources::new(self.path_case(), sources)
     }
 
     fn drive_locations(&self) -> Vec<Location> {
         locations::mounts()
+    }
+
+    /// Mounted cloud storage is a volume as well, so it is listed here beside its place with the cloud folders.
+    fn this_pc(&self) -> Vec<crate::types::ThisPcDrive> {
+        crate::common::virtual_folders::list_drives(&locations::all_mounts())
     }
 
     fn disk_space(&self, path: &LocalPath) -> Option<DiskSpace> {

@@ -1,6 +1,7 @@
 //! Sidebar locations: home and XDG user folders, GTK bookmarks, mounted volumes and
 //! network shares mounted by GVFS. Nothing here touches a network server.
 
+use super::cloud_mounts::{self, MountProgram};
 use super::mount_table::Mount;
 use super::user_dirs::{self, XdgUserDir};
 use super::xdg;
@@ -87,8 +88,7 @@ pub(super) fn volumes(root: &Path) -> filemar_fs::listing::Volumes {
     volumes
 }
 
-const NETWORK_FS: &[&str] =
-    &["nfs", "nfs4", "cifs", "smb3", "smbfs", "fuse.sshfs", "fuse.rclone", "davfs", "fuse.davfs2", "9p"];
+const NETWORK_FS: &[&str] = &["nfs", "nfs4", "cifs", "smb3", "smbfs", "fuse.sshfs", "davfs", "fuse.davfs2", "9p"];
 
 /// File systems of CDs, DVDs and Blu-ray discs.
 const OPTICAL_FS: &[&str] = &["udf", "iso9660"];
@@ -101,7 +101,7 @@ fn shown_mounts(mounts: &[Mount]) -> Vec<Location> {
     for Mount { point, fs, source, whole_volume } in mounts {
         let mount_point = point.to_string_lossy();
         let fs = fs.as_str();
-        let network = NETWORK_FS.contains(&fs);
+        let network = NETWORK_FS.contains(&fs) || MountProgram::of_file_system(fs).is_some();
         let removable = ["/media/", "/run/media/"].iter().any(|p| mount_point.starts_with(p));
         let system = ["/proc", "/sys", "/dev", "/run", "/boot", "/snap", "/var", "/tmp", "/usr", "/efi"]
             .iter()
@@ -134,8 +134,22 @@ fn shown_mounts(mounts: &[Mount]) -> Vec<Location> {
     result
 }
 
+/// The drives and network locations; mounted cloud storage is not among them, it has its place with the cloud folders.
 pub(super) fn mounts() -> Vec<Location> {
-    let mut result = shown_mounts(&Mount::all());
+    let mounts = Mount::all();
+    let cloud = cloud_mounts::cloud_mounts(&mounts);
+    let mut result = named_mounts(&mounts);
+    result.retain(|l| !cloud.iter().any(|c| c.path == l.path));
+    result
+}
+
+/// Everything mounted that is worth showing, cloud storage included.
+pub(super) fn all_mounts() -> Vec<Location> {
+    named_mounts(&Mount::all())
+}
+
+fn named_mounts(mounts: &[Mount]) -> Vec<Location> {
+    let mut result = shown_mounts(mounts);
     name_by_label(&mut result);
     result.extend(gvfs_mounts());
     result

@@ -11,11 +11,12 @@ use std::fmt;
 use std::path::PathBuf;
 
 /// A stable id of one sync client's account or folder. Written as `<kind>:<rest>`:
-/// `onedrive:<account>`, `nextcloud:<user>@<server>`, `syncroot:<id>`, `cloudstorage:<folder>`, `dropbox:<personal|business>`.
+/// `onedrive:<account>`, `nextcloud:<user>@<server>`, `googledrive:<rclone remote>:`, `onedrive:<mount point>`, `syncroot:<id>`, `cloudstorage:<folder>`, `dropbox:<personal|business>`.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum CloudId {
     /// An account of a provider with accounts of its own (OneDrive, Google Drive by drive letter, Nextcloud,
-    /// ownCloud), by the name the client gives it, where it names one.
+    /// ownCloud), by the name the client gives it, where it names one; for cloud storage mounted on
+    /// Linux the rclone remote (`gdrive:`) or the mount point.
     Account {
         provider: CloudProvider,
         account: Option<String>,

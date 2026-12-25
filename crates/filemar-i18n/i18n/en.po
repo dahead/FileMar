@@ -4736,7 +4736,7 @@ msgid "prefs.cloud_show_in_pane"
 msgstr "Show its folders in the Cloud section"
 
 msgid "prefs.cloud_supported_clients"
-msgstr "filemar shows the folders that sync clients keep on this computer: Nextcloud, ownCloud and Dropbox; on Windows also OneDrive, Google Drive for desktop, iCloud Drive, Box and every client that uses the Windows sync API; on macOS also iCloud Drive and every client that keeps its folders in ~/Library/CloudStorage."
+msgstr "filemar shows the folders that sync clients keep on this computer: Nextcloud, ownCloud and Dropbox; on Linux also the OneDrive client “onedrive” and cloud storage mounted by rclone, onedriver, google-drive-ocamlfuse or pCloud Drive; on Windows also OneDrive, Google Drive for desktop, iCloud Drive, Box and every client that uses the Windows sync API; on macOS also iCloud Drive and every client that keeps its folders in ~/Library/CloudStorage."
 
 msgid "prefs.colors"
 msgstr "Colors"

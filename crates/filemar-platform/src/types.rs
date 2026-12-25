@@ -496,7 +496,7 @@ pub struct Location {
     pub kind: LocationKind,
     /// Nesting level (SharePoint libraries below their organization folder).
     pub indent: u8,
-    /// A network drive's or mount's source.
+    /// A network drive's or mount's source, mounted cloud storage included.
     pub network: Option<NetworkSource>,
     /// The block device of a local volume where the system names one, shown in This PC.
     pub device: Option<DevicePath>,
@@ -524,6 +524,11 @@ impl Location {
             cloud: None,
             sync_state: false,
         }
+    }
+
+    /// Reached over the network through a mount or drive of its own: it can be disconnected and may not answer.
+    pub fn is_network_mount(&self) -> bool {
+        self.group == LocationGroup::Network || self.network.is_some()
     }
 
     /// The folder at `path` that a sync client keeps for `entry`.

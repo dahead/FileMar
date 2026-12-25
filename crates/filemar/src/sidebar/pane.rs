@@ -308,7 +308,8 @@ fn location_rows(
             state: RowState {
                 dim: !connected || unreachable,
                 unreachable,
-                network: (group == LocationGroup::Network)
+                network: l
+                    .is_network_mount()
                     .then(|| RowNetwork { link: NetLink::of(connected), source: l.network.clone().map(Box::new) }),
             },
             kind: match &l.cloud {

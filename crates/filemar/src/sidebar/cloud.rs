@@ -4,7 +4,7 @@
 //! an account of another client with several folders gets a row of its own when its folders share a parent folder
 //! (that row opens it), else its folders stand side by side. The account is in each row's tooltip.
 
-use super::row::{PairState, Row, RowKind, Sources};
+use super::row::{PairState, Row, RowKind, RowState, Sources};
 use filemar_core::navigation::SidebarSection as Section;
 use filemar_core::settings::Settings;
 use filemar_fs::path::LocalPath;
@@ -82,7 +82,8 @@ fn group_accounts(blocks: Vec<Vec<Row>>, home: Option<&Path>) -> Vec<Vec<Row>> {
         };
         let first = &blocks[i][0];
         let kind = RowKind::Cloud { folder: parent, account: Box::new(account.clone()) };
-        let head = Row { name: name.to_owned().into(), kind, indent: 0, ..first.clone() };
+        // The common folder is none of the mounts below it.
+        let head = Row { name: name.to_owned().into(), kind, indent: 0, state: RowState::default(), ..first.clone() };
         let mut block = vec![head];
         let mut children: Vec<Row> = members
             .iter()
