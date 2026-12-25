@@ -2,7 +2,7 @@
 //! view's icon sizes and keeps the chosen one in the view's section of the tab's look; it keeps the folder colors
 //! of the settings, the rows a wheel notch scrolls and its own section of them, and takes its side columns'
 //! readings' messages; folders filemar changed have their columns read again. A file drag over a side column
-//! marks where it would land.
+//! marks where it would land. The item picked in a side column is what the item commands act on.
 
 use super::{Columns, LOOK};
 use crate::model::IconSize;
@@ -10,9 +10,11 @@ use crate::sides::ReadMsg;
 use filemar_core::settings::ModeId;
 use filemar_core::zoom::{ZoomChange, ZoomLevel};
 use filemar_fs::listing::ItemIx;
-use filemar_fs::path::ItemPath;
+use filemar_fs::path::{Item, ItemPath, Place};
 use filemar_ui_base::color::RgbExt as _;
-use filemar_ui_base::geom::V2;
+use filemar_ui_base::geom::{V2, v2};
+use filemar_ui_base::theme::metrics as m;
+use filemar_view::item_targets::PickMenu;
 use filemar_view::view_cx::{ListRequest, ViewMut, ViewRead};
 use filemar_view::view_link::ViewMsg;
 use filemar_view::view_parts::into_itself;
@@ -20,7 +22,7 @@ use filemar_view::view_roles::{
     DragOver, FrameInfo, ItemTargets, KeyUse, ListChange, RenameAt, ViewCommands, ViewDrop, ViewKeys, ViewLife,
     ViewPaint, ViewQueries, ViewRename,
 };
-use gpui::{App, Bounds, Hitbox, KeyDownEvent, Pixels, Window};
+use gpui::{App, Bounds, Hitbox, KeyDownEvent, Pixels, Point, Window};
 
 impl ViewPaint for Columns {
     fn paint(
@@ -103,6 +105,7 @@ impl ViewLife for Columns {
     /// The view was switched to: the strip stands where it rests, without gliding there.
     fn enter(&mut self, _: &mut ViewMut<'_>, _: ModeId) {
         (self.slide, self.glide) = (None, None);
+        self.sides.drop_pick();
     }
 
     fn on_change(&mut self, vcx: &mut ViewMut<'_>, change: &ListChange<'_>, _: &mut App) {
@@ -130,9 +133,34 @@ impl ViewQueries for Columns {
     fn origin(&self, _: &ViewRead<'_>) -> V2 {
         self.area.min
     }
+
+    /// Below the start of the picked row while it is in view, else below the list's cursor.
+    fn context_anchor(&self, vcx: &ViewRead<'_>) -> Option<Point<Pixels>> {
+        let Some((side, row)) = self.sides.picked() else { return vcx.core.cursor_anchor() };
+        let at = side.row_rect(row).intersect(side.body.intersect(self.area));
+        (at.height() > 0.0 && at.width() > 0.0).then(|| v2(at.left() + m::CELL_PAD, at.bottom()).to_point())
+    }
 }
 
-impl ItemTargets for Columns {}
+/// The item picked in a side column, apart from the list's selection.
+impl ItemTargets for Columns {
+    fn picks(&self) -> bool {
+        self.sides.picked().is_some()
+    }
+
+    fn picked(&self, _: &ViewRead<'_>) -> Vec<Item> {
+        let item = self.sides.picked().and_then(|(side, row)| side.item(row));
+        item.into_iter().map(|item| Item::new(item.path, item.kind)).collect()
+    }
+
+    fn picked_in(&self, _: &ViewRead<'_>) -> Option<Place> {
+        self.sides.picked().map(|(side, _)| Place::Folder(side.folder.clone()))
+    }
+
+    fn pick_menu(&self) -> PickMenu {
+        PickMenu::Items
+    }
+}
 
 impl ViewRename for Columns {
     /// Over the item's name in the active column.

@@ -2,7 +2,7 @@
 
 use super::FileList;
 use crate::list::view_states::ViewStates;
-use filemar_view::item_targets::{ItemOp, OpUse, Targets};
+use filemar_view::item_targets::{ItemOp, OpUse, PickMenu, Targets};
 
 impl FileList {
     /// What an item command acts on: the selection, else what the shown view picked.
@@ -18,6 +18,11 @@ impl FileList {
     /// Whether the targets are what the shown view picked (nothing of the list's own items is selected).
     pub(in crate::list) fn has_view_targets(&self, views: &ViewStates) -> bool {
         !self.has_selection() && self.read_view(views, |v, _| v.picks())
+    }
+
+    /// The context menu of what the shown view picked; `None` while it picked nothing or the list has a selection.
+    pub(in crate::list) fn pick_menu(&self, views: &ViewStates) -> Option<PickMenu> {
+        self.has_view_targets(views).then(|| self.read_view(views, |v, _| v.pick_menu()))
     }
 
     /// Lets the shown view run `op` on `targets` its own way first; returns whether it did.

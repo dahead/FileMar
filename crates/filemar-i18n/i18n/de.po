@@ -1202,7 +1202,7 @@ msgid "columns.side_click"
 msgstr "Ordner aus einer anderen Spalte wechseln"
 
 msgid "columns.side_click_help"
-msgstr "Der Klick auf ein Element einer anderen Spalte, mit dem der Tab in den Ordner dieser Spalte geht. Mit Doppelklick tut ein einfacher Klick in einer anderen Spalte nichts."
+msgstr "Der Klick auf ein Element einer anderen Spalte, mit dem der Tab in den Ordner dieser Spalte geht. Mit Doppelklick wählt ein einfacher Klick in einer anderen Spalte das Element nur aus."
 
 msgid "columns.unreadable"
 msgstr "Dieser Ordner lässt sich nicht lesen."

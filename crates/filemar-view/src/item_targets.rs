@@ -54,6 +54,16 @@ impl Targets {
     }
 }
 
+/// Which context menu what a view picked gets.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum PickMenu {
+    /// Opening the items, showing where they are and copying their paths.
+    #[default]
+    Places,
+    /// The item menu of the list's selection.
+    Items,
+}
+
 /// An operation on targets that a holder may run its own way.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ItemOp {

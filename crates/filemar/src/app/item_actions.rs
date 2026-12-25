@@ -21,7 +21,7 @@ use filemar_core::copy_path::PathStyle;
 use filemar_core::custom_commands::CustomCommand;
 use filemar_core::custom_commands::CustomCommandId;
 use filemar_fs::listing::{Ext, FileType};
-use filemar_fs::path::Place;
+use filemar_fs::path::{Item, Place};
 use filemar_i18n::{t, tf};
 use filemar_platform::{AppInfo, AppsFor, LaunchRequest, ParentWindow, PhysicalPoint, RunAs};
 use filemar_ui_base::notice::Notice;
@@ -435,12 +435,15 @@ fn native_menu_for(paths: &[PathBuf], window: &mut Window) -> Result<(), ActionE
 /// Whether `command` can run on the selection (or the shown folder). Asked for every custom button whenever the
 /// command bar is built: the names say all it needs (folder or file, extension), no paths are made.
 pub(super) fn custom_applies(read: WinRead<'_>, command: &CustomCommand, cx: &App) -> bool {
-    let Some(list) = read.active_list() else { return false };
-    let list = list.read(cx);
+    let Some(pane) = read.active_pane() else { return false };
+    let list = pane.read(cx).shown(cx);
     if !list.place_is(Place::items_local) {
         return false;
     }
-    let types: Vec<FileType> = list.selected_types().collect();
+    let types: Vec<FileType> = match list.has_view_targets() {
+        true => list.targets().items.iter().map(Item::file_type).collect(),
+        false => list.selected_types().collect(),
+    };
     command.applies_to(&types)
 }
 
@@ -461,11 +464,10 @@ fn run_custom(read: WinRead<'_>, id: CustomCommandId, cx: &mut Context<Root>) ->
     let pane = read.active_pane()?;
     let (items, folder) = {
         let list = pane.read(cx).shown(cx);
-        (list.targets().items, list.folder().to_path_buf())
+        let targets = list.targets();
+        (targets.items, targets.folder?.local_folder()?.clone())
     };
     let env = |var: &str| std::env::var(var).ok();
-    // A custom command applies only to items on this computer (`custom_applies`).
-    let folder = crate::archive::local_path(&folder)?;
     let launches = command.launches(&items, &folder, PathStyle::native(), &env);
     let platform = filemar_platform::current();
     let (name, run_as) = (command.name.clone(), command.run_as);

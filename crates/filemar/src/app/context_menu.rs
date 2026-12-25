@@ -30,6 +30,7 @@ use filemar_core::settings::ContextMenuStyle;
 use filemar_fs::path::Place;
 use filemar_i18n::{t, tr_mark};
 use filemar_ui_base::color::RgbExt as _;
+use filemar_view::item_targets::PickMenu;
 use filemar_view::view_cmd::ContextSlot;
 use filemar_view::view_submenu::ViewSubmenu;
 use gpui::{App, Context, Entity, Pixels, Point, Window};
@@ -254,23 +255,24 @@ pub(super) fn list_menu(
 ) -> Option<ListMenu> {
     let read = states.read();
     let list = read.active_list()?;
-    let (has_selection, read_only) = (list.read(cx).has_selection(), !list.read(cx).place_is(Place::takes_items));
-    if has_selection && kind == ItemMenu::System && !read_only && filemar_platform::ui_thread().native_menu().is_some()
-    {
+    let picked = read.active_pane().and_then(|p| p.read(cx).shown(cx).pick_menu());
+    let has_items = list.read(cx).has_selection() || picked == Some(PickMenu::Items);
+    let read_only = !list.read(cx).place_is(Place::takes_items);
+    if has_items && kind == ItemMenu::System && !read_only && filemar_platform::ui_thread().native_menu().is_some() {
         return Some(ListMenu::Native);
     }
     // A file: the applications for its type; one folder (or free space): the programs chosen for folders.
     let open_with = match item_actions::open_with_folder(read, cx) {
         Some(folder) => Some(item_actions::folder_open_with_menu(&folder, cx)),
-        None if has_selection => items.open_with_submenu(read, window, cx),
+        None if has_items => items.open_with_submenu(read, window, cx),
         None => None,
     };
     let style = SettingsStore::read(cx).appearance.context_menu;
     let target = MenuTarget::Selection(states);
     let mut menu = MenuBuilder { style, target, cx, entries: Vec::new(), last_group: None };
-    if has_selection {
+    if has_items {
         menu.item_menu(open_with);
-    } else if read.active_pane().is_some_and(|p| p.read(cx).shown(cx).has_view_targets()) {
+    } else if picked == Some(PickMenu::Places) {
         menu.picked_menu();
     } else {
         menu.background_menu(open_with);

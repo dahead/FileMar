@@ -5,7 +5,7 @@
 //! and when filemar itself changed its folder; it has no watcher, so what another program changes in a parent
 //! folder shows after a refresh. Each ([`SideColumn`]) is read on a worker of its own through the system's folder
 //! reader and sorted by the list's rules, with the tags the tag index knows for its items; a reading the column no longer waits for (another folder, other rules) is
-//! cancelled and its result dropped. Places that are no folder on this computer (an archive, a server, This PC, the
+//! cancelled and its result dropped. One item of all side columns can be picked for the item commands. Places that are no folder on this computer (an archive, a server, This PC, the
 //! trash, a tag, search results) have no side columns.
 
 use crate::model::{
@@ -14,7 +14,7 @@ use crate::model::{
 };
 use crate::theme as tc;
 use filemar_core::navigation::FavoriteTarget;
-use filemar_fs::listing::{Hidden, Row};
+use filemar_fs::listing::{Hidden, ItemKind, Row};
 use filemar_fs::path::{LocalPath, PathCase};
 use filemar_ui_base::geom::{Rect, V2};
 use filemar_ui_base::theme::metrics as m;
@@ -24,7 +24,7 @@ use filemar_view::scan_job::{Feed, OfRun, ScanJob};
 use filemar_view::scroll::ScrollState;
 use filemar_view::view_cx::ViewMut;
 use gpui::App;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::sync::Arc;
 
 /// What a reading sends back: the folder read and its items, or why there are none.
@@ -47,6 +47,8 @@ pub(crate) struct SideColumn {
     pub(crate) rows: SideRows,
     /// The position of the item the way leads through among the shown ones, if it is shown.
     pub(crate) marked: Option<usize>,
+    /// The picked item, if it is one of this column's.
+    picked: Option<Picked>,
     pub(crate) scroll: ScrollState,
     /// The marked row is brought into view at the next paint that shows items.
     pub(crate) reveal: bool,
@@ -79,7 +81,20 @@ pub(crate) enum DropAt {
 pub(crate) struct SideItem {
     pub(crate) name: OsString,
     pub(crate) path: LocalPath,
-    pub(crate) is_dir: bool,
+    pub(crate) kind: ItemKind,
+}
+
+impl SideItem {
+    pub(crate) fn is_folder(&self) -> bool {
+        self.kind.is_folder()
+    }
+}
+
+/// The item the user picked in a side column, which the item commands and a drag act on: its name, by which it is
+/// found again when the column's rows change, and the row it is shown in.
+struct Picked {
+    name: OsString,
+    row: usize,
 }
 
 impl SideColumn {
@@ -101,6 +116,7 @@ impl SideColumn {
             collapsed: CollapsedGroups::default(),
             rows: SideRows::default(),
             marked: None,
+            picked: None,
             scroll: ScrollState::default(),
             reveal: true,
             body: Rect::default(),
@@ -184,7 +200,24 @@ impl SideColumn {
         let SideState::Ready(side) = &self.state else { return None };
         let (listing, &item) = (side.listing(), self.rows.items().get(row)?);
         let name = listing.os_name(item).to_os_string();
-        Some(SideItem { path: self.folder.join(&name), name, is_dir: listing.item(item).is_dir() })
+        Some(SideItem { path: self.folder.join(&name), name, kind: listing.item(item).kind() })
+    }
+
+    /// Row `row` on screen in the last paint (it may lie outside the column's body).
+    pub(crate) fn row_rect(&self, row: usize) -> Rect {
+        self.layout.item_rect(Row::new(row)).translate(self.origin())
+    }
+
+    /// The row of the picked item.
+    pub(crate) fn picked_row(&self) -> Option<usize> {
+        self.picked.as_ref().map(|picked| picked.row)
+    }
+
+    /// The row that shows the item named `name` (`None`: gone, hidden or in a collapsed group).
+    fn row_of(&self, name: &OsStr) -> Option<usize> {
+        let SideState::Ready(side) = &self.state else { return None };
+        let item = side.find(name)?;
+        self.rows.items().iter().position(|&i| i == item)
     }
 
     /// The column is for `role` from now on: another marked row comes into view.
@@ -203,15 +236,17 @@ impl SideColumn {
             SideState::Loading | SideState::Failed(_) => SideRows::default(),
         };
         self.mark();
+        self.picked = self.picked.take().and_then(|Picked { name, .. }| {
+            let row = self.row_of(&name)?;
+            Some(Picked { name, row })
+        });
     }
 
     /// Finds the marked row again (the role or the rows changed); an item in a collapsed group is not marked.
     fn mark(&mut self) {
-        self.marked = match (&self.role, &self.state) {
-            (ColumnRole::Ancestor { child }, SideState::Ready(side)) => {
-                side.find(child).and_then(|item| self.rows.items().iter().position(|&i| i == item))
-            }
-            (ColumnRole::Ancestor { .. }, SideState::Loading | SideState::Failed(_)) | (ColumnRole::Peek, _) => None,
+        self.marked = match &self.role {
+            ColumnRole::Ancestor { child } => self.row_of(child),
+            ColumnRole::Peek => None,
         };
     }
 
@@ -333,6 +368,24 @@ impl Sides {
         ancestors.chain(self.peek.iter_mut().map(move |column| (peek, column)))
     }
 
+    /// Picks the item in row `row` of column `id`, in place of the one picked before; returns whether there is one.
+    pub(crate) fn pick(&mut self, id: ColumnId, row: usize) -> bool {
+        self.drop_pick();
+        let Some(column) = self.column_mut(id) else { return false };
+        column.picked = column.item(row).map(|item| Picked { name: item.name, row });
+        column.picked.is_some()
+    }
+
+    /// Lets the picked item go; returns whether there was one.
+    pub(crate) fn drop_pick(&mut self) -> bool {
+        self.columns_mut().fold(false, |any, (_, column)| column.picked.take().is_some() || any)
+    }
+
+    /// The picked item: its column and its row there.
+    pub(crate) fn picked(&self) -> Option<(&SideColumn, usize)> {
+        self.columns().find_map(|(_, column)| Some((column, column.picked_row()?)))
+    }
+
     /// The places that may start the chain changed (the favorites): the chain is made anew at the next paint.
     pub(crate) fn settings_changed(&mut self) {
         if let Some((_, starts)) = &mut self.made_for {
@@ -378,6 +431,9 @@ impl Sides {
                 };
                 self.ancestors.push(column);
             }
+            if self.folder() != Some(&folder) {
+                self.drop_pick();
+            }
             self.made_for = Some((folder, starts));
         }
         let read = ReadFor { rules, refreshes: vcx.core.content().refresh_generation() };
@@ -386,6 +442,10 @@ impl Sides {
             self.cache.clear();
         }
         self.sync_peek(vcx, rules);
+        // The list's selection and a picked item replace each other.
+        if vcx.core.has_selection() {
+            self.drop_pick();
+        }
         for (_, column) in self.columns_mut() {
             if !column.job.fits(read) {
                 column.read(vcx, read);

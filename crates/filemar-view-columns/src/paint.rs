@@ -24,6 +24,7 @@ use filemar_view::rows::{GroupAction, HeadText, listing_label};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_host::{IconGeneration, PlacesIn, with_icons};
 use gpui::{App, Bounds, CursorStyle, Hitbox, Pixels, Rgba, Window};
+use std::collections::HashSet;
 
 /// What a side column's paint needs besides the column.
 pub(crate) struct SideFrame<'a> {
@@ -40,6 +41,13 @@ pub(crate) struct SideFrame<'a> {
     pub(crate) generation: IconGeneration,
 }
 
+/// What the app knows of a side column's items: the user folders among them, and the names of those cut to the
+/// clipboard.
+pub(crate) struct ColumnFacts {
+    places: PlacesIn,
+    cut: HashSet<String>,
+}
+
 /// What of a side column is marked in a frame.
 #[derive(Clone, Copy)]
 pub(crate) struct RowMarks {
@@ -47,6 +55,8 @@ pub(crate) struct RowMarks {
     hovered: Option<SideSpot>,
     /// Where a file drag over the column would land.
     drop: Option<DropAt>,
+    /// The list is the unfocused half of a split view: a picked row is gray.
+    inactive: bool,
 }
 
 impl Columns {
@@ -111,12 +121,18 @@ impl Columns {
         let (scale, palette) = (window.scale_factor(), vcx.core.palette());
         let fit = self.fit.take();
         let mut fitted = None;
-        // The user folders among the items of the side columns in view.
-        let places: Vec<(ColumnId, PlacesIn)> = self
+        // The user folders and the cut items among those of the side columns in view.
+        let cut_in = |folder: &LocalPath| match vcx.host().cut_marks(cx) {
+            Some(cut) if case.same_path(cut.folder, folder) => cut.names.clone(),
+            Some(_) | None => HashSet::new(),
+        };
+        let facts: Vec<(ColumnId, ColumnFacts)> = self
             .sides
             .columns()
             .filter(|(id, _)| strip.shows(*id))
-            .map(|(id, side)| (id, vcx.host().places_in(&side.folder, cx)))
+            .map(|(id, side)| {
+                (id, ColumnFacts { places: vcx.host().places_in(&side.folder, cx), cut: cut_in(&side.folder) })
+            })
             .collect();
         with_icons(vcx.host(), cx, |icons, cx| {
             let generation = vcx.core.icon_generation(icons);
@@ -136,12 +152,13 @@ impl Columns {
             pt.clipped(area, |pt| {
                 pt.rect(area, 0.0, palette.content);
                 for (id, side) in self.sides.columns_mut() {
-                    if let Some((_, places)) = places.iter().find(|(column, _)| *column == id) {
+                    if let Some((_, facts)) = facts.iter().find(|(column, _)| *column == id) {
                         let marks = RowMarks {
                             hovered: hover.and_then(|(column, spot)| (column == id).then_some(spot)),
                             drop: self.drop.and_then(|(column, at)| (column == id).then_some(at)),
+                            inactive: vcx.core.viewport().inactive(),
                         };
-                        side.paint(pt, &mut ic, strip.column(id), marks, places, &frame);
+                        side.paint(pt, &mut ic, strip.column(id), marks, facts, &frame);
                     }
                 }
                 let active = ActiveFrame { column: strip.column(active), view: area, icon, pointer };
@@ -211,7 +228,7 @@ impl Columns {
 
 impl SideColumn {
     /// Paints the column in `column` (window coordinates): its ground, the hairline at its right edge and the rows
-    /// in view (a user folder among `places` with its own icon, a favorite with its star, the tags as dots after the
+    /// in view (a user folder with its own icon, a cut item faded, a favorite with its star, the tags as dots after the
     /// name), with what `marks` names: the row under the pointer, and where a file drag would land (a folder's row as
     /// the list's rows show a drop target, or a frame around the whole column).
     pub(crate) fn paint(
@@ -219,8 +236,8 @@ impl SideColumn {
         pt: &mut Painter,
         ic: &mut IconCtx,
         column: Rect,
-        RowMarks { hovered, drop }: RowMarks,
-        places: &PlacesIn,
+        RowMarks { hovered, drop, inactive }: RowMarks,
+        ColumnFacts { places, cut }: &ColumnFacts,
         f: &SideFrame<'_>,
     ) {
         let p = ic.palette;
@@ -266,12 +283,17 @@ impl SideColumn {
                 if drop == Some(DropAt::Row(at)) {
                     let state = ItemState { drop_target: true, ..Default::default() };
                     under = paint::background(pt, row.shrink2(v2(0.0, 1.0)), state, p);
+                } else if self.picked_row() == Some(at) {
+                    let hovered = hovered == Some(SideSpot::Row(at));
+                    let state = ItemState { selected: true, hovered, inactive, ..Default::default() };
+                    under = paint::background(pt, row.shrink2(v2(0.0, 1.0)), state, p);
                 } else if let Some(fill) = tc::side_fill(p, self.marked == Some(at), hovered == Some(SideSpot::Row(at)))
                 {
                     under = fill;
                     pt.rect(row.shrink2(v2(0.0, 1.0)), m::RADIUS_CONTROL as f32, under);
                 }
-                let opacity = if it.is_hidden() { m::HIDDEN_OPACITY } else { 1.0 };
+                let faint = it.is_hidden() || cut.contains(listing.name(item));
+                let opacity = if faint { m::HIDDEN_OPACITY } else { 1.0 };
                 let cy = row.center().y;
                 let icon = Rect::from_center_size(v2(row.left() + m::CELL_PAD + f.icon / 2.0, cy), v2(f.icon, f.icon));
                 let (name, is_dir) = (listing.os_name(item), it.is_dir());

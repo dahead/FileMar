@@ -1,5 +1,6 @@
 //! The mouse of the column view. What happens on the active column goes to the list's own rows (selecting, the
-//! rubber band, dragging, the context menu, the wheel). On a side column a click on a row takes the tab to the
+//! rubber band, dragging, the context menu, the wheel). On a side column a press on a row picks its item, so a drag
+//! takes it along and a right click opens the item menu for it; a click on the row takes the tab to the
 //! column's folder and selects the row's item (a single click or only a double click, by the setting), a double
 //! click on a file opens it, a middle click on a folder opens it in a new tab; its scroll bar can be dragged, and
 //! the wheel scrolls it; the button in a group's head collapses the group or shows it again. Shift+wheel and a sideways wheel scroll the strip. Dragging the line at a column's right
@@ -8,7 +9,7 @@
 //! columns lets the selection go, a right click there opens the context menu of the shown folder.
 
 use super::{Columns, Resize};
-use crate::model::{ColumnId, ColumnRole, ColumnWidth, SideClick, SideSpot, StripHit};
+use crate::model::{ColumnId, ColumnWidth, SideClick, SideSpot, StripHit};
 use crate::sides::{DropAt, SideItem};
 use crate::theme as tc;
 use filemar_fs::path::{ItemLocation, ItemPath, LocalPath, Place};
@@ -20,6 +21,12 @@ use gpui::{App, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Scrol
 
 /// GPUI reports a wheel notch as this many lines; the rows a notch scrolls are filemar's own setting.
 const LINES_PER_NOTCH: f32 = 3.0;
+
+/// A press on a side column's row: its item and the folder the tab goes to when it was a click.
+pub(crate) struct SidePress {
+    item: SideItem,
+    folder: Place,
+}
 
 impl Columns {
     /// What of the strip lies under window point `p` (the shown folder's column has no rows of its own here: they
@@ -67,7 +74,7 @@ impl Columns {
     pub(crate) fn side_drop(&self, p: V2) -> Option<(ColumnId, DropAt, Place)> {
         let column = self.side_at(p)?;
         let side = self.sides.column(column)?;
-        let folder = side.row_at(p).and_then(|row| Some((row, side.item(row).filter(|item| item.is_dir)?)));
+        let folder = side.row_at(p).and_then(|row| Some((row, side.item(row).filter(SideItem::is_folder)?)));
         Some(match folder {
             Some((row, item)) => (column, DropAt::Row(row), Place::Folder(item.path)),
             None => (column, DropAt::Column, Place::Folder(side.folder.clone())),
@@ -80,30 +87,57 @@ impl Columns {
         vcx.request(ListRequest::OpenFiles(vec![ItemLocation::Local(item.path)]));
     }
 
+    /// Takes the tab to `folder`, where `item` is selected.
+    fn go(&mut self, vcx: &mut ViewMut<'_>, SidePress { item, folder }: SidePress) {
+        vcx.request(ListRequest::EndTypeAhead);
+        vcx.request(ListRequest::Navigate { place: folder, reselect: Some(vec![item.name.clone()]) });
+        self.clicked = Some(item);
+    }
+
+    /// Picks the item in row `row` of side column `column`; the list's selection goes.
+    fn pick(&mut self, vcx: &mut ViewMut<'_>, column: ColumnId, row: usize) {
+        if self.sides.pick(column, row) {
+            vcx.core.select().clear();
+            vcx.core.viewport_mut().set_keyboard_focus(false);
+        }
+    }
+
+    /// The button pressed on a side column's row went up at a place where it is a click (`dragged`: it was not).
+    fn side_release(&mut self, vcx: &mut ViewMut<'_>, dragged: bool) {
+        vcx.core.pointer_mut().drag_armed = false;
+        if let Some(press) = self.press.take()
+            && !dragged
+            && self.prefs.side_click == SideClick::Single
+        {
+            self.go(vcx, press);
+        }
+        vcx.notify();
+    }
+
     /// A press on row `row` of side column `column`.
     fn side_press(&mut self, vcx: &mut ViewMut<'_>, e: &MouseDownEvent, column: ColumnId, row: usize) {
         let Some(side) = self.sides.column(column) else { return };
         let Some(item) = side.item(row) else { return };
         let double = e.click_count >= 2;
         match e.button {
-            MouseButton::Left if double && !item.is_dir => Self::open(vcx, item),
+            MouseButton::Left if double && !item.is_folder() => Self::open(vcx, item),
             MouseButton::Left => {
-                let goes = match self.prefs.side_click {
-                    SideClick::Single => !double,
-                    SideClick::Double => double,
-                };
-                if goes {
-                    // What a click on a row does, by the column's role: the tab goes to the column's folder, a
-                    // folder on the way or the folder under the cursor.
-                    let place = match &side.role {
-                        ColumnRole::Ancestor { .. } | ColumnRole::Peek => Place::Folder(side.folder.clone()),
-                    };
-                    vcx.request(ListRequest::EndTypeAhead);
-                    vcx.request(ListRequest::Navigate { place, reselect: Some(vec![item.name.clone()]) });
-                    self.clicked = Some(item);
+                let press = SidePress { item, folder: Place::Folder(side.folder.clone()) };
+                match self.prefs.side_click {
+                    SideClick::Double if double => self.go(vcx, press),
+                    // The release tells a click from a drag.
+                    SideClick::Single | SideClick::Double => {
+                        self.pick(vcx, column, row);
+                        vcx.core.pointer_mut().drag_armed = true;
+                        self.press = Some(press);
+                    }
                 }
             }
-            MouseButton::Middle if item.is_dir => vcx.emit(ViewEvent::OpenInNewTab(Place::Folder(item.path))),
+            MouseButton::Right => {
+                self.pick(vcx, column, row);
+                vcx.emit(ViewEvent::ContextMenu(e.position));
+            }
+            MouseButton::Middle if item.is_folder() => vcx.emit(ViewEvent::OpenInNewTab(Place::Folder(item.path))),
             _ => {}
         }
     }
@@ -123,7 +157,7 @@ impl ViewMouse for Columns {
         // The second click of a double click that began on a side column's row: the columns may have moved under
         // the pointer since, so it is for what the first click met.
         if let Some(item) = self.clicked.take().filter(|_| left && e.click_count == 2) {
-            match item.is_dir {
+            match item.is_folder() {
                 true => vcx.request(ListRequest::Navigate { place: Place::Folder(item.path), reselect: None }),
                 false => Self::open(vcx, item),
             }
@@ -152,6 +186,7 @@ impl ViewMouse for Columns {
         }
         if self.active.holds(p) {
             self.active.press(e);
+            self.sides.drop_pick();
             return PressTo::Rows;
         }
         if left
@@ -176,14 +211,17 @@ impl ViewMouse for Columns {
                     side.toggle_group(group);
                 }
             }
+            (StripHit::Column(_), MouseButton::Left) => _ = self.sides.drop_pick(),
             (StripHit::Fold { .. } | StripHit::Column(_) | StripHit::Divider(_), _) => {}
             (StripHit::Outside, MouseButton::Left) => {
                 if !(e.modifiers.control || e.modifiers.platform || e.modifiers.shift) {
                     vcx.core.select().clear();
+                    self.sides.drop_pick();
                 }
             }
             (StripHit::Outside, MouseButton::Right) => {
                 vcx.core.select().clear();
+                self.sides.drop_pick();
                 vcx.emit(ViewEvent::ContextMenu(e.position));
             }
             (StripHit::Outside, _) => {}
@@ -216,6 +254,9 @@ impl ViewMouse for Columns {
                 self.release_thumb();
             }
             return None;
+        }
+        if self.press.is_some() && (e.pressed_button != Some(MouseButton::Left) || cx.has_active_drag()) {
+            self.press = None;
         }
         // Over a divider (the resize cursor shows) nothing is under the pointer.
         let on_divider = over && !self.active.pressed() && matches!(self.hit(p), StripHit::Divider(_));
@@ -254,6 +295,10 @@ impl ViewMouse for Columns {
         }
         if self.release_thumb() {
             vcx.notify();
+            return false;
+        }
+        if !self.active.pressed() {
+            self.side_release(vcx, cx.has_active_drag());
             return false;
         }
         self.active.release()

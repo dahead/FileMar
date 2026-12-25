@@ -2,7 +2,7 @@
 //! [`ListView`] is their supertrait with a blanket impl, so a view implements the roles (an empty impl for one it
 //! does not use) and is a `ListView`. Its mouse is [`ViewMouse`].
 
-use super::item_targets::{ItemOp, OpUse, TargetSource, Targets};
+use super::item_targets::{ItemOp, OpUse, PickMenu, TargetSource, Targets};
 use super::view_cmd::ViewCmd;
 use super::view_cx::{ViewMut, ViewRead};
 use super::view_link::ViewMsg;
@@ -292,12 +292,23 @@ pub trait ItemTargets {
         Vec::new()
     }
 
+    /// The place the picked items lie in, for the commands that need one: the shown place, unless the view picks
+    /// from a folder of its own.
+    fn picked_in(&self, vcx: &ViewRead<'_>) -> Option<Place> {
+        vcx.core.place().cloned()
+    }
+
+    /// The context menu of what the view picked.
+    fn pick_menu(&self) -> PickMenu {
+        PickMenu::Places
+    }
+
     /// The items a command acts on: the list's selection (with the deep selection), else what the view picked.
     fn targets(&self, vcx: &ViewRead<'_>) -> Targets {
         if vcx.core.has_selection() || !self.picks() {
             return vcx.selection_targets();
         }
-        Targets { items: self.picked(vcx), folder: vcx.core.place().cloned(), source: TargetSource::View }
+        Targets { items: self.picked(vcx), folder: self.picked_in(vcx), source: TargetSource::View }
     }
 
     /// Runs `op` on `targets` the view's own way; [`OpUse::Unhandled`] leaves it to the window's operation.

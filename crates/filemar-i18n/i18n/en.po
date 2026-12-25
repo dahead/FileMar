@@ -1202,7 +1202,7 @@ msgid "columns.side_click"
 msgstr "Change the folder from another column"
 
 msgid "columns.side_click_help"
-msgstr "The click on an item in another column that takes the tab to that column's folder. With a double click, a single click on another column does nothing."
+msgstr "The click on an item in another column that takes the tab to that column's folder. With a double click, a single click on another column only selects the item."
 
 msgid "columns.unreadable"
 msgstr "This folder can't be read."

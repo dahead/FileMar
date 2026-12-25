@@ -106,9 +106,11 @@ impl<'a> MenuTarget<'a> {
         match self {
             MenuTarget::Selection(states) => {
                 let read = states.read();
-                let (Some(pane), Some(list)) = (read.active_pane(), read.active_list()) else { return false };
-                let folders = pane.read(cx).shown(cx).selected_folder_paths().len();
-                folders > 0 && folders == list.read(cx).selected_count()
+                let Some(pane) = read.active_pane() else { return false };
+                let list = pane.read(cx).shown(cx);
+                let folders = list.selected_folder_paths().len();
+                let items = if list.has_view_targets() { list.targets().len() } else { list.selected_count() };
+                folders > 0 && folders == items
             }
             MenuTarget::Row { row, .. } => !row.is_file(),
         }
@@ -153,6 +155,16 @@ impl<'a> MenuTarget<'a> {
         match self {
             MenuTarget::Selection(states) => {
                 let read = states.read();
+                // One item the view picked, whose tags the list has not read: as for a row of the pane.
+                if let Some(pane) = read.active_pane()
+                    && let list = pane.read(cx).shown(cx)
+                    && list.has_view_targets()
+                {
+                    let targets = list.targets();
+                    let [one] = &targets.items[..] else { return None };
+                    let local = targets.folder.as_ref().is_some_and(Place::tags_writable);
+                    return local.then(|| super::tagging::item_tags_menu(one.path.clone(), states.entity(), cx));
+                }
                 read.active_list()
                     .is_some_and(|l| l.read(cx).tags_writable())
                     .then(|| states.row_entry(super::tagging::tags_row(cx), cx))

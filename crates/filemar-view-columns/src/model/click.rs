@@ -12,7 +12,7 @@ pub(crate) enum SideClick {
     /// A single click, as in the Finder.
     #[default]
     Single,
-    /// Only a double click; a single click on a side column does nothing.
+    /// Only a double click; a single click on a side column only picks the item.
     Double,
 }
 

@@ -17,7 +17,7 @@ use filemar_core::zoom::{ZoomChange, ZoomLevel};
 use filemar_fs::listing::GroupBy;
 use filemar_fs::path::Place;
 use filemar_i18n::t;
-use filemar_view::item_targets::{ItemOp, Targets};
+use filemar_view::item_targets::{ItemOp, PickMenu, Targets};
 use filemar_view::view_cmd::ViewCmd;
 use gpui::{App, Context, Entity, Pixels, Point};
 use gpui_popup_menu::{MenuEntry, MenuItem};
@@ -61,6 +61,7 @@ impl ShownList<'_> {
     ask!(targets() -> Targets);
     ask!(has_targets() -> bool);
     ask!(has_view_targets() -> bool);
+    ask!(pick_menu() -> Option<PickMenu>);
     ask!(target_paths_as(format: PathFormat) -> String);
     ask!(selected_folder_paths() -> Vec<PathBuf>);
     ask!(can_open_location() -> bool);

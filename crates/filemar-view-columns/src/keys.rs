@@ -1,5 +1,6 @@
 //! The keys of the column view: Left goes to the parent folder, where the list selects the folder left; Right goes
-//! into the folder under the cursor, where the cursor then goes to the first item. Every other key is the list's.
+//! into the folder under the cursor, where the cursor then goes to the first item; Esc lets the item picked in a side
+//! column go. Every other key is the list's.
 
 use super::Columns;
 use filemar_core::keys::Key;
@@ -25,6 +26,10 @@ impl Columns {
                 self.enter_first = Some(place.to_path());
                 vcx.request(ListRequest::EndTypeAhead);
                 vcx.request(ListRequest::Navigate { place, reselect: None });
+                KeyUse::Used
+            }
+            Some(Key::Escape) if self.sides.drop_pick() => {
+                vcx.notify();
                 KeyUse::Used
             }
             _ => KeyUse::ListKeys,
