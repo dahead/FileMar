@@ -70,10 +70,9 @@ theme.
 ## Open
 
 24. **Frosted glass** right away or later? Suggested: later, as phase 23.
-25. **Sidebar and file list** as panes of their own with a gap, as in the mockup, or flush as today? The gap costs some
-    room.
-26. **Which sliders go into the settings?** Suggested: material, height and glow; see-through, parallax and rounding are
-    fixed.
+25. **Sidebar and file list** (decided 2026-12-25): panes of their own with a gap, as in the mockup.
+26. **Sliders in the settings** (decided 2026-12-25): material, height and glow. Whether see-through joins them is
+    open; parallax and rounding are fixed.
 27. **The hotkey:** the mockup uses G, which in filemar would collide with typing a file's name. A free combination is
     to be picked in phase 21.
 28. **Default values** for height, glow, see-through, parallax and rounding, from the user's settings in the mockup.
