@@ -341,6 +341,20 @@ pub trait ViewRename {
     fn rename_at(&self, _vcx: &ViewRead<'_>, _item: ItemIx) -> RenameAt {
         RenameAt::Rows
     }
+
+    /// Whether the one item the view picked apart from the list's selection can be renamed in the view.
+    fn renames_pick(&self) -> bool {
+        false
+    }
+
+    /// The picked item is about to be renamed: the view brings it into view.
+    fn reveal_pick(&mut self, _vcx: &mut ViewMut<'_>) {}
+
+    /// Where the rename field over the picked item goes (`None`: the view does not show it), for a view that
+    /// [renames it](Self::renames_pick).
+    fn rename_pick_at(&self, _vcx: &ViewRead<'_>) -> Option<Rect> {
+        None
+    }
 }
 
 /// A view state as its own type (for the app's few reads of one view's state until those go through sections);

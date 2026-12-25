@@ -61,6 +61,7 @@ impl ShownList<'_> {
     ask!(targets() -> Targets);
     ask!(has_targets() -> bool);
     ask!(has_view_targets() -> bool);
+    ask!(renames_pick() -> bool);
     ask!(pick_menu() -> Option<PickMenu>);
     ask!(target_paths_as(format: PathFormat) -> String);
     ask!(selected_folder_paths() -> Vec<PathBuf>);
@@ -94,6 +95,7 @@ impl ListPane {
     forward!(open_selected_confirmed());
     forward!(open_selected_in_new_tabs());
     forward!(open_file_location());
+    forward!(begin_rename());
     forward!(set_mode(mode: ModeId));
     forward!(set_tab_look(look: Look));
     forward!(set_group_by(by: GroupBy));

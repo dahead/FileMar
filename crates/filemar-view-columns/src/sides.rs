@@ -386,6 +386,15 @@ impl Sides {
         self.columns().find_map(|(_, column)| Some((column, column.picked_row()?)))
     }
 
+    /// Scrolls the column of the picked item so its row is in view.
+    pub(crate) fn reveal_pick(&mut self) {
+        for (_, column) in self.columns_mut() {
+            if let Some(row) = column.picked_row() {
+                column.scroll.show(column.layout.reveal_rect(Row::new(row)), 0.0);
+            }
+        }
+    }
+
     /// The places that may start the chain changed (the favorites): the chain is made anew at the next paint.
     pub(crate) fn settings_changed(&mut self) {
         if let Some((_, starts)) = &mut self.made_for {

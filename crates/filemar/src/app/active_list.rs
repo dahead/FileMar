@@ -399,6 +399,10 @@ fn list_command(p: &mut ListPane, cmd: Cmd, cx: &mut Context<ListPane>) {
         Cmd::Open => p.open_selected(cx),
         Cmd::OpenInNewTab => p.open_selected_in_new_tabs(cx),
         Cmd::OpenFileLocation => p.open_file_location(cx),
+        // While a name is edited, Rename goes to the model below: it selects the next part of the name.
+        Cmd::Rename if !p.list().read(cx).is_renaming() && p.list().read(cx).selected_count() <= 1 => {
+            p.begin_rename(cx)
+        }
         Cmd::View(mode) => p.set_mode(mode, cx),
         Cmd::Zoom(change) => p.zoom(change, cx),
         _ if let Some(vc) = cmd.view_cmd() => {
@@ -425,7 +429,6 @@ fn model_command(l: &mut FileList, cmd: Cmd, cx: &mut Context<FileList>) {
         Cmd::SelectDuplicates(rule) => l.select_duplicates(rule, cx),
         Cmd::GoToDifference(step) => l.go_to_difference(step, cx),
         Cmd::Rename if l.is_renaming() => l.next_rename_part(cx),
-        Cmd::Rename if l.selected_count() <= 1 => l.begin_rename(cx),
         Cmd::NewFolder => l.create_new(NewEntry::Folder),
         Cmd::NewTextDocument => l.create_new(NewEntry::TextDocument),
         Cmd::CalculateFolderSizes => l.calculate_folder_sizes(cx),

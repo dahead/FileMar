@@ -38,6 +38,13 @@ impl FileList {
         let _span = filemar_ui_base::trace::span("list paint");
         self.prepare(cx);
         self.leave_views(views, window, cx);
+        // A rename whose item is no longer shown ends.
+        let mut rename = std::mem::take(&mut self.rename);
+        rename.drop_if_lost(self.core.shown().view(), || match self.has_view_targets(views) {
+            true => self.targets(views).items,
+            false => Vec::new(),
+        });
+        self.rename = rename;
         self.paint_view(views, bounds, hitbox, window, cx);
         filemar_ui_base::trace::end(filemar_ui_base::trace::Stretch::TabSwitch);
         if !self.core.shown().view().is_empty() {
@@ -71,8 +78,6 @@ impl FileList {
             | self.grouping.follow_mode(self.core.mode())
             | self.sync_group_types(cx);
         self.reshape(fx);
-        // A rename whose item is no longer shown ends.
-        self.rename.drop_if_lost(self.core.shown().view());
     }
 
     /// Groups by type once the icon names came (only for the views that show groups).

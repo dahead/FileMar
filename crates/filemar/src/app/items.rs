@@ -65,8 +65,9 @@ impl Source<'_> {
     /// The items may be renamed in place (books below the folder in the library are not).
     fn renamable(&self, row_renamable: &dyn Fn(&Row) -> bool) -> bool {
         match self {
-            // What a view picked is not in the list's rows, where the field opens.
-            Source::List(l) => l.items_editable() && l.deep_count() == 0 && !l.has_view_targets(),
+            // What a view picked is not in the list's rows, where the field opens: only a view with a place for the
+            // field renames it.
+            Source::List(l) => l.items_editable() && l.deep_count() == 0 && (!l.has_view_targets() || l.renames_pick()),
             Source::Row(r) => row_renamable(r),
         }
     }

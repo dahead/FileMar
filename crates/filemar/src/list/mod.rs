@@ -297,7 +297,7 @@ impl FileList {
         self.core.select().set_anchor(first);
         self.core.viewport_mut().scroll_mut().to_item = first;
         if rename && first.is_some() {
-            self.begin_rename(cx);
+            self.begin_listed_rename(cx);
         }
     }
 }

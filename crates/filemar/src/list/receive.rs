@@ -112,9 +112,14 @@ impl FileList {
             }
             Async::Renamed { folder, old, new } => {
                 // The list may show another folder by now: reselect only in the folder of the rename.
-                if !self.rename_in_results(&folder, &old, &new) && folder == self.core.folder() {
+                if self.rename_in_results(&folder, &old, &new) {
+                    // The results name the item anew themselves.
+                } else if folder == self.core.folder() {
                     self.refresh(cx);
                     self.browsing.reselect(vec![new.clone()]);
+                } else {
+                    // An item a view picked in another folder: the view reads that folder again.
+                    self.files_changed(views, std::slice::from_ref(&folder), cx);
                 }
                 let renames = vec![Rename { old, new }];
                 match crate::archive::local_path(&folder) {

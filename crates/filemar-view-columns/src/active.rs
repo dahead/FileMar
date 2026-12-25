@@ -145,10 +145,15 @@ impl ActiveColumn {
         let row = row_of(vcx.core.shown().view(), item)?;
         let item = vcx.core.viewport().layout().item_rect(row).translate(vcx.core.viewport().origin());
         let ShownColumn { x, width: w, .. } = self.header.column(ColumnId::NAME)?;
-        let left = item.left() + x + m::CELL_PAD + self.icon + m::ICON_GAP - 4.0;
-        let (h, cy) = (m::LIST_ROW_HEIGHT - 4.0, item.center().y);
-        Some(Rect::from_min_max(v2(left, cy - h / 2.0), v2(item.left() + x + w - 4.0, cy + h / 2.0)))
+        let left = item.left() + x + m::CELL_PAD + self.icon + m::ICON_GAP;
+        Some(name_field(left, item.left() + x + w, item.center().y))
     }
+}
+
+/// The rename field over a name that starts at `left` and has room up to `right`, in a row whose middle is at `cy`.
+pub(crate) fn name_field(left: f32, right: f32, cy: f32) -> Rect {
+    let h = m::LIST_ROW_HEIGHT - 4.0;
+    Rect::from_min_max(v2(left - 4.0, cy - h / 2.0), v2(right - 4.0, cy + h / 2.0))
 }
 
 /// The arrow at the right end of a folder's row `row` (window coordinates), pointing to the column its folder opens

@@ -5,11 +5,21 @@
 use crate::list::Lifecycle;
 use crate::widgets::{NameField, TextInput};
 use filemar_fs::listing::{ItemIx, Listing, row_of};
+use filemar_fs::path::Item;
 use gpui::{Entity, Subscription};
 use std::ffi::{OsStr, OsString};
 
+/// What is renamed.
+#[derive(Clone, Debug)]
+pub(super) enum Renamed {
+    /// One of the list's own items.
+    Listed(ItemIx),
+    /// The item the shown view picked apart from them.
+    Picked(Item),
+}
+
 struct Edit {
-    item: ItemIx,
+    subject: Renamed,
     /// The item's name when the rename began.
     name: OsString,
     /// That name as the field's first text.
@@ -46,10 +56,10 @@ impl RenameEditor {
         std::hash::Hash::hash(&self.is_open(), h);
     }
 
-    /// Opens a rename of `item`, named `name` now.
-    pub(super) fn begin(&mut self, item: ItemIx, name: OsString) {
+    /// Opens a rename of `subject`, named `name` now.
+    pub(super) fn begin(&mut self, subject: Renamed, name: OsString) {
         let original = name.to_string_lossy().into_owned();
-        self.edit = Some(Edit { item, name, original, input: None, problem: None, focused: false });
+        self.edit = Some(Edit { subject, name, original, input: None, problem: None, focused: false });
     }
 
     /// Ends the rename without renaming.
@@ -66,19 +76,19 @@ impl RenameEditor {
         }
     }
 
-    /// Ends the rename: its item and its name when it began.
-    pub(super) fn take(&mut self) -> Option<(ItemIx, OsString)> {
-        self.edit.take().map(|e| (e.item, e.name))
+    /// Ends the rename: what was renamed and its name when it began.
+    pub(super) fn take(&mut self) -> Option<(Renamed, OsString)> {
+        self.edit.take().map(|e| (e.subject, e.name))
     }
 
-    /// The renamed item.
-    pub(super) fn item(&self) -> Option<ItemIx> {
-        self.edit.as_ref().map(|e| e.item)
+    /// What is renamed.
+    pub(super) fn subject(&self) -> Option<&Renamed> {
+        self.edit.as_ref().map(|e| &e.subject)
     }
 
-    /// The renamed item and its name, while the field is still to be made.
-    pub(super) fn wants_input(&self) -> Option<(ItemIx, &str)> {
-        self.edit.as_ref().filter(|e| e.input.is_none()).map(|e| (e.item, e.original.as_str()))
+    /// What is renamed and its name, while the field is still to be made.
+    pub(super) fn wants_input(&self) -> Option<(&Renamed, &str)> {
+        self.edit.as_ref().filter(|e| e.input.is_none()).map(|e| (&e.subject, e.original.as_str()))
     }
 
     pub(super) fn set_input(&mut self, input: NameField, sub: Subscription) {
@@ -119,21 +129,27 @@ impl RenameEditor {
         }
     }
 
-    /// A reload replaced the listing (other item numbers): the rename follows its item by name; a renamed item that
-    /// is gone ends it.
+    /// A reload replaced the listing (other item numbers): the rename of a listed item follows it by name; a renamed
+    /// item that is gone ends it.
     pub(super) fn follow(&mut self, listing: &Listing) {
         let find = |name: &OsStr| listing.ixs().find(|&i| listing.os_name(i) == name && !listing[i].is_removed());
-        if let Some(e) = &mut self.edit {
-            match find(&e.name) {
-                Some(item) => e.item = item,
+        if let Some(Edit { subject: Renamed::Listed(item), name, .. }) = &mut self.edit {
+            match find(name) {
+                Some(found) => *item = found,
                 None => self.edit = None,
             }
         }
     }
 
-    /// Ends a rename whose item is not in the shown order `view` (filtered out, deleted).
-    pub(super) fn drop_if_lost(&mut self, view: &[ItemIx]) {
-        if self.edit.as_ref().is_some_and(|e| row_of(view, e.item).is_none()) {
+    /// Ends a rename whose item is lost: a listed one that is not in the shown order `view` (filtered out,
+    /// deleted), a picked one that is not what the shown view has `picked` now.
+    pub(super) fn drop_if_lost(&mut self, view: &[ItemIx], picked: impl FnOnce() -> Vec<Item>) {
+        let lost = match self.subject() {
+            None => false,
+            Some(Renamed::Listed(item)) => row_of(view, *item).is_none(),
+            Some(Renamed::Picked(item)) => picked() != std::slice::from_ref(item),
+        };
+        if lost {
             self.edit = None;
         }
     }

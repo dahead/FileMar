@@ -5,14 +5,16 @@
 //! marks where it would land. The item picked in a side column is what the item commands act on.
 
 use super::{Columns, LOOK};
+use crate::active::name_field;
 use crate::model::IconSize;
 use crate::sides::ReadMsg;
+use crate::theme as tc;
 use filemar_core::settings::ModeId;
 use filemar_core::zoom::{ZoomChange, ZoomLevel};
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::{Item, ItemPath, Place};
 use filemar_ui_base::color::RgbExt as _;
-use filemar_ui_base::geom::{V2, v2};
+use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::theme::metrics as m;
 use filemar_view::item_targets::PickMenu;
 use filemar_view::view_cx::{ListRequest, ViewMut, ViewRead};
@@ -166,5 +168,24 @@ impl ViewRename for Columns {
     /// Over the item's name in the active column.
     fn rename_at(&self, vcx: &ViewRead<'_>, item: ItemIx) -> RenameAt {
         RenameAt::in_view(self.active.rename_rect(vcx, item))
+    }
+
+    fn renames_pick(&self) -> bool {
+        true
+    }
+
+    fn reveal_pick(&mut self, vcx: &mut ViewMut<'_>) {
+        self.sides.reveal_pick();
+        vcx.notify();
+    }
+
+    /// Over the name of the picked item in its side column.
+    fn rename_pick_at(&self, vcx: &ViewRead<'_>) -> Option<Rect> {
+        let (side, row) = self.sides.picked()?;
+        let row = side.row_rect(row);
+        let shown = side.body.intersect(self.area);
+        let left = row.left() + m::CELL_PAD + Self::icon_size(vcx).as_points() + m::ICON_GAP;
+        let right = row.right() - tc::ARROW_ROOM;
+        shown.contains(v2(left, row.center().y)).then(|| name_field(left, right, row.center().y))
     }
 }
