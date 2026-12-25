@@ -1,9 +1,11 @@
 //! Folder enumeration on macOS: names from `readdir`, size, times and mode of each from `fstatat`, delivered entry by
 //! entry. An item is hidden by a dot in front of its name or by the Finder's hidden flag (`~/Library`, `/usr`).
+//! macOS marks what lies only in the cloud (iCloud Drive and every client with a File Provider) as dataless.
 
 use super::mounts;
+use filemar_core::cloud::mark_placeholder;
 use filemar_fs::control::{Cancelled, Control};
-use filemar_fs::listing::{Attr, Attrs, DirReader, HardLinkId, ItemKind, ItemMeta, Volumes};
+use filemar_fs::listing::{Attr, Attrs, CloudState, DirReader, HardLinkId, ItemKind, ItemMeta, Volumes};
 use filemar_fs::path::LocalPath;
 use filemar_fs::time::Timestamp;
 use rustix::fd::{AsFd, BorrowedFd, OwnedFd};
@@ -16,6 +18,9 @@ use std::os::unix::ffi::OsStrExt;
 const ANY_WRITE: u32 = 0o222;
 /// The unit of `st_blocks`, whatever the file system's block size.
 const BLOCK_BYTES: u64 = 512;
+/// The flag of a file or folder whose content is not on the disk (`SF_DATALESS` in `sys/stat.h`): reading it downloads
+/// it, `fstatat` does not.
+const DATALESS: u32 = 0x4000_0000;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct MacDirReader;
@@ -93,6 +98,10 @@ fn stat_entry(dir: BorrowedFd<'_>, name: &CStr) -> Option<ItemMeta> {
     if stat.st_flags & libc::UF_HIDDEN != 0 {
         meta.attrs.insert(Attr::Hidden);
     }
+    if stat.st_flags & DATALESS != 0 {
+        meta.attrs = meta.attrs.with_cloud_state(CloudState::OnlineOnly);
+    }
+    mark_placeholder(name.to_bytes(), &mut meta);
     if u32::from(stat.st_mode) & ANY_WRITE == 0 {
         meta.attrs.insert(Attr::ReadOnly);
     }

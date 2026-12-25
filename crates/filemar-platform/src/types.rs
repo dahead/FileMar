@@ -502,7 +502,7 @@ pub struct Location {
     pub device: Option<DevicePath>,
     /// A cloud folder's account (hiding, actions, tooltip).
     pub cloud: Option<CloudEntry>,
-    /// The folder carries sync attributes (Cloud Files API): the Status column is shown in it.
+    /// A listing knows which files in the folder are only online (from the system or the sync client): the Status column is shown in it.
     pub sync_state: bool,
 }
 

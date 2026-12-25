@@ -1,6 +1,7 @@
 //! The cloud folders macOS itself has a place for: iCloud Drive, and `~/Library/CloudStorage`, where the clients that
 //! use Apple's File Provider (OneDrive, Google Drive, Dropbox, Box, …) get one folder per account. Which client a
 //! folder there belongs to is read from its name, so a client filemar does not know is listed as well.
+//! macOS marks the files in both that are only online, so a listing tells their state.
 
 use crate::LocationName;
 use crate::common::cloud_sources::CloudSource;
@@ -23,7 +24,10 @@ impl CloudSource for ICloudDrive {
         };
         let id = CloudId::Account { provider: CloudProvider::ICloud, account: None };
         let entry = CloudEntry { id, account: None };
-        vec![Location::cloud(LocationName::OfKind, LocalPath::from_system(path), entry)]
+        vec![Location {
+            sync_state: true,
+            ..Location::cloud(LocationName::OfKind, LocalPath::from_system(path), entry)
+        }]
     }
 }
 
@@ -45,7 +49,7 @@ impl CloudSource for CloudStorage {
             let path = LocalPath::from_system(base.join(folder.as_str()));
             let account = folder.account().map(str::to_owned);
             let entry = CloudEntry { id: CloudId::CloudStorage(folder.clone()), account };
-            Location::cloud(name(folder, &folders), path, entry)
+            Location { sync_state: true, ..Location::cloud(name(folder, &folders), path, entry) }
         };
         folders.iter().map(location).collect()
     }

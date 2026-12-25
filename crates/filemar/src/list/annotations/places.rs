@@ -1,5 +1,5 @@
 //! What the list knows about its items from the place it shows and the network: the network drives and mounts of
-//! This PC that do not answer, and whether the folder lies in a cloud folder with sync attributes (the Status
+//! This PC that do not answer, and whether the folder lies in a cloud folder whose files tell their sync state (the Status
 //! column).
 
 use super::item_source::ItemSource;
@@ -55,7 +55,7 @@ impl PlaceItems {
         self.unreachable.contains(item)
     }
 
-    /// Decides again whether `folder` lies in a cloud folder with sync attributes (none: no folder on this computer),
+    /// Decides again whether `folder` lies in a cloud folder whose files tell their sync state (none: no folder on this computer),
     /// when the network monitor's cloud folders changed since (work only then).
     pub(in crate::list) fn sync_cloud(&mut self, folder: Option<&LocalPath>) {
         // The monitor's cloud folders once it has looked (sync clients set up later included), else the ones read
@@ -71,8 +71,8 @@ impl PlaceItems {
         self.cloud = Some(CloudDecision { in_cloud, seen });
     }
 
-    /// Whether the folder lies in a cloud folder with sync attributes (Cloud Files API): the status column is shown
-    /// there (not in a Nextcloud folder on Linux, whose files carry no sync state).
+    /// Whether the folder lies in a cloud folder whose files tell their sync state: the Status column is shown there
+    /// (not in one whose files are all on the disk, such as a Nextcloud folder without virtual files).
     pub(in crate::list) fn is_cloud(&self) -> bool {
         self.cloud.is_some_and(|d| d.in_cloud)
     }

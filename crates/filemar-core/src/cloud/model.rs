@@ -3,6 +3,7 @@
 use super::provider::CloudProvider;
 use super::rsync::{SyncPair, SyncPairId};
 use super::server;
+use super::virtual_files::VirtualFiles;
 use filemar_fs::path::{LocalPath, PathCase};
 use filemar_fs::server::{ServerAddress, UserName};
 use serde::{Deserialize, Serialize};
@@ -199,6 +200,8 @@ pub struct CloudFolder {
     /// The folder's display name.
     pub name: String,
     pub path: PathBuf,
+    /// How the client keeps its files that are only online.
+    pub virtual_files: VirtualFiles,
 }
 
 /// `Settings.cloud`: what the navigation pane hides and the rsync pairs.

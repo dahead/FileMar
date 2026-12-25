@@ -68,5 +68,6 @@ impl CloudSource for ConfigFile {
 /// The navigation pane's entry of a synced folder, with its account for the tooltip.
 fn location(folder: CloudFolder) -> Location {
     let entry = CloudEntry { id: folder.id, account: folder.account };
-    Location::cloud(folder.name, LocalPath::from_system(folder.path), entry)
+    let sync_state = folder.virtual_files.tells_state();
+    Location { sync_state, ..Location::cloud(folder.name, LocalPath::from_system(folder.path), entry) }
 }

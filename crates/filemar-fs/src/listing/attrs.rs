@@ -194,6 +194,17 @@ impl Attrs {
         self.0 & attr.bit() != 0
     }
 
+    /// These flags with `state` as the one place the content is said to be.
+    pub fn with_cloud_state(self, state: CloudState) -> Attrs {
+        let bit = match state {
+            CloudState::Local => 0,
+            CloudState::Pinned => PINNED,
+            CloudState::RecallOnOpen => RECALL_ON_OPEN,
+            CloudState::OnlineOnly => RECALL_ON_DATA_ACCESS,
+        };
+        Attrs(self.0 & !(OFFLINE | RECALL_ON_OPEN | PINNED | RECALL_ON_DATA_ACCESS) | bit)
+    }
+
     pub fn cloud_state(self) -> CloudState {
         if self.0 & (OFFLINE | RECALL_ON_DATA_ACCESS) != 0 {
             CloudState::OnlineOnly

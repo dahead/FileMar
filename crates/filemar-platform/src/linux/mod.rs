@@ -20,6 +20,7 @@ mod locations;
 mod mime;
 mod mime_magic;
 mod netwatch;
+mod open_vfs;
 mod pty;
 mod read;
 mod shell;

@@ -4,6 +4,8 @@
 
 use crate::types::Location;
 use filemar_fs::path::{LocalPath, PathCase};
+use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 
 /// A place that knows folders of sync clients.
 pub(crate) trait CloudSource: Send + Sync {
@@ -16,7 +18,8 @@ pub(crate) trait CloudSource: Send + Sync {
     }
 }
 
-/// The cloud sources of a system. A folder several of them know keeps its first entry.
+/// The cloud sources of a system. A folder several of them know keeps its first entry, and tells
+/// its files' sync state if one of them says so.
 pub struct CloudSources {
     case: PathCase,
     sources: Vec<Box<dyn CloudSource>>,
@@ -32,16 +35,27 @@ impl CloudSources {
     pub fn folders(&self) -> Vec<Location> {
         let mut result: Vec<Location> = Vec::new();
         let mut owned: Vec<LocalPath> = Vec::new();
-        let mut seen = std::collections::HashSet::new();
+        // Where each folder is in the result.
+        let mut seen = HashMap::new();
         for source in &self.sources {
-            let mut folders = source.folders();
-            folders.retain(|f| {
-                !owned.iter().any(|o| self.case.is_under(&f.path, o)) && seen.insert(self.case.path_key(&f.path))
-            });
-            if source.owns_subfolders() {
-                owned.extend(folders.iter().map(|f| f.path.clone()));
+            let first = result.len();
+            for folder in source.folders() {
+                let is_owned = owned.iter().any(|o| self.case.is_under(&folder.path, o));
+                match seen.entry(self.case.path_key(&folder.path)) {
+                    Entry::Occupied(known) => {
+                        let known: &mut Location = &mut result[*known.get()];
+                        known.sync_state |= folder.sync_state;
+                    }
+                    Entry::Vacant(_) if is_owned => {}
+                    Entry::Vacant(free) => {
+                        free.insert(result.len());
+                        result.push(folder);
+                    }
+                }
             }
-            result.extend(folders);
+            if source.owns_subfolders() {
+                owned.extend(result[first..].iter().map(|f| f.path.clone()));
+            }
         }
         result
     }

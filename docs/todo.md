@@ -127,12 +127,6 @@ Only Windows can start a file or a custom command as administrator. Linux lacks 
 Windows starts filemar again with its windows after a system restart. On macOS only starting at login is there. Linux
 lacks this too.
 
-## 101. Cloud: show the sync state on macOS and Linux
-
-The Status column says only on Windows whether a file lies on the disk or only online. macOS and Linux should show it as
-well, as far as the sync clients there tell it. To find out first: what macOS reports for iCloud Drive and the folders in
-`~/Library/CloudStorage`, and what the clients on Linux (e.g. Nextcloud with virtual files) offer.
-
 ## 102. Linux: find more cloud folders
 
 On Linux only Nextcloud, ownCloud and Dropbox are found. OneDrive clients and rclone (its mounts) are missing. To find

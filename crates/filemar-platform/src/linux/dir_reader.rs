@@ -3,8 +3,11 @@
 //! threads, not rayon's shared pool that sorts and filters), a small folder's on the reading thread. The first chunk
 //! is small so the first rows appear early. The getdents buffer is kept per thread, so recursive walks do not
 //! allocate it per folder. A name the kernel lists a second time ([`ListedNames`]) is left out, or marked with its
-//! [`FileSystemError`] for the list that shows the folder as it is ([`Repeats`]).
+//! [`FileSystemError`] for the list that shows the folder as it is ([`Repeats`]). Files a sync client keeps only online
+//! get that state from the client's marks.
 
+use super::open_vfs::OpenVfsFolder;
+use filemar_core::cloud::mark_placeholder;
 use filemar_fs::control::{Cancelled, Control};
 use filemar_fs::listing::{Attr, Attrs, FileSystemError, HardLinkId, ItemKind, ItemMeta};
 use filemar_fs::listing::{DirReader, Hidden, name_hash};
@@ -155,6 +158,7 @@ impl DirReader for LinuxDirReader {
             }
             return;
         };
+        let open_vfs = OpenVfsFolder::of(&fd);
         let mut c_name = Vec::with_capacity(256);
         for name in names {
             c_name.clear();
@@ -165,7 +169,7 @@ impl DirReader for LinuxDirReader {
                 continue;
             };
             let mut meta = ItemMeta { attrs: Attrs::NONE.with_unix_name(name.as_bytes()), ..ItemMeta::default() };
-            out(name, stat_into(&fd, c, &mut meta).then_some(meta));
+            out(name, stat_into(&fd, open_vfs.as_ref(), c, &mut meta).then_some(meta));
         }
     }
 }
@@ -199,6 +203,7 @@ fn read_entries(
     let mut raw = RawDir::new(fd.as_fd(), buf);
     let mut chunk = Chunk::default();
     let mut listed = ListedNames::default();
+    let open_vfs = OpenVfsFolder::of(fd);
     let mut limit = FIRST_CHUNK;
     while let Some(entry) = raw.next() {
         let entry = entry?;
@@ -222,13 +227,13 @@ fn read_entries(
         let meta = ItemMeta { kind, attrs, fs_error, ..Default::default() };
         chunk.items.push(Pending { name_off, name_len: bytes.len() as u32, meta });
         if chunk.items.len() >= limit {
-            if !deliver(fd, &mut chunk, visit, control) {
+            if !deliver(fd, open_vfs.as_ref(), &mut chunk, visit, control) {
                 return Err(Cancelled.into());
             }
             limit = CHUNK;
         }
     }
-    if !deliver(fd, &mut chunk, visit, control) {
+    if !deliver(fd, open_vfs.as_ref(), &mut chunk, visit, control) {
         return Err(Cancelled.into());
     }
     Ok(())
@@ -269,7 +274,13 @@ fn read_subfolder_entries(
 }
 
 /// Fills in the chunk's metadata and hands its entries to `visit`; false (nothing delivered) once cancelled.
-fn deliver(dir: &OwnedFd, chunk: &mut Chunk, visit: &mut dyn FnMut(&OsStr, ItemMeta), control: &Control) -> bool {
+fn deliver(
+    dir: &OwnedFd,
+    open_vfs: Option<&OpenVfsFolder<'_>>,
+    chunk: &mut Chunk,
+    visit: &mut dyn FnMut(&OsStr, ItemMeta),
+    control: &Control,
+) -> bool {
     let Chunk { names, items } = chunk;
     let stat_one = |p: &mut Pending| {
         if control.is_cancelled() {
@@ -277,7 +288,7 @@ fn deliver(dir: &OwnedFd, chunk: &mut Chunk, visit: &mut dyn FnMut(&OsStr, ItemM
         }
         let end = (p.name_off + p.name_len) as usize;
         let name = CStr::from_bytes_with_nul(&names[p.name_off as usize..=end]).unwrap();
-        stat_into(dir, name, &mut p.meta);
+        stat_into(dir, open_vfs, name, &mut p.meta);
     };
     // A small folder is stat'ed on this thread: handing it to the pool costs more than its statx calls (a walk
     // over hundreds of small folders spent more time waking pool threads than reading).
@@ -304,8 +315,9 @@ fn deliver(dir: &OwnedFd, chunk: &mut Chunk, visit: &mut dyn FnMut(&OsStr, ItemM
     true
 }
 
-/// Fills `meta` from `statx`; false if the entry does not exist (any more).
-fn stat_into(dir: &OwnedFd, name: &CStr, meta: &mut ItemMeta) -> bool {
+/// Fills `meta` from `statx`, and the state of a file only online from the sync client's marks (`open_vfs`: the folder if
+/// OpenVFS keeps it); false if the entry does not exist (any more).
+fn stat_into(dir: &OwnedFd, open_vfs: Option<&OpenVfsFolder<'_>>, name: &CStr, meta: &mut ItemMeta) -> bool {
     // Access and change times come with the same call (part of the basic stats every file system fills).
     let mask = StatxFlags::TYPE
         | StatxFlags::MODE
@@ -332,6 +344,10 @@ fn stat_into(dir: &OwnedFd, name: &CStr, meta: &mut ItemMeta) -> bool {
         meta.size = st.stx_size;
         if st.stx_nlink > 1 {
             meta.hard_link_id = HardLinkId::new(st.stx_ino);
+        }
+        match open_vfs.and_then(|folder| folder.state(name)) {
+            Some(state) => meta.attrs = meta.attrs.with_cloud_state(state),
+            None => mark_placeholder(name.to_bytes(), meta),
         }
     }
     if st.stx_mode as u32 & 0o222 == 0 {

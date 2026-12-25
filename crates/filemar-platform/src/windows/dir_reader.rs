@@ -3,6 +3,7 @@
 
 use super::util::{KernelPath, OwnedHandle};
 use crate::windows::util::{WinIo, win32_error};
+use filemar_core::cloud::mark_placeholder;
 use filemar_fs::control::{Cancelled, Control};
 use filemar_fs::listing::DirReader;
 use filemar_fs::listing::{Attrs, ItemKind, ItemMeta};
@@ -143,7 +144,7 @@ impl DirReader for WindowsDirReader {
                     let raw = read_u32(buf, at + FILE_ATTRIBUTES);
                     let kind = item_kind(raw, || is_link_tag(read_u32(buf, at + EA_SIZE)));
                     let is_dir = kind.is_folder();
-                    let meta = ItemMeta {
+                    let mut meta = ItemMeta {
                         kind,
                         attrs: Attrs::from_windows(raw),
                         size: if is_dir { 0 } else { read_i64(buf, at + END_OF_FILE) as u64 },
@@ -161,6 +162,7 @@ impl DirReader for WindowsDirReader {
                     // Reused buffer: no allocation for valid UTF-16 names (unpaired surrogates are rare).
                     name.clear();
                     if char::decode_utf16(wide_name.iter().copied()).all(|c| c.map(|c| name.push(c)).is_ok()) {
+                        mark_placeholder(name.as_bytes(), &mut meta);
                         visit(OsStr::new(&name), meta);
                     } else {
                         visit(&OsString::from_wide(&wide_name), meta);
@@ -196,7 +198,10 @@ impl DirReader for WindowsDirReader {
             });
             // A case-only rename reports the old and the new spelling, and both are found on a case-insensitive
             // file system: the spelling that is not the one on disk is gone, or the list shows a second row.
-            let meta = meta.filter(|_| disk_name(&dir.join(name)).is_none_or(|on_disk| on_disk == *name));
+            let mut meta = meta.filter(|_| disk_name(&dir.join(name)).is_none_or(|on_disk| on_disk == *name));
+            if let Some(meta) = &mut meta {
+                mark_placeholder(name.as_encoded_bytes(), meta);
+            }
             out(name, meta);
         }
     }

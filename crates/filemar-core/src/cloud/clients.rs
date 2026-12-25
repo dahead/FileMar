@@ -4,6 +4,7 @@
 
 use super::model::{CloudFolder, CloudId, DropboxAccount};
 use super::provider::CloudProvider;
+use super::virtual_files::VirtualFiles;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -27,15 +28,20 @@ impl ClientConfig {
 }
 
 /// The synced folders of a Nextcloud or ownCloud configuration (`provider` says which). Keys of the `[Accounts]`
-/// group look like `0\url`, `0\dav_user`, `0\Folders\1\localPath` (and `FoldersWithPlaceholders`,
+/// group look like `0\url`, `0\dav_user`, `0\Folders\1\localPath`, `0\Folders\1\virtualFilesMode` (and `FoldersWithPlaceholders`,
 /// `Multifolders` for the other folder kinds); paused folders are listed as well.
 fn parse_qt(text: &str, provider: CloudProvider) -> Vec<CloudFolder> {
+    #[derive(Default)]
+    struct Folder {
+        path: PathBuf,
+        virtual_files: VirtualFiles,
+    }
     #[derive(Default)]
     struct Account {
         url: String,
         user: String,
         display: String,
-        folders: BTreeMap<(String, String), PathBuf>,
+        folders: BTreeMap<(String, String), Folder>,
     }
     let mut accounts: BTreeMap<String, Account> = BTreeMap::new();
     let mut in_accounts = false;
@@ -57,11 +63,16 @@ fn parse_qt(text: &str, provider: CloudProvider) -> Vec<CloudFolder> {
                 }
             }
             [n, "displayName"] => accounts.entry((*n).into()).or_default().display = value,
-            [n, kind, folder, "localPath"]
-                if (kind.starts_with("Folders") || *kind == "Multifolders") && !value.is_empty() =>
+            [n, kind, folder, entry @ ("localPath" | "virtualFilesMode")]
+                if kind.starts_with("Folders") || *kind == "Multifolders" =>
             {
                 let key = ((*kind).to_owned(), (*folder).to_owned());
-                accounts.entry((*n).into()).or_default().folders.insert(key, PathBuf::from(value));
+                let folder = accounts.entry((*n).into()).or_default().folders.entry(key).or_default();
+                if *entry == "localPath" {
+                    folder.path = PathBuf::from(value);
+                } else {
+                    folder.virtual_files = VirtualFiles::from_config(&value);
+                }
             }
             _ => {}
         }
@@ -77,9 +88,15 @@ fn parse_qt(text: &str, provider: CloudProvider) -> Vec<CloudFolder> {
             (true, true) => None,
         };
         let id = CloudId::Account { provider, account: label.clone() };
-        for path in account.folders.into_values() {
-            let path = filemar_fs::path::trim_trailing_separator(&path);
-            result.push(CloudFolder { id: id.clone(), account: label.clone(), name: folder_name(&path), path });
+        for folder in account.folders.into_values().filter(|f| !f.path.as_os_str().is_empty()) {
+            let path = filemar_fs::path::trim_trailing_separator(&folder.path);
+            result.push(CloudFolder {
+                id: id.clone(),
+                account: label.clone(),
+                name: folder_name(&path),
+                path,
+                virtual_files: folder.virtual_files,
+            });
         }
     }
     result
@@ -117,6 +134,8 @@ fn parse_dropbox_info(text: &str) -> Vec<CloudFolder> {
             account: Some(folder_name(&path)),
             name: folder_name(&path),
             path,
+            // Where Dropbox has online-only files (Windows, macOS), the system keeps them, and its own list of cloud folders says so.
+            virtual_files: VirtualFiles::Off,
         });
     }
     result
