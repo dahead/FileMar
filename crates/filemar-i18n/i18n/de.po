@@ -4813,6 +4813,9 @@ msgstr "Datumsformat"
 msgid "prefs.dates_times"
 msgstr "Datum und Uhrzeit"
 
+msgid "prefs.default_file_manager"
+msgstr "filemar als Standard-Dateimanager verwenden (systemweit)"
+
 msgid "prefs.default_view"
 msgstr "Standardansicht"
 
@@ -5067,9 +5070,6 @@ msgstr "Kontextmenü öffnen"
 msgid "prefs.open_download_page"
 msgstr "Downloadseite öffnen"
 
-msgid "prefs.open_folders_filemar"
-msgstr "Ordner mit filemar öffnen"
-
 msgid "prefs.open_new_tabs"
 msgstr "Neue Tabs öffnen"
 
@@ -5297,9 +5297,6 @@ msgstr "Im Kontextmenü anzeigen"
 
 msgid "prefs.show_full_path_tab"
 msgstr "Vollständigen Pfad in Tab-Titeln anzeigen"
-
-msgid "prefs.show_items_drives_filemar"
-msgstr "Dateien, Ordner und Laufwerke in filemar zeigen"
 
 msgid "prefs.show_navigation_pane"
 msgstr "Im Navigationsbereich anzeigen"

@@ -130,7 +130,7 @@ fn os_switch(r: &mut Rows, d: &SettingsDialog, setting: OsSetting, cx: &mut Cont
         OsSetting::Autostart => (AppSetting::Autostart, t("prefs.start_filemar_when_sign"), ""),
         OsSetting::DefaultFileManager => {
             let os = filemar_platform::current().capabilities().os;
-            (AppSetting::DefaultFileManager, t(os.default_file_manager_label()), t(os.default_file_manager_help()))
+            (AppSetting::DefaultFileManager, t("prefs.default_file_manager"), t(os.default_file_manager_help()))
         }
     };
     if !r.visible(&[label, help, t("prefs.autostart")]) {

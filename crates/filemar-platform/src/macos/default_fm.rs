@@ -1,6 +1,6 @@
-//! "Show files, folders and drives in filemar": filemar as the application macOS opens volumes with, and as the file viewer other
-//! programs show an item in ("Show in Finder"). Ordinary folders stay with the Finder: Launch Services refuses every
-//! change of the default for them, even one that names the Finder.
+//! "Use filemar as default file manager (OS-wide)": filemar as the application macOS opens volumes with, and as the
+//! file viewer other programs show an item in ("Show in Finder"). Ordinary folders stay with the Finder: Launch
+//! Services refuses every change of the default for them, even one that names the Finder.
 
 use super::{file_url, installation};
 use crate::PlatformError;

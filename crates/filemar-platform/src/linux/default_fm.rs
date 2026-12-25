@@ -1,5 +1,5 @@
-//! "Open folders with filemar": filemar as the default application for `inode/directory` in the user's
-//! `mimeapps.list`. A desktop entry is written to `~/.local/share/applications` when no installed one exists
+//! "Use filemar as default file manager (OS-wide)": filemar as the default application for `inode/directory` in the
+//! user's `mimeapps.list`. A desktop entry is written to `~/.local/share/applications` when no installed one exists
 //! (AppImage, a build started from its folder).
 
 use super::desktop_entry::{ListGroup, list_entries};

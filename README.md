@@ -201,10 +201,10 @@ Linux and Windows use `Ctrl`.
 
 ### After installing
 
-- **Default file manager:** Settings → General → *Open folders with filemar*. Folders and drives then open in filemar;
-  this can be undone at any time. On macOS the setting is *Show files, folders and drives in filemar*: drives and what
-  other programs show in the Finder go to filemar. A folder double-clicked in the Finder stays there, macOS allows nothing
-  else; dropped on filemar's Dock icon it opens in filemar.
+- **Default file manager:** Settings → General → *Use filemar as default file manager (OS-wide)*. Folders and drives
+  then open in filemar; this can be undone at any time. On macOS, drives and what other programs show in the Finder go
+  to filemar. A folder double-clicked in the Finder stays there, macOS allows nothing else; dropped on filemar's Dock
+  icon it opens in filemar.
 - **Updates:** filemar checks for new versions by itself; *Help → Check for updates* does it right away.
 - **Getting around:** `Ctrl+Shift+P` opens the command palette, `Ctrl+P` jumps to a folder or tab, `Ctrl+Shift+D`
   splits the view, ``Ctrl+` `` opens a terminal and `Space` shows a quick look of the selected file.

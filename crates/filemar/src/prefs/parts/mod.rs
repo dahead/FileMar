@@ -29,7 +29,7 @@ pub(crate) struct Parts {
     pub(crate) favorites: favorites::FavoritesPage,
     pub(crate) saved_searches: ListEditor<SavedSearch>,
     pub(crate) tags: tags::TagsPage,
-    /// "Start with the system" and "Open folders with filemar".
+    /// "Start with the system" and "Use filemar as default file manager (OS-wide)".
     pub(crate) os: os_switch::OsSwitches,
     pub(crate) fields: fields::Fields,
     /// Name of the window's renderer (about page).

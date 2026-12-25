@@ -1,6 +1,6 @@
 //! Settings whose state lives in the OS, not in the settings file: "Start with the system" (registry run key,
-//! `~/.config/autostart`) and "Open folders with filemar" (folder associations). Read and changed on a worker; the
-//! check box shows the state once it is known.
+//! `~/.config/autostart`) and "Use filemar as default file manager (OS-wide)" (folder associations). Read and changed
+//! on a worker; the check box shows the state once it is known.
 
 use super::super::msg::Msg;
 use futures::channel::mpsc::UnboundedSender;
@@ -12,7 +12,7 @@ use std::path::Path;
 pub(crate) enum OsSetting {
     /// "Start filemar when you sign in".
     Autostart,
-    /// "Open folders with filemar".
+    /// "Use filemar as default file manager (OS-wide)".
     DefaultFileManager,
 }
 

@@ -170,15 +170,7 @@ impl Os {
         }
     }
 
-    /// The setting that makes filemar the system's file manager, a message id: macOS leaves folders to the Finder.
-    pub fn default_file_manager_label(self) -> &'static str {
-        match self {
-            Os::Linux | Os::Windows => filemar_i18n::tr_mark!("prefs.open_folders_filemar"),
-            Os::MacOs => filemar_i18n::tr_mark!("prefs.show_items_drives_filemar"),
-        }
-    }
-
-    /// What that setting changes, a message id.
+    /// What changes when filemar becomes the default file manager, a message id: macOS leaves folders to the Finder.
     pub fn default_file_manager_help(self) -> &'static str {
         match self {
             Os::Linux | Os::Windows => filemar_i18n::tr_mark!("prefs.folders_drives_open_filemar"),
