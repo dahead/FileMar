@@ -70,15 +70,15 @@ fn parse_qt(text: &str, provider: CloudProvider) -> Vec<CloudFolder> {
         let server = host_of(&account.url);
         let user = if account.user.is_empty() { account.display.clone() } else { account.user.clone() };
         let label = match (user.is_empty(), server.is_empty()) {
-            (false, false) => format!("{user}@{server}"),
-            (true, false) => server.to_owned(),
-            _ => user.clone(),
+            (false, false) => Some(format!("{user}@{server}")),
+            (true, false) => Some(server.to_owned()),
+            (false, true) => Some(user),
+            (true, true) => None,
         };
         let id = CloudId::Account { provider, account: label.clone() };
         for path in account.folders.into_values() {
             let path = filemar_fs::path::trim_trailing_separator(&path);
             result.push(CloudFolder {
-                provider,
                 id: id.clone(),
                 account: label.clone(),
                 name: folder_name(&path),
@@ -118,9 +118,8 @@ fn parse_dropbox_info(text: &str) -> Vec<CloudFolder> {
         }
         let path = PathBuf::from(path);
         result.push(CloudFolder {
-            provider: CloudProvider::Dropbox,
             id: CloudId::Dropbox(account),
-            account: folder_name(&path),
+            account: Some(folder_name(&path)),
             name: folder_name(&path),
             path,
             sync_state: false,

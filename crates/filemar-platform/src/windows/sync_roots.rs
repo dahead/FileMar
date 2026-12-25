@@ -27,15 +27,13 @@ pub(crate) fn sync_roots() -> Vec<CloudFolder> {
         if !path.is_dir() {
             continue;
         }
-        let provider = CloudProvider::from_sync_root_id(&id);
         let name = root
             .string("DisplayNameResource")
             .and_then(|n| resolve(&n))
             .unwrap_or_else(|| path.file_name().map_or_else(|| id.clone(), |n| n.to_string_lossy().into_owned()));
         result.push(CloudFolder {
-            provider,
             id: CloudId::SyncRoot(id),
-            account: name.clone(),
+            account: Some(name.clone()),
             name,
             path,
             sync_state: true,
@@ -79,9 +77,8 @@ pub(crate) fn google_drive() -> Vec<CloudFolder> {
         let ok = unsafe { GetVolumeInformationW(root.as_pcwstr(), Some(&mut label), None, None, None, None) };
         if ok.is_ok() && from_wide_string(&label) == "Google Drive" {
             result.push(CloudFolder {
-                provider: CloudProvider::GoogleDrive,
-                id: CloudId::Account { provider: CloudProvider::GoogleDrive, account: letter.to_string() },
-                account: "Google Drive".into(),
+                id: CloudId::Account { provider: CloudProvider::GoogleDrive, account: Some(letter.to_string()) },
+                account: Some("Google Drive".into()),
                 name: format!("Google Drive ({letter}:)"),
                 path: PathBuf::from(format!("{letter}:\\")),
                 sync_state: false,

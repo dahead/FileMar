@@ -2,7 +2,7 @@
 //! keyboard focus, the folder tree and the width being dragged.
 
 use super::cloud;
-use super::row::{CloudAccount, Entry, NetLink, Row, RowKind, RowNetwork, RowState, Sources};
+use super::row::{Entry, NetLink, Row, RowKind, RowNetwork, RowState, Sources};
 use super::servers;
 use super::tree::Tree;
 use filemar_core::navigation::FavoriteTarget;
@@ -311,15 +311,12 @@ fn location_rows(
                 network: (group == LocationGroup::Network)
                     .then(|| RowNetwork { link: NetLink::of(connected), source: l.network.clone().map(Box::new) }),
             },
-            kind: match (l.kind, &l.cloud) {
-                (LocationKind::Cloud(provider), Some(entry)) => RowKind::Cloud {
-                    folder: l.path.clone(),
-                    account: Box::new(CloudAccount { provider, id: entry.id.clone(), account: entry.account.clone() }),
-                },
-                (kind, _) => RowKind::Place {
+            kind: match &l.cloud {
+                Some(entry) => RowKind::Cloud { folder: l.path.clone(), account: Box::new(entry.clone()) },
+                None => RowKind::Place {
                     place: Place::Folder(l.path.clone()),
                     // A remembered drive the monitor found connected shows as connected.
-                    icon: PlaceIcon::of(match kind {
+                    icon: PlaceIcon::of(match l.kind {
                         LocationKind::NetworkDrive { .. } => LocationKind::NetworkDrive { connected },
                         kind => kind,
                     }),

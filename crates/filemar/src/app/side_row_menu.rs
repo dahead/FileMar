@@ -178,7 +178,7 @@ fn place_entries(m: &mut Entries<'_>, row: &Row, cx: &mut Context<Root>) {
     }
     // Cloud folders: leave the account out of the pane (per provider in the settings); rsync pairs: run, edit,
     // remove.
-    if let Some((_, id)) = row.cloud_id() {
+    if let Some(id) = row.cloud_id() {
         if let Some(state) = row.pair() {
             let sync = Command::get(Cmd::SyncNow).text();
             let can = !state.busy && super::sync::rsync_found(cx);

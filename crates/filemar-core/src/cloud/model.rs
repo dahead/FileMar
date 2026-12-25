@@ -104,10 +104,10 @@ impl CloudProvider {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum CloudId {
     /// An account of a provider with accounts of its own (OneDrive, Google Drive by drive letter, Nextcloud,
-    /// ownCloud), by the name the client gives it; `""` when the client names none.
+    /// ownCloud), by the name the client gives it, where it names one.
     Account {
         provider: CloudProvider,
-        account: String,
+        account: Option<String>,
     },
     /// A Cloud Files API sync root, by its id (`OneDrive!S-1-5-…!Business1`).
     SyncRoot(String),
@@ -137,10 +137,24 @@ impl DropboxAccount {
 /// Kinds of [`CloudId`] other than a provider's account.
 const SYNC_ROOT_KIND: &str = "syncroot";
 
+impl CloudId {
+    /// Who keeps the account's or entry's folders in sync.
+    pub fn provider(&self) -> CloudProvider {
+        match self {
+            CloudId::Account { provider, .. } => *provider,
+            CloudId::SyncRoot(id) => CloudProvider::from_sync_root_id(id),
+            CloudId::Dropbox(_) => CloudProvider::Dropbox,
+            CloudId::Rsync(_) => CloudProvider::Rsync,
+        }
+    }
+}
+
 impl fmt::Display for CloudId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            CloudId::Account { provider, account } => write!(f, "{}:{account}", provider.key()),
+            CloudId::Account { provider, account } => {
+                write!(f, "{}:{}", provider.key(), account.as_deref().unwrap_or_default())
+            }
             CloudId::SyncRoot(id) => write!(f, "{SYNC_ROOT_KIND}:{id}"),
             CloudId::Dropbox(account) => write!(f, "{}:{}", CloudProvider::Dropbox.key(), account.key()),
             CloudId::Rsync(pair) => write!(f, "{}:{pair}", CloudProvider::Rsync.key()),
@@ -169,7 +183,9 @@ impl std::str::FromStr for CloudId {
             | CloudProvider::OwnCloud
             | CloudProvider::ICloud
             | CloudProvider::Box
-            | CloudProvider::Other => CloudId::Account { provider, account: rest.to_owned() },
+            | CloudProvider::Other => {
+                CloudId::Account { provider, account: Some(rest.to_owned()).filter(|a| !a.is_empty()) }
+            }
         })
     }
 }
@@ -189,10 +205,10 @@ impl<'de> Deserialize<'de> for CloudId {
 /// One folder a sync client keeps on the disk, as read from its configuration.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CloudFolder {
-    pub provider: CloudProvider,
     pub id: CloudId,
-    /// The account as the user knows it (`alice@cloud.example.com`, "Personal"); the row above its folders.
-    pub account: String,
+    /// The account as the user knows it (`alice@cloud.example.com`, "Personal"), where the client names one; the row above
+    /// its folders.
+    pub account: Option<String>,
     /// The folder's display name.
     pub name: String,
     pub path: PathBuf,
@@ -271,9 +287,9 @@ impl fmt::Display for RsyncProgram {
 }
 
 impl CloudSettings {
-    /// Whether the navigation pane shows an entry of `provider` with `id`.
-    pub fn is_shown(&self, provider: CloudProvider, id: Option<&CloudId>) -> bool {
-        !self.hidden_providers.contains(&provider) && id.is_none_or(|id| !self.hidden_accounts.contains(id))
+    /// Whether the navigation pane shows the account or entry `id`.
+    pub fn is_shown(&self, id: &CloudId) -> bool {
+        !self.hidden_providers.contains(&id.provider()) && !self.hidden_accounts.contains(id)
     }
 
     /// Hides (`true`) or shows a provider.

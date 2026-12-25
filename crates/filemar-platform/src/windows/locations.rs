@@ -104,18 +104,13 @@ fn file_name(path: &Path) -> String {
 
 /// The id of OneDrive account `account`.
 fn onedrive(account: &str) -> CloudId {
-    CloudId::Account { provider: CloudProvider::OneDrive, account: account.to_owned() }
+    CloudId::Account { provider: CloudProvider::OneDrive, account: Some(account.to_owned()) }
 }
 
 /// A OneDrive folder: the Cloud Files API keeps its sync state (Status column).
 fn cloud(name: LocationName, path: &Path, indent: u8, id: &CloudId) -> Location {
-    let kind = LocationKind::Cloud(CloudProvider::OneDrive);
-    Location {
-        indent,
-        cloud: Some(CloudEntry { id: id.clone(), account: None }),
-        sync_state: true,
-        ..Location::new(name, LocalPath::from_system(path), LocationGroup::Cloud, kind)
-    }
+    let entry = CloudEntry { id: id.clone(), account: None };
+    Location { indent, sync_state: true, ..Location::cloud(name, LocalPath::from_system(path), entry) }
 }
 
 /// OneDrive (personal and business) and synced SharePoint/Teams libraries, grouped by organization folder.
@@ -169,17 +164,15 @@ pub(crate) fn cloud_folders() -> Vec<Location> {
 /// folder, together with libraries that exist only on disk.
 fn group_libraries(libraries: &[(PathBuf, CloudId)], seen: &mut HashSet<PathKey>, result: &mut Vec<Location>) {
     let case = PathCase::Insensitive;
-    let mut groups: BTreeMap<PathKey, (PathBuf, Vec<&PathBuf>)> = BTreeMap::new();
-    let id_of = |lib: &Path| libraries.iter().find(|(l, _)| l == lib).map(|(_, id)| id.clone());
-    for (lib, _) in libraries {
+    let mut groups: BTreeMap<PathKey, (PathBuf, &CloudId, Vec<&PathBuf>)> = BTreeMap::new();
+    for (lib, id) in libraries {
         let parent = lib.parent().map_or_else(|| lib.clone(), Path::to_path_buf);
-        groups.entry(case.path_key(&parent)).or_insert_with(|| (parent, Vec::new())).1.push(lib);
+        groups.entry(case.path_key(&parent)).or_insert_with(|| (parent, id, Vec::new())).2.push(lib);
     }
-    for (parent_key, (parent, libs)) in groups {
+    for (parent_key, (parent, id, libs)) in groups {
         let parent_is_container = !libs.iter().any(|l| case.path_key(l) == parent_key);
-        let id = id_of(libs[0]).unwrap_or_else(|| onedrive(""));
         if parent_is_container && seen.insert(parent_key) {
-            result.push(cloud(LocationName::Given(file_name(&parent)), &parent, 0, &id));
+            result.push(cloud(LocationName::Given(file_name(&parent)), &parent, 0, id));
             let mut all: BTreeMap<PathKey, PathBuf> = libs.iter().map(|l| (case.path_key(l), (*l).clone())).collect();
             if let Ok(entries) = std::fs::read_dir(&parent) {
                 for entry in entries.flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())) {
@@ -188,13 +181,13 @@ fn group_libraries(libraries: &[(PathBuf, CloudId)], seen: &mut HashSet<PathKey>
             }
             for (key, lib) in all {
                 if seen.insert(key) {
-                    result.push(cloud(LocationName::Given(file_name(&lib)), &lib, 1, &id));
+                    result.push(cloud(LocationName::Given(file_name(&lib)), &lib, 1, id));
                 }
             }
         } else {
             for lib in libs {
                 if seen.insert(case.path_key(lib)) {
-                    result.push(cloud(LocationName::Given(file_name(lib)), lib, 0, &id));
+                    result.push(cloud(LocationName::Given(file_name(lib)), lib, 0, id));
                 }
             }
         }

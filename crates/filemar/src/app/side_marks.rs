@@ -1,7 +1,7 @@
 //! Small marks on navigation pane icons and the cloud rows' tooltips: an unreachable network location (red cross),
 //! an rsync pair that runs (sync arrows in the accent color) or whose last run failed (amber "!").
 
-use crate::sidebar::{CloudAccount, PairState, Row, RowKind};
+use crate::sidebar::{PairState, Row, RowKind};
 use filemar_core::cloud::SyncOutcome;
 use filemar_fs::time::Timestamp;
 use filemar_i18n::t;
@@ -61,8 +61,8 @@ pub(super) fn cloud_tip(tip: &mut String, row: &Row) {
     }
 }
 
-fn account_tip(tip: &mut String, account: &CloudAccount) {
-    tip.push_str(t(account.provider.title()));
+fn account_tip(tip: &mut String, account: &filemar_platform::CloudEntry) {
+    tip.push_str(t(account.id.provider().title()));
     if let Some(name) = &account.account {
         tip.push_str(" – ");
         tip.push_str(name);

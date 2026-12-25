@@ -522,6 +522,12 @@ impl Location {
             sync_state: false,
         }
     }
+
+    /// The folder at `path` that a sync client keeps for `entry`.
+    pub fn cloud(name: impl Into<crate::LocationName>, path: LocalPath, entry: CloudEntry) -> Self {
+        let kind = LocationKind::Cloud(entry.id.provider());
+        Self { cloud: Some(entry), ..Self::new(name, path, LocationGroup::Cloud, kind) }
+    }
 }
 
 /// The block device of a volume, as the system names it (`/dev/sda1`).

@@ -4,10 +4,11 @@
 //! folders gets a row of its own when its folders share a parent folder (that row opens it), else its folders stand
 //! side by side. The account is in each row's tooltip.
 
-use super::row::{CloudAccount, PairState, Row, RowKind, Sources};
+use super::row::{PairState, Row, RowKind, Sources};
 use filemar_core::navigation::SidebarSection as Section;
 use filemar_core::settings::Settings;
 use filemar_fs::path::LocalPath;
+use filemar_platform::CloudEntry;
 use std::path::Path;
 
 /// One row per rsync pair (local folder missing: dimmed; not entered yet: a click edits the pair).
@@ -30,7 +31,7 @@ pub(super) fn pair_rows(settings: &Settings, sources: &Sources) -> Vec<Row> {
 
 /// The shown cloud rows, grouped and sorted.
 pub(super) fn arrange(rows: Vec<Row>, settings: &Settings, home: Option<&Path>) -> Vec<Row> {
-    let shown = |r: &Row| r.cloud_id().is_none_or(|(provider, id)| settings.tools.cloud.is_shown(provider, Some(&id)));
+    let shown = |r: &Row| r.cloud_id().is_none_or(|id| settings.tools.cloud.is_shown(&id));
     // Blocks: a top row and the rows indented below it (OneDrive's organization and its libraries).
     let mut blocks: Vec<Vec<Row>> = Vec::new();
     for row in rows.into_iter().filter(shown) {
@@ -42,7 +43,7 @@ pub(super) fn arrange(rows: Vec<Row>, settings: &Settings, home: Option<&Path>) 
     let blocks = group_accounts(blocks, home);
     let mut blocks = blocks;
     blocks.sort_by_cached_key(|b| {
-        let last = b[0].cloud_id().is_some_and(|(provider, _)| provider.sorts_last());
+        let last = b[0].cloud_id().is_some_and(|id| id.provider().sorts_last());
         (last, b[0].name.to_lowercase())
     });
     blocks.into_iter().flatten().collect()
@@ -94,9 +95,9 @@ fn group_accounts(blocks: Vec<Vec<Row>>, home: Option<&Path>) -> Vec<Vec<Row>> {
 }
 
 /// The account of a block that may be grouped, and its name: a single row of a provider that groups accounts.
-fn account_of(block: &[Row]) -> Option<(&CloudAccount, &str)> {
+fn account_of(block: &[Row]) -> Option<(&CloudEntry, &str)> {
     match block {
-        [Row { kind: RowKind::Cloud { account, .. }, .. }] if account.provider.groups_accounts() => {
+        [Row { kind: RowKind::Cloud { account, .. }, .. }] if account.id.provider().groups_accounts() => {
             account.account.as_deref().map(|name| (&**account, name))
         }
         _ => None,

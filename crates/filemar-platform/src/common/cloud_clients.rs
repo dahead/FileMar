@@ -3,7 +3,7 @@
 //! by core `cloud::clients`; [`stamp`] tells the network monitor whether any of them changed since the last read
 //! (one `stat` per file), so the cloud folders are read again only then.
 
-use crate::types::{CloudEntry, Location, LocationGroup, LocationKind};
+use crate::types::{CloudEntry, Location};
 use filemar_core::cloud::{ClientConfig, CloudFolder, CloudProvider};
 use filemar_fs::path::LocalPath;
 use std::hash::{Hash, Hasher};
@@ -58,11 +58,7 @@ pub(crate) fn stamp() -> u64 {
 
 /// The navigation pane's entry of a synced folder, with its account for the tooltip.
 pub(crate) fn location(folder: CloudFolder) -> Location {
-    let kind = LocationKind::Cloud(folder.provider);
-    let account = Some(folder.account).filter(|a| !a.is_empty());
-    Location {
-        cloud: Some(CloudEntry { id: folder.id, account }),
-        sync_state: folder.sync_state,
-        ..Location::new(folder.name, LocalPath::from_system(folder.path), LocationGroup::Cloud, kind)
-    }
+    let entry = CloudEntry { id: folder.id, account: folder.account };
+    let path = LocalPath::from_system(folder.path);
+    Location { sync_state: folder.sync_state, ..Location::cloud(folder.name, path, entry) }
 }

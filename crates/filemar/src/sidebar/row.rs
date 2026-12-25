@@ -10,7 +10,7 @@ use filemar_fs::path::{ItemPath, LocalPath, PathCase, Place, SearchView};
 use filemar_fs::search::SavedSearchId;
 use filemar_fs::server::{ServerAddress, UserName};
 use filemar_fs::tags::TagId;
-use filemar_platform::{DevicePath, Location, NetworkSource, PlaceIcon};
+use filemar_platform::{CloudEntry, DevicePath, Location, NetworkSource, PlaceIcon};
 use gpui::SharedString;
 use std::path::PathBuf;
 
@@ -113,7 +113,7 @@ pub(crate) enum RowKind {
     /// A saved search of the Saved searches section: its results.
     SavedSearch(SavedSearchId),
     /// A sync client's folder, or the folder that holds an account's folders.
-    Cloud { folder: LocalPath, account: Box<CloudAccount> },
+    Cloud { folder: LocalPath, account: Box<CloudEntry> },
     /// An rsync pair and its folder on this computer (`None`: not entered yet, a click edits the pair).
     Pair { folder: Option<LocalPath>, state: Box<PairState> },
     /// A volume that is not mounted (its device): a click mounts it.
@@ -224,7 +224,7 @@ impl Row {
     pub(crate) fn icon(&self) -> Option<PlaceIcon> {
         match &self.kind {
             RowKind::Place { icon, .. } => *icon,
-            RowKind::Cloud { account, .. } => Some(PlaceIcon::Cloud(account.provider)),
+            RowKind::Cloud { account, .. } => Some(PlaceIcon::Cloud(account.id.provider())),
             RowKind::Pair { .. } => Some(PlaceIcon::Cloud(CloudProvider::Rsync)),
             RowKind::Mount(_) => Some(PlaceIcon::FixedDrive),
             RowKind::Connect(_) => Some(PlaceIcon::NetworkDriveOff),
@@ -236,11 +236,11 @@ impl Row {
         }
     }
 
-    /// What the settings hide a cloud row by: its provider and its account or pair.
-    pub(crate) fn cloud_id(&self) -> Option<(CloudProvider, CloudId)> {
+    /// What the settings hide a cloud row by: its account or pair, which name the provider.
+    pub(crate) fn cloud_id(&self) -> Option<CloudId> {
         match &self.kind {
-            RowKind::Cloud { account, .. } => Some((account.provider, account.id.clone())),
-            RowKind::Pair { state, .. } => Some((CloudProvider::Rsync, CloudId::Rsync(state.id))),
+            RowKind::Cloud { account, .. } => Some(account.id.clone()),
+            RowKind::Pair { state, .. } => Some(CloudId::Rsync(state.id)),
             _ => None,
         }
     }
@@ -309,15 +309,6 @@ pub(crate) struct Sources<'a> {
     /// The rsync pairs running now, and the version of their state (`sync::version`).
     pub(crate) running: &'a [SyncPairId],
     pub(crate) sync_version: u64,
-}
-
-/// A sync client's folder: what the settings hide it by and what its tooltip names.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct CloudAccount {
-    pub(crate) provider: CloudProvider,
-    pub(crate) id: CloudId,
-    /// The account (`alice@cloud.example.com`), where the client names one.
-    pub(crate) account: Option<String>,
 }
 
 /// An rsync pair as its row shows it: whether it runs, and its last run.
