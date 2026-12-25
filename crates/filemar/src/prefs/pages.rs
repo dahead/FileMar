@@ -19,12 +19,14 @@ use gpui::{
 };
 
 pub(crate) fn general(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
+    r.section(t("prefs.system_file_manager"));
+    os_switch(r, d, OsSetting::DefaultFileManager, cx);
+
     r.section(t("prefs.startup_background"));
     let label = t("prefs.restore_open_windows_tabs");
     r.toggle(AppSetting::RestoreTabs, label, "", s.windows.restore_tabs, |s, v| s.windows.restore_tabs = v);
     os_switch(r, d, OsSetting::Autostart, cx);
     background(r, s);
-    os_switch(r, d, OsSetting::DefaultFileManager, cx);
 
     r.section(t("prefs.language"));
     let system = Discovery::get(cx).system_language().native_name();

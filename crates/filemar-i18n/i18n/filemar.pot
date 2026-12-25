@@ -5346,6 +5346,9 @@ msgstr ""
 msgid "prefs.subfolders_button_switches"
 msgstr ""
 
+msgid "prefs.system_file_manager"
+msgstr ""
+
 msgid "prefs.system_previews_help"
 msgstr ""
 

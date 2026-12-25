@@ -5346,6 +5346,9 @@ msgstr "Status is shown only in cloud folders (OneDrive)."
 msgid "prefs.subfolders_button_switches"
 msgstr "For new tabs. Otherwise the search box filters the shown folder. The subfolders button in the search box switches it at any time."
 
+msgid "prefs.system_file_manager"
+msgstr "Default file manager"
+
 msgid "prefs.system_previews_help"
 msgstr "PDF, Office documents and mail as in Explorer or the Finder. Each preview costs extra time and memory; quick look always uses them."
 
