@@ -21,7 +21,9 @@ pub use extensions::{ExtId, ExtTable, Extensions};
 pub use file_type::{Ext, FileType};
 pub use ix::{ItemIx, ItemVec};
 pub use row::{Row, Rows};
-pub use shown::{DuplicateEntries, Hidden, SelectGesture, SelectMode, Selection, Visibility, row_of, shown_order};
+pub use shown::{
+    DuplicateEntries, Hidden, SelectGesture, SelectMode, Selection, Visibility, nearest_first, row_of, shown_order,
+};
 mod items;
 mod unix;
 

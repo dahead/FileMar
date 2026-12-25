@@ -134,8 +134,3 @@ Only Windows can start a file or a custom command as administrator. Linux lacks 
 
 Windows starts filemar again with its windows after a system restart. On macOS only starting at login is there. Linux
 lacks this too.
-
-## 99. Bug: the keyboard focus jumps to the top after deleting a file
-
-Reported on 2026-12-25. After a file is deleted, the focus is first set correctly, but the next move with the keyboard
-puts it at the very top of the list, so one loses the place where one was.

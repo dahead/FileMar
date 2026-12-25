@@ -289,6 +289,10 @@ impl FileList {
         let items: Vec<ItemIx> = names.iter().filter_map(|name| by_name.get(name.as_os_str()).copied()).collect();
         let first = items.first().copied();
         self.core.select().exactly(items);
+        if first.is_none() {
+            // All of them are gone (deleted): the cursor stays where the read put it, at the nearest item left.
+            return;
+        }
         self.core.select().set_cursor(first);
         self.core.select().set_anchor(first);
         self.core.viewport_mut().scroll_mut().to_item = first;

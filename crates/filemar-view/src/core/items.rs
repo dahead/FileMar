@@ -1,8 +1,8 @@
 //! The changes of a list's items and their order through its core ([`ListCore`]). Each one takes along what
 //! depends on the items – the name index, the order of all items, the shown items and the selection – so these
 //! always describe the same items: the selection is as long as the items, removed items are neither selected nor
-//! the cursor, and only shown items are selected. [`Content`](super::Content) and [`Shown`](super::Shown) are
-//! read-only outside the core.
+//! the cursor (it goes to the nearest item that stays), and only shown items are selected.
+//! [`Content`](super::Content) and [`Shown`](super::Shown) are read-only outside the core.
 
 use super::content::NamedRef;
 use super::list_core::ListCore;
@@ -10,7 +10,7 @@ use crate::icon::IconGeneration;
 use crate::view_host::ItemIcons;
 use filemar_core::settings::SortOrder;
 use filemar_fs::listing::{
-    Applied, Change, DuplicateEntries, FolderPlacement, ItemIx, ItemMeta, ItemVec, Listing, Selection,
+    Applied, Change, DuplicateEntries, FolderPlacement, ItemIx, ItemMeta, ItemVec, Listing, Selection, nearest_first,
 };
 use std::ffi::OsStr;
 use std::sync::Arc;
@@ -82,14 +82,21 @@ impl ListCore {
         self.content.listing().ixs().skip(start)
     }
 
-    /// Replaces the items by `listing`, sorted as `order`, and returns the old ones. Nothing is selected or shown
-    /// until the shown items are built again ([`Self::set_shown`]).
+    /// Replaces the items by `listing`, sorted as `order`, and returns the old ones. The cursor stays on its
+    /// item, found again by name, or goes to the nearest one that is still there. Nothing is selected, and nothing
+    /// shown until the shown items are built again ([`Self::set_shown`]).
     pub fn replace_items(&mut self, listing: Arc<Listing>, order: Vec<ItemIx>) -> Arc<Listing> {
+        let cursor = self.sel.cursor();
         let old = self.content.set_listing(listing);
         self.content.reset_names();
+        self.sel.reset(self.content.listing().len());
+        if let Some(cursor) = cursor {
+            let cursor = nearest_first(&self.shown.view, cursor).find_map(|i| self.content.lookup(old.os_name(i)));
+            self.sel.set_cursor(cursor);
+            self.sel.set_anchor(cursor);
+        }
         self.shown.order = order;
         self.shown.clear_view();
-        self.sel.reset(self.content.listing().len());
         old
     }
 
@@ -126,12 +133,13 @@ impl ListCore {
     }
 
     /// Merges watcher changes into the items and the order of all items (sorted by the ranks `ranks` gives for the
-    /// changed items); removed items leave the selection and the cursor.
+    /// changed items); removed items leave the selection, and the cursor goes from them to the nearest item
+    /// that stays.
     pub fn apply_changes(&mut self, ranks: &dyn Fn(&Listing) -> ItemVec<u64>, changes: &[Change]) -> Applied {
         let (direction, folders) = (self.shown.sort().direction, self.shown.folders());
         let applied = self.content.apply_changes(&mut self.shown.order, ranks, direction, folders, changes);
         self.sel.resize(self.content.listing().len());
-        self.unselect(&applied.removed);
+        self.leave_selection(&applied.removed);
         applied
     }
 
@@ -147,7 +155,7 @@ impl ListCore {
         for &i in &gone {
             listing.mark_removed(i);
         }
-        self.unselect(&gone);
+        self.leave_selection(&gone);
         let listing = self.content.listing();
         self.shown.order.retain(|&i| !listing.item(i).is_removed());
     }
@@ -159,7 +167,7 @@ impl ListCore {
         listing.mark_removed(i);
         let new = listing.push_os(name, meta);
         self.sel.resize(self.content.listing().len());
-        self.unselect(&[i]);
+        self.leave_selection(&[i]);
         self.shown.order.retain(|&x| x != i);
         self.shown.order.push(new);
         new
@@ -204,16 +212,10 @@ impl ListCore {
         self.sel.keep_only(&self.shown.view);
     }
 
-    /// Unselects `items`; the cursor and the anchor leave them too.
-    fn unselect(&mut self, items: &[ItemIx]) {
-        for &i in items {
-            self.sel.set(i, false);
-        }
-        if self.sel.cursor().is_some_and(|c| items.contains(&c)) {
-            self.sel.set_cursor(None);
-        }
-        if self.sel.anchor().is_some_and(|a| items.contains(&a)) {
-            self.sel.set_anchor(None);
-        }
+    /// The items `gone`, marked removed but still among the shown ones, leave the selection; the cursor goes to the
+    /// nearest shown item that stays ([`Selection::leave`]).
+    fn leave_selection(&mut self, gone: &[ItemIx]) {
+        let listing = self.content.listing();
+        self.sel.leave(gone, &self.shown.view, |i| !listing.item(i).is_removed());
     }
 }

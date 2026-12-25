@@ -177,6 +177,21 @@ impl Selection {
         self.version = self.version.wrapping_add(1);
     }
 
+    /// Items leave the list whose shown items still are `view`: `gone` are unselected. A cursor on one of them goes to
+    /// the nearest item that stays ([`nearest_first`]), so the keyboard goes on where the user was; an anchor on one
+    /// of them goes to the cursor.
+    pub fn leave(&mut self, gone: &[ItemIx], view: &[ItemIx], stays: impl Fn(ItemIx) -> bool) {
+        for &i in gone {
+            self.set(i, false);
+        }
+        if let Some(cursor) = self.cursor.filter(|&c| !stays(c)) {
+            self.cursor = nearest_first(view, cursor).find(|&i| stays(i));
+        }
+        if self.anchor.is_some_and(|a| !stays(a)) {
+            self.anchor = self.cursor;
+        }
+    }
+
     pub fn count(&self) -> usize {
         self.count
     }
@@ -330,6 +345,13 @@ impl Selection {
         self.band_base = ItemVec::new();
         self.band_mode = SelectMode::Replace;
     }
+}
+
+/// The items of `view` in the order in which they take over the cursor of `item`: itself, those after it, then those
+/// before it from the nearest on. None when `item` is not in `view`.
+pub fn nearest_first(view: &[ItemIx], item: ItemIx) -> impl Iterator<Item = ItemIx> + '_ {
+    let (before, after) = row_of(view, item).map_or((&[][..], &[][..]), |row| view.split_at(row.as_usize()));
+    after.iter().chain(before.iter().rev()).copied()
 }
 
 /// Row of `item` in `view` (linear; used for single lookups on key presses, not per frame for every row).
