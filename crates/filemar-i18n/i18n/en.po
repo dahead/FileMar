@@ -4927,6 +4927,12 @@ msgstr "Lifts the whole interface off its ground, in the colors of the theme."
 msgid "prefs.floating_material"
 msgstr "Material"
 
+msgid "prefs.floating_parallax"
+msgstr "Parallax"
+
+msgid "prefs.floating_parallax_help"
+msgstr "Controls and ground shift against each other with the pointer. Off with \"Reduce motion\"."
+
 msgid "prefs.floating_rounding"
 msgstr "Rounding"
 

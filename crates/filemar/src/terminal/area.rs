@@ -9,7 +9,7 @@ use crate::widgets::Tooltip;
 use crate::widgets::drag::DragLabel;
 use filemar_core::settings::TerminalPlacement;
 use filemar_i18n::t;
-use filemar_ui_base::surface::{Ground, Latch, Role, Surfaced as _};
+use filemar_ui_base::surface::{self, Ground, Latch, Role, Surfaced as _};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, App, AppContext as _, Div, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
@@ -141,7 +141,7 @@ fn strip_bar(
     on: &OnAction,
 ) -> Div {
     let h = m::TERMINAL_STRIP_HEIGHT - 8.0;
-    let mut pills = div().flex().flex_1().min_w_0().items_center().gap(px(4.0)).overflow_hidden();
+    let mut pills = div().flex().flex_1().min_w_0().items_center().gap(px(4.0));
     let shells: Rc<[TermSessionId]> = terms.sessions().iter().map(|s| s.read(cx).id()).collect();
     for (i, s) in terms.sessions_ix() {
         let session = s.read(cx);
@@ -243,6 +243,6 @@ fn strip_bar(
         .border_t_1()
         .surface(Role::Bar(Ground::Layer), p)
         .when(focused, |d| d.child(div().absolute().top_0().left_0().right_0().h(px(2.0)).bg(p.accent)))
-        .child(pills)
+        .child(surface::clipped(pills).flex_1())
         .child(right)
 }

@@ -1,6 +1,6 @@
 # Plan: floating mode, controls that hover as glass, neon or plastic
 
-Drafted on 2026-12-25; phases 20 and 21 are built; the user tries the mode before 22 begins. The numbers stay fixed.
+Drafted on 2026-12-25; phases 20 to 22 are built. The numbers stay fixed.
 
 **Goal:** a hotkey lifts filemar's whole interface off its surface: buttons, tabs, fields and labels hover slightly and
 look three-dimensional. It is a lasting mode to work in, not a show effect, and takes its colors from the theme.
@@ -59,9 +59,15 @@ settings" gives the slider values as JSON.
 21. **The materials (built on 2026-12-25):** glass, neon and plastic, the ground behind the window, the command with its hotkey (also in the
     menu and the command palette) and the setting. From here on the user can try it in filemar and decides whether the
     rest is worth it. The strength of what shows through is capped, so text stays legible at the highest see-through.
-22. **Movement**, with the slider for the parallax, which has no effect before: the interface rises when switched on, controls rise under the pointer and sink when pressed, layers
-    shift against each other with the pointer. Frame times are measured with the mode on and off, in a large window and
-    on an integrated graphics unit.
+22. **Movement (built on 2026-12-25):** the interface rises when the mode is switched on and sinks back when it is switched off (0.3 s),
+    controls rise under the pointer and sink when pressed (0.15 s), and buttons, fields and the ground shift against
+    each other with the pointer, with a slider for the parallax. For this maynard lets an element be painted off its
+    place while it is clicked where it lies at rest. The sidebar, the file list, menus and dialogs do not shift, so
+    what lies in them stays put; the rows of the file list change at once. Everything moves by whole pixels, and the
+    parallax draws a new picture only when something shifts by one.
+    Measured in a 4K window on a Radeon 780M (debug build, folder of 11 entries), the pointer sweeping for 5 s: 1 to 2
+    pictures with the mode off or without parallax, 25 with the usual parallax, 66 with the strongest, each about 5 ms
+    of processor time; the graphics unit was busy 8 %, 7 %, 10 % and 19 % of the time. No pictures while the pointer rests.
 23. **Text glow and frosted glass in maynard:** in all three renderers. Afterwards menus and dialogs become frosted glass.
     The popup menus take only colors so far (a component of maynard): there they get the material's shine and rounding.
 

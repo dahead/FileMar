@@ -8,7 +8,7 @@ use crate::commands::{Cmd, Command};
 use crate::widgets::bounded::Bounded;
 use crate::widgets::slider::{Slider, SliderEvent};
 use filemar_core::settings::{
-    Floating, FloatingGlow, FloatingHeight, FloatingMaterial, Rounding, SeeThrough, Settings,
+    Floating, FloatingGlow, FloatingHeight, FloatingMaterial, Parallax, Rounding, SeeThrough, Settings,
 };
 use filemar_i18n::{t, tf, tn};
 use gpui::{AppContext as _, Context, Entity, Subscription};
@@ -50,6 +50,7 @@ macro_rules! bounded {
 bounded!(FloatingHeight, PERCENT_STEP, percent);
 bounded!(FloatingGlow, PERCENT_STEP, percent);
 bounded!(SeeThrough, PERCENT_STEP, percent);
+bounded!(Parallax, PERCENT_STEP, percent);
 bounded!(Rounding, 1, pixels);
 
 /// A slider with what stores its value.
@@ -83,6 +84,7 @@ pub(crate) struct FloatingSliders {
     height: Strength<FloatingHeight>,
     glow: Strength<FloatingGlow>,
     see_through: Strength<SeeThrough>,
+    parallax: Strength<Parallax>,
     rounding: Strength<Rounding>,
 }
 
@@ -92,6 +94,7 @@ impl FloatingSliders {
             height: Strength::new(now.height, |f, v| f.height = v, cx),
             glow: Strength::new(now.glow, |f, v| f.glow = v, cx),
             see_through: Strength::new(now.see_through, |f, v| f.see_through = v, cx),
+            parallax: Strength::new(now.parallax, |f, v| f.parallax = v, cx),
             rounding: Strength::new(now.rounding, |f, v| f.rounding = v, cx),
         }
     }
@@ -120,5 +123,6 @@ pub(crate) fn section(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &m
         now.see_through,
         cx,
     );
+    sliders.parallax.row(r, t("prefs.floating_parallax"), t("prefs.floating_parallax_help"), now.parallax, cx);
     sliders.rounding.row(r, t("prefs.floating_rounding"), "", now.rounding, cx);
 }

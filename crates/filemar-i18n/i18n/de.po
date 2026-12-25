@@ -4927,6 +4927,12 @@ msgstr "Hebt die ganze Oberfläche vom Untergrund ab, in den Farben des Designs.
 msgid "prefs.floating_material"
 msgstr "Material"
 
+msgid "prefs.floating_parallax"
+msgstr "Parallaxe"
+
+msgid "prefs.floating_parallax_help"
+msgstr "Bedienelemente und Untergrund verschieben sich mit dem Mauszeiger gegeneinander. Aus bei „Animationen reduzieren“."
+
 msgid "prefs.floating_rounding"
 msgstr "Rundung"
 

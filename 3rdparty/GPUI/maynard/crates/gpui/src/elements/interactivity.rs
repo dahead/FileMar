@@ -25,7 +25,11 @@ use std::{
     time::Duration,
 };
 
+mod pose;
 pub(super) mod tooltip;
+
+use pose::Poser;
+pub use pose::{ElementPose, PointerContact};
 
 const DRAG_THRESHOLD: f64 = 2.;
 
@@ -848,6 +852,23 @@ pub trait InteractiveElement: Sized {
             "hover style already set"
         );
         self.interactivity().hover_style = Some(Box::new(f(StyleRefinement::default())));
+        self
+    }
+
+    /// maynard: Draw this element as `pose` says, which is asked once per frame with what the pointer is doing.
+    /// Unlike the hover and active styles, the pose can move the element, and follow a transition over time by
+    /// asking for further frames. Only an element with an id learns about the pointer.
+    fn posed(
+        mut self,
+        pose: impl FnOnce(
+            PointerContact,
+            Option<&GlobalElementId>,
+            &mut Window,
+            &mut App,
+        ) -> ElementPose
+        + 'static,
+    ) -> Self {
+        self.interactivity().poser = Some(Box::new(pose));
         self
     }
 
@@ -1899,6 +1920,10 @@ pub struct Interactivity {
     pub(crate) in_focus_style: Option<Box<StyleRefinement>>,
     pub(crate) focus_visible_style: Option<Box<StyleRefinement>>,
     pub(crate) hover_style: Option<Box<StyleRefinement>>,
+    /// maynard: decides the pose, taken when this frame's is known.
+    pub(crate) poser: Option<Poser>,
+    /// maynard: this frame's pose.
+    pub(crate) pose: Option<Box<ElementPose>>,
     pub(crate) group_hover_style: Option<GroupStyle>,
     pub(crate) active_style: Option<Box<StyleRefinement>>,
     pub(crate) group_active_style: Option<GroupStyle>,
@@ -2099,6 +2124,8 @@ impl Interactivity {
             |element_state, window| {
                 let mut element_state =
                     element_state.map(|element_state| element_state.unwrap_or_default());
+                let tracks_hover = self.tracks_hover();
+                self.strike_pose(global_id, element_state.as_ref(), window, cx);
                 let style = self.compute_style_internal(None, element_state.as_mut(), window, cx);
 
                 if let Some(element_state) = element_state.as_mut() {
@@ -2106,7 +2133,7 @@ impl Interactivity {
                         let clicked_state = clicked_state.borrow();
                         self.active = Some(clicked_state.element);
                     }
-                    if self.hover_style.is_some() || self.group_hover_style.is_some() {
+                    if tracks_hover || self.group_hover_style.is_some() {
                         element_state
                             .hover_state
                             .get_or_insert_with(Default::default);
@@ -2126,9 +2153,10 @@ impl Interactivity {
                     }
                 }
 
+                let offset = self.pose_offset();
                 window.with_text_style(style.text_style().cloned(), |window| {
                     window.with_content_mask(
-                        style.overflow_mask(bounds, window.rem_size()),
+                        style.overflow_mask(bounds + offset, window.rem_size()),
                         |window| {
                             let hitbox = if self.should_insert_hitbox(&style, window, cx) {
                                 Some(window.insert_hitbox(bounds, self.hitbox_behavior))
@@ -2152,7 +2180,7 @@ impl Interactivity {
                             let scroll_offset =
                                 self.clamp_scroll_position(bounds, content_size, &style, window);
                             let result = window.with_element_opacity(style.opacity, |window| {
-                                f(&style, scroll_offset, hitbox, window, cx)
+                                f(&style, scroll_offset + offset, hitbox, window, cx)
                             });
                             (result, element_state)
                         },
@@ -2162,6 +2190,47 @@ impl Interactivity {
         )
     }
 
+    /// maynard: Whether this element is drawn again when the pointer enters or leaves it.
+    fn tracks_hover(&self) -> bool {
+        self.hover_style.is_some() || self.poser.is_some() || self.pose.is_some()
+    }
+
+    /// maynard: Decides this frame's pose. An element prepainted a second time in a frame keeps it.
+    fn strike_pose(
+        &mut self,
+        global_id: Option<&GlobalElementId>,
+        element_state: Option<&InteractiveElementState>,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let Some(poser) = self.poser.take() else {
+            return;
+        };
+        let pressed = element_state
+            .and_then(|state| state.clicked_state.as_ref())
+            .is_some_and(|state| state.borrow().element);
+        let hovered = !window.last_input_was_touch()
+            && !cx.has_active_drag()
+            && element_state
+                .and_then(|state| state.hover_state.as_ref())
+                .is_some_and(|state| state.borrow().element);
+        let contact = if pressed {
+            PointerContact::Pressed
+        } else if hovered {
+            PointerContact::Over
+        } else {
+            PointerContact::Away
+        };
+        self.pose = Some(Box::new(poser(contact, global_id, window, cx)));
+    }
+
+    /// maynard: How far this element is drawn from where it was laid out.
+    fn pose_offset(&self) -> Point<Pixels> {
+        self.pose
+            .as_ref()
+            .map_or_else(Point::default, |pose| pose.offset)
+    }
+
     fn should_insert_hitbox(&self, style: &Style, window: &Window, cx: &App) -> bool {
         self.hitbox_behavior != HitboxBehavior::Normal
             || self.window_control.is_some()
@@ -2169,7 +2238,7 @@ impl Interactivity {
             || self.group.is_some()
             || self.scroll_offset.is_some()
             || self.tracked_focus_handle.is_some()
-            || self.hover_style.is_some()
+            || self.tracks_hover()
             || self.group_hover_style.is_some()
             || self.active_style.is_some()
             || self.group_active_style.is_some()
@@ -2298,6 +2367,7 @@ impl Interactivity {
         f: impl FnOnce(&Style, &mut Window, &mut App),
     ) {
         self.hovered = hitbox.map(|hitbox| hitbox.is_hovered(window));
+        let bounds = bounds + self.pose_offset();
         window.with_optional_element_state::<InteractiveElementState, _>(
             global_id,
             |element_state, window| {
@@ -2623,17 +2693,20 @@ impl Interactivity {
             })
         }
 
-        if self.hover_style.is_some()
+        if self.tracks_hover()
             || self.base_style.mouse_cursor.is_some()
             || cx.has_active_drag() && !self.drag_over_styles.is_empty()
         {
             let hitbox = hitbox.clone();
-            let hover_state = self.hover_style.as_ref().and_then(|_| {
-                element_state
-                    .as_ref()
-                    .and_then(|state| state.hover_state.as_ref())
-                    .cloned()
-            });
+            let hover_state = self
+                .tracks_hover()
+                .then(|| {
+                    element_state
+                        .as_ref()
+                        .and_then(|state| state.hover_state.as_ref())
+                        .cloned()
+                })
+                .flatten();
             let current_view = window.current_view();
 
             window.on_mouse_event(move |_: &MouseMoveEvent, phase, window, cx| {
@@ -3210,6 +3283,9 @@ impl Interactivity {
     ) -> Style {
         let mut style = Style::default();
         style.refine(&self.base_style);
+        if let Some(pose) = self.pose.as_ref() {
+            style.refine(&pose.style);
+        }
 
         if let Some(focus_handle) = self.tracked_focus_handle.as_ref() {
             if let Some(in_focus_style) = self.in_focus_style.as_ref()
@@ -6071,6 +6147,56 @@ mod tests {
             assert_eq!(handle.offset(), expected.map(px));
             assert_eq!(cx.debug_bounds("content").unwrap().origin, expected.map(px));
         }
+    }
+
+    #[gpui::test]
+    fn a_pose_moves_the_element_but_not_where_it_answers_the_pointer(cx: &mut TestAppContext) {
+        struct View {
+            contacts: Rc<RefCell<Vec<PointerContact>>>,
+        }
+
+        impl Render for View {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+                let contacts = self.contacts.clone();
+                div()
+                    .id("posed")
+                    .debug_selector(|| "posed".into())
+                    .size(px(20.))
+                    .posed(move |contact, _, _, _| {
+                        contacts.borrow_mut().push(contact);
+                        let up = match contact {
+                            PointerContact::Away => px(0.),
+                            PointerContact::Over | PointerContact::Pressed => px(-5.),
+                        };
+                        ElementPose {
+                            offset: point(px(0.), up),
+                            ..ElementPose::default()
+                        }
+                    })
+                    .child(div().debug_selector(|| "child".into()).size(px(4.)))
+            }
+        }
+
+        let contacts = Rc::new(RefCell::new(Vec::new()));
+        let (_, cx) = cx.add_window_view({
+            let contacts = contacts.clone();
+            move |_, _| View { contacts }
+        });
+        let last = || contacts.borrow().last().copied();
+        assert_eq!(last(), Some(PointerContact::Away));
+        assert_eq!(cx.debug_bounds("child").unwrap().origin.y, px(0.));
+
+        // The lower edge of the layout, which the raised element no longer covers.
+        cx.simulate_mouse_move(point(px(10.), px(18.)), None, Modifiers::default());
+        assert_eq!(last(), Some(PointerContact::Over));
+        assert_eq!(cx.debug_bounds("posed").unwrap().origin.y, px(-5.));
+        assert_eq!(cx.debug_bounds("child").unwrap().origin.y, px(-5.));
+        cx.simulate_mouse_move(point(px(10.), px(19.)), None, Modifiers::default());
+        assert_eq!(last(), Some(PointerContact::Over));
+
+        cx.simulate_mouse_move(point(px(10.), px(30.)), None, Modifiers::default());
+        assert_eq!(last(), Some(PointerContact::Away));
+        assert_eq!(cx.debug_bounds("child").unwrap().origin.y, px(0.));
     }
 
     #[gpui::test]

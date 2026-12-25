@@ -1,19 +1,19 @@
 //! The floating materials: a [`Finish`] (glass, neon, plastic) on the bodies of the controls, at the height, glow,
-//! see-through and rounding the user chose.
+//! see-through and rounding the user chose. While the interface rises, they are on their way from the flat look.
 
 use super::body::{self, Body};
-use super::{Fill, Material, Role, State, Surface};
+use super::{Fill, Flat, Material, Movement, Rise, Role, State, Surface};
 use crate::color::Brightness;
 use crate::theme::{Palette, mix};
 use filemar_core::settings::{Floating, FloatingMaterial};
 use gpui::{Background, BoxShadow, Rgba, linear_color_stop, linear_gradient, px};
 
-/// The material for `floating`, whose strengths it keeps; the one place that knows every finish.
-pub(crate) fn material(floating: Floating) -> Box<dyn Material> {
+/// The material for `floating`, whose strengths it keeps, risen to `rise`; the one place that knows every finish.
+pub(crate) fn material(floating: Floating, rise: Rise) -> Box<dyn Material> {
     match floating.material {
-        FloatingMaterial::Glass => Box::new(Hovering { finish: Glass, floating }),
-        FloatingMaterial::Neon => Box::new(Hovering { finish: Neon, floating }),
-        FloatingMaterial::Plastic => Box::new(Hovering { finish: Plastic, floating }),
+        FloatingMaterial::Glass => Box::new(Hovering { finish: Glass, floating, rise }),
+        FloatingMaterial::Neon => Box::new(Hovering { finish: Neon, floating, rise }),
+        FloatingMaterial::Plastic => Box::new(Hovering { finish: Plastic, floating, rise }),
     }
 }
 
@@ -144,6 +144,7 @@ impl Finish for Plastic {
 struct Hovering<F> {
     finish: F,
     floating: Floating,
+    rise: Rise,
 }
 
 /// The most that shows through a face, so the text on it stays legible in every theme: of a pane, a control, a tinted
@@ -165,8 +166,9 @@ fn cast(mut shadows: Vec<BoxShadow>, opacity: f32) -> Vec<BoxShadow> {
 /// The gap between the panes in points.
 const GAP: f32 = 10.0;
 
-impl<F: Finish> Material for Hovering<F> {
-    fn surface(&self, p: &Palette, role: Role, state: State) -> Surface {
+impl<F: Finish> Hovering<F> {
+    /// The look when the interface has risen.
+    fn risen(&self, p: &Palette, role: Role, state: State) -> Surface {
         let light = Light::of(p);
         let through = self.floating.see_through.share();
         let height = role.elevation(state).points(self.floating.height.factor());
@@ -191,13 +193,23 @@ impl<F: Finish> Material for Hovering<F> {
             radius: body::corners(role, self.floating.rounding.get() as f32),
         }
     }
+}
+
+impl<F: Finish> Material for Hovering<F> {
+    fn surface(&self, p: &Palette, role: Role, state: State) -> Surface {
+        let risen = self.risen(p, role, state);
+        if self.rise == Rise::UP {
+            return risen;
+        }
+        Surface::between(&Flat.surface(p, role, state), &risen, self.rise.share())
+    }
 
     /// Three soft veils in the theme's colors, so there is something to see through the glass.
     fn washes(&self, p: &Palette) -> Vec<Background> {
         let veil = |angle: f32, color: Rgba, strength: f32, reach: f32| {
             linear_gradient(
                 angle,
-                linear_color_stop(faded(color, strength), 0.0),
+                linear_color_stop(faded(color, strength * self.rise.share()), 0.0),
                 linear_color_stop(faded(color, 0.0), reach),
             )
         };
@@ -205,6 +217,10 @@ impl<F: Finish> Material for Hovering<F> {
     }
 
     fn gap(&self) -> f32 {
-        GAP
+        GAP * self.rise.share()
+    }
+
+    fn movement(&self) -> Option<Movement> {
+        Some(Movement::of(self.floating))
     }
 }

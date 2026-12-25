@@ -33,7 +33,7 @@ use filemar_fs::compare::CompareMode;
 use filemar_fs::listing::GroupBy;
 use filemar_i18n::tr_mark;
 use filemar_i18n::{t, tf};
-use filemar_ui_base::surface::{Ground, Role, Surfaced as _};
+use filemar_ui_base::surface::{self, Ground, Role, Surfaced as _};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use filemar_view::registry::ModeIcon;
 use gpui::{
@@ -441,14 +441,8 @@ impl Menus {
             .relative()
             .children(left)
             .child(fit.measure(Measure::LeftNeeded));
-        let left = div()
-            .flex()
-            .min_w_0()
-            .overflow_hidden()
-            .items_center()
-            .relative()
-            .child(left_needed)
-            .child(fit.measure(Measure::LeftShown));
+        let left =
+            div().flex().min_w_0().items_center().relative().child(left_needed).child(fit.measure(Measure::LeftShown));
         let right = div().flex().flex_none().items_center().gap(px(2.0)).children(right);
 
         div()
@@ -464,7 +458,7 @@ impl Menus {
             .px(px(6.0))
             .gap(px(8.0))
             .surface(Role::Bar(Ground::Layer), p)
-            .child(left)
+            .child(surface::clipped(left))
             .children(middle)
             .child(right)
     }

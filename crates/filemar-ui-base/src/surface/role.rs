@@ -184,6 +184,52 @@ impl State {
 }
 
 impl Role {
+    /// Whether a control of this role stays where it is under the pointer: the window's own buttons end at the
+    /// window's edge, a column's head at the head beside it.
+    pub(super) fn keeps_place(self) -> bool {
+        matches!(self, Role::CaptionButton | Role::CloseWindow | Role::ColumnHead)
+    }
+
+    /// How high a control of this role lies for the parallax; `None` for what does not sway: what carries controls
+    /// (they sway on it), rows (the list stays calm), and what is only a part of a control or lies over everything.
+    pub(super) fn depth(self) -> Option<Elevation> {
+        match self {
+            Role::Button(_)
+            | Role::PrimaryButton
+            | Role::QuietButton(_)
+            | Role::Opener(_)
+            | Role::Toggle(..)
+            | Role::FramedToggle(_)
+            | Role::Chip(_)
+            | Role::Field(_)
+            | Role::BarField(_)
+            | Role::Pill(_)
+            | Role::PageEntry(_) => Some(Elevation::CONTROL),
+            Role::Window
+            | Role::Bar(_)
+            | Role::Panel(_)
+            | Role::Inlay(_)
+            | Role::Tile(_)
+            | Role::SideButton(_)
+            | Role::RowButton(_)
+            | Role::CaptionButton
+            | Role::CloseWindow
+            | Role::Check(_)
+            | Role::Switch(_)
+            | Role::Knob
+            | Role::Tab(_)
+            | Role::Row(..)
+            | Role::ColumnHead
+            | Role::Card
+            | Role::PointerLabel
+            | Role::Note
+            | Role::Tooltip
+            | Role::Menu
+            | Role::Dialog
+            | Role::Sheet => None,
+        }
+    }
+
     /// How high a control of this role hovers in `state`.
     pub fn elevation(self, state: State) -> Elevation {
         match self {

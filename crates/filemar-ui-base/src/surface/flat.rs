@@ -1,7 +1,7 @@
 //! The flat material: plain fills and thin edges in the palette's colors (Fluent 2). Only what lies over the
 //! interface, and the tab in front, casts a shadow.
 
-use super::{Elevation, Entry, Fill, Ground, Latch, Material, Pick, Role, State, Surface};
+use super::{Elevation, Entry, Fill, Ground, Latch, Material, Movement, Pick, Role, State, Surface};
 use crate::color::SIGNAL_RED;
 use crate::theme::{Palette, Tone, metrics as m, mix};
 use gpui::{Background, BoxShadow, Pixels, Rgba, hsla, px};
@@ -279,5 +279,9 @@ impl Material for Flat {
 
     fn gap(&self) -> f32 {
         0.0
+    }
+
+    fn movement(&self) -> Option<Movement> {
+        None
     }
 }

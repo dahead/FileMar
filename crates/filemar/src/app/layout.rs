@@ -24,7 +24,7 @@ use filemar_core::keys::Key;
 use filemar_core::toolbar::ToolbarGroup;
 use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::notice::Notice;
-use filemar_ui_base::surface::{Ground, Role, Surfaced as _};
+use filemar_ui_base::surface::{self, Ground, Role, Surfaced as _};
 use filemar_ui_base::theme::{self, metrics as m};
 use gpui::{
     Context, DragMoveEvent, ExternalPaths, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
@@ -38,6 +38,7 @@ impl Render for Root {
         self.sync_chrome(window, cx);
         self.workspace.release_stray_pointer(window, cx);
         crate::drop::begin_frame(cx);
+        surface::follow_floating(window, cx);
         super::system_menu::follow(self.win_read(), window, cx);
         filemar_ui_base::trace::first_frame();
         let settings = SettingsStore::read(cx);
@@ -120,7 +121,10 @@ impl Render for Root {
             .text_color(p.text)
             .text_size(px(m::FONT_BODY))
             .when_some(self.bars.frame().font(), |d, font| d.font_family(font));
-        root = root.children(p.material.washes(p).into_iter().map(|wash| div().absolute().inset_0().bg(wash)));
+        let washes = p.material.washes(p);
+        root = root
+            .children(washes.into_iter().map(|wash| surface::sway_ground(div().absolute(), p, window, cx).bg(wash)))
+            .children(surface::follow_pointer(p, cx));
         if tab_bar {
             root = root.child(self.bars.view(Kind::TitleBar, self.panes.pane().sidebar_width(), cx));
         }

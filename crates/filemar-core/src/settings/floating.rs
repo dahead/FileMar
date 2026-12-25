@@ -79,12 +79,23 @@ strength! {
     SeeThrough, 0..=100, default 55
 }
 strength! {
+    /// How far the layers shift against each other with the pointer, in percent of the usual way.
+    Parallax, 0..=300, default 100
+}
+strength! {
     /// The radius of the corners in points.
     Rounding, 4..=16, default 9
 }
 
 impl FloatingHeight {
     /// 1 for the usual height.
+    pub fn factor(self) -> f32 {
+        self.0 as f32 / 100.0
+    }
+}
+
+impl Parallax {
+    /// 1 for the usual way.
     pub fn factor(self) -> f32 {
         self.0 as f32 / 100.0
     }
@@ -118,6 +129,8 @@ pub struct Floating {
     pub glow: FloatingGlow,
     #[serde(rename = "floating_see_through")]
     pub see_through: SeeThrough,
+    #[serde(rename = "floating_parallax")]
+    pub parallax: Parallax,
     #[serde(rename = "floating_rounding")]
     pub rounding: Rounding,
 }

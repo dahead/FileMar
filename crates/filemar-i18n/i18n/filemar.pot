@@ -4927,6 +4927,12 @@ msgstr ""
 msgid "prefs.floating_material"
 msgstr ""
 
+msgid "prefs.floating_parallax"
+msgstr ""
+
+msgid "prefs.floating_parallax_help"
+msgstr ""
+
 msgid "prefs.floating_rounding"
 msgstr ""
 
