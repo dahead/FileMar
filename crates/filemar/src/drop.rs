@@ -23,6 +23,7 @@ use filemar_fs::tags::TagId;
 use filemar_fs::transfer::TransferMode;
 use filemar_platform::dnd::{DropEffect, DropWish};
 use filemar_ui_base::place_label::PlaceLabel as _;
+use filemar_ui_base::surface::{Role, Surfaced as _};
 use filemar_view::view_roles::{DraggedItem, DropTaker};
 use gpui::{
     App, AppContext as _, Context, Div, Entity, ExternalPaths, InteractiveElement, IntoElement, ParentElement as _,
@@ -724,14 +725,11 @@ impl Render for DragBadge {
             div()
                 .px(px(8.0))
                 .py(px(4.0))
-                .rounded(px(m::RADIUS_CONTROL as f32))
-                .bg(p.popup)
                 .border_1()
-                .border_color(p.divider)
+                .surface(Role::PointerLabel, p)
                 .text_size(px(m::FONT_SMALL))
                 .text_color(p.text)
                 .whitespace_nowrap()
-                .shadow_md()
                 .when_some(self.font.clone(), |d, font| d.font_family(font))
                 .child(text),
         )

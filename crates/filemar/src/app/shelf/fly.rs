@@ -8,6 +8,7 @@ use crate::app::part::WinCx;
 use crate::app_state::settings_store::SettingsStore;
 use filemar_core::toolbar::ToolbarGroup;
 use filemar_fs::path::Item;
+use filemar_ui_base::surface::{Role, Surfaced as _};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, Context, IntoElement, ParentElement as _, Pixels, Point, Styled as _, Window, div, img,
@@ -134,11 +135,9 @@ impl ShelfPart {
             .flex()
             .items_center()
             .justify_center()
-            .rounded(px(m::RADIUS_OVERLAY as f32))
-            .bg(p.popup)
             .border_1()
+            .surface(Role::Card, p)
             .border_color(mix(p.divider, p.accent, 0.5))
-            .shadow_md()
             .when_some(icon, |d, icon| d.child(img(icon.image).size(px(icon_size))))
             .when(count > 1, |d| {
                 d.child(

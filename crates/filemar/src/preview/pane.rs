@@ -14,6 +14,7 @@ use crate::app_state::settings_store::SettingsStore;
 use filemar_core::zoom::ZoomStep;
 use filemar_fs::path::Item;
 use filemar_i18n::t;
+use filemar_ui_base::surface::{Ground, Role, Surfaced as _};
 use filemar_ui_base::theme::{self, metrics as m};
 use gpui::{
     Context, FocusHandle, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Render, Styled as _,
@@ -126,7 +127,7 @@ impl Render for PreviewPane {
             .size_full()
             .flex()
             .flex_col()
-            .bg(p.content)
+            .surface(Role::Panel(Ground::Content), p)
             .text_color(p.text)
             .child(
                 div()

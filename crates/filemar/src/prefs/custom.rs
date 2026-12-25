@@ -18,10 +18,11 @@ use filemar_core::settings::Settings;
 use filemar_core::step::Step;
 use filemar_fs::listing::ExtList;
 use filemar_i18n::{t, tr_mark};
-use filemar_ui_base::theme::{Palette, metrics as m, mix};
+use filemar_ui_base::surface::{Ground, Pick, Role, Surfaced as _};
+use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     Context, Div, Entity, FontWeight, InteractiveElement as _, ParentElement as _, StatefulInteractiveElement as _,
-    Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    Styled as _, Window, div, px,
 };
 use std::borrow::Cow;
 
@@ -172,7 +173,7 @@ pub(crate) fn rows(
                     .id(("placeholder", k))
                     .px(px(m::SETTINGS_SPACE_S))
                     .rounded(px(2.0))
-                    .bg(mix(p.content, p.text, 0.06))
+                    .surface(Role::Tile(Ground::Content), p)
                     .text_size(px(m::FONT_SMALL))
                     .child(placeholder.token())
                     .tooltip(Tooltip::text(t(placeholder.meaning()))),
@@ -217,9 +218,7 @@ fn row(
         .gap(px(m::SETTINGS_SPACE_M))
         .h(px(m::CONTROL_HEIGHT + 8.0))
         .px(px(m::SETTINGS_SPACE_M))
-        .rounded(px(m::RADIUS_CONTROL as f32))
-        .when(open, |d| d.bg(mix(p.content, p.text, 0.06)))
-        .hover(|s| s.bg(mix(p.content, p.text, 0.06)))
+        .hovering(Role::Row(Ground::Content, Pick::mark(open)), p)
         .child(div().text_color(p.text_secondary).child(if open { "▾" } else { "▸" }))
         .child(div().font_weight(FontWeight::SEMIBOLD).child(name))
         .child(

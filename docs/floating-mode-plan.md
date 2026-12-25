@@ -1,6 +1,6 @@
 # Plan: floating mode, controls that hover as glass, neon or plastic
 
-Drafted on 2026-12-25; nothing is built yet. The numbers stay fixed.
+Drafted on 2026-12-25; phase 20 is built, 21 is next. The numbers stay fixed.
 
 **Goal:** a hotkey lifts filemar's whole interface off its surface: buttons, tabs, fields and labels hover slightly and
 look three-dimensional. It is a lasting mode to work in, not a show effect, and takes its colors from the theme.
@@ -52,7 +52,7 @@ settings" gives the slider values as JSON.
 
 ## Phases
 
-20. **Groundwork, no visible change:** `Material` with flat only, `Role`, `Elevation` and `Surface` in
+20. **Groundwork, no visible change (built on 2026-12-25):** `Material` with flat only, `Role`, `Elevation` and `Surface` in
     `filemar-ui-base`. The shared controls (buttons, check boxes, switches, fields, drop-downs, dialogs) use them first,
     then toolbar, tabs, sidebar, address bar, menus and the remaining places that set a background themselves, in
     several commits.

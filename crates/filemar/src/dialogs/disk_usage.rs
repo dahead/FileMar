@@ -15,6 +15,7 @@ use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_ui_base::format;
 use filemar_ui_base::keys::Pressed;
+use filemar_ui_base::surface::{Ground, Role, Surfaced as _};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     App, Context, Div, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement, KeyDownEvent,
@@ -188,7 +189,7 @@ impl DiskUsage {
             .w_full()
             .h(px(height))
             .rounded(px(m::RADIUS_CONTROL as f32))
-            .bg(p.layer)
+            .surface(Role::Panel(Ground::Layer), p)
             .on_mouse_move(cx.listener(|this, e: &gpui::MouseMoveEvent, _, cx| {
                 this.pointer = Some(e.position);
                 cx.notify();
@@ -257,11 +258,8 @@ fn tooltip_box(tip: MapTip, at: Point<Pixels>, p: &Palette) -> Div {
         .max_w(px(420.0))
         .px(px(8.0))
         .py(px(4.0))
-        .rounded(px(m::RADIUS_CONTROL as f32))
-        .bg(p.popup)
         .border_1()
-        .border_color(p.divider)
-        .shadow_md()
+        .surface(Role::PointerLabel, p)
         .text_size(px(m::FONT_SMALL))
         .child(div().child(tip.name))
         .child(div().text_color(p.text_secondary).child(tip.size))

@@ -26,7 +26,8 @@ use filemar_fs::tags::TagId;
 use filemar_i18n::tr_mark;
 use filemar_i18n::{Language, t};
 use filemar_ui_base::place_label::PlaceLabel as _;
-use filemar_ui_base::theme::{self, metrics as m, mix};
+use filemar_ui_base::surface::{Ground, Pick, Role, Surfaced as _};
+use filemar_ui_base::theme::{self, metrics as m};
 use gpui::{
     AppContext as _, Context, Entity, EventEmitter, InteractiveElement as _, IntoElement, ParentElement as _, Render,
     StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, prelude::FluentBuilder as _, px,
@@ -314,9 +315,10 @@ impl Render for CommandPalette {
                     .items_center()
                     .h(px(m::MENU_ITEM_HEIGHT))
                     .px(px(8.0))
-                    .rounded(px(m::RADIUS_CONTROL as f32))
-                    .when(selected, |d| d.bg(mix(p.popup, p.accent, 0.25)))
-                    .when(!selected, |d| d.hover(|s| s.bg(mix(p.popup, p.text, 0.06))))
+                    .map(|d| {
+                        let role = Role::Row(Ground::Popup, Pick::of(selected));
+                        if selected { d.surface(role, p) } else { d.hovering(role, p) }
+                    })
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.selected = row;
                         this.run_selected(cx);
@@ -332,11 +334,8 @@ impl Render for CommandPalette {
             .on_mouse_down_out(cx.listener(|_, _, _, cx| cx.emit(PaletteEvent::Closed)))
             .w(px(WIDTH))
             .p(px(8.0))
-            .rounded(px(m::RADIUS_OVERLAY as f32))
-            .bg(p.popup)
             .border_1()
-            .border_color(mix(p.divider, p.text, 0.2))
-            .shadow_lg()
+            .surface(Role::Menu, p)
             .text_color(p.text)
             .child(text_field(&self.input, p, window, cx))
             .child(list)

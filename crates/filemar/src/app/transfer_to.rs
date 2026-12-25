@@ -18,7 +18,8 @@ use filemar_fs::transfer::{ConflictPolicy, TransferMode};
 use filemar_i18n::t;
 use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::notice::Notice;
-use filemar_ui_base::theme::{Palette, metrics as m, mix};
+use filemar_ui_base::surface::{Role, Surfaced as _};
+use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, App, AppContext as _, Context, Entity, Focusable as _, FontWeight, InteractiveElement as _,
     IntoElement, KeyDownEvent, MouseButton, ParentElement as _, PathPromptOptions, StatefulInteractiveElement as _,
@@ -242,11 +243,8 @@ impl OpsDialogs {
             .flex_col()
             .gap(px(16.0))
             .p(px(m::DIALOG_PADDING as f32))
-            .rounded(px(m::RADIUS_OVERLAY as f32))
-            .bg(p.popup)
             .border_1()
-            .border_color(mix(p.divider, p.text, 0.2))
-            .shadow_lg()
+            .surface(Role::Dialog, p)
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(div().text_size(px(m::FONT_HEADING)).font_weight(FontWeight::SEMIBOLD).child(title))
             .child(body)
