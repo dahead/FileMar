@@ -4,13 +4,13 @@
 </h1>
 
 <p align="center">
-  <b>A fast, keyboard-friendly file manager for Linux and Windows, with a first alpha for macOS.</b><br>
+  <b>A fast, keyboard-friendly file manager for Linux, Windows and macOS.</b><br>
   Familiar like Explorer, with split view, a built-in terminal, folder compare and new ways to look at your files.
 </p>
 
 <p align="center">
   <a href="https://github.com/dahead/FileMar/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/dahead/FileMar?label=release&color=2f6fdb"></a>
-  <img alt="Platforms" src="https://img.shields.io/badge/platform-Linux%20%7C%20Windows-2f6fdb">
+  <img alt="Platforms" src="https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%7C%20macOS-2f6fdb">
   <img alt="Languages" src="https://img.shields.io/badge/languages-English%20%7C%20Deutsch-555">
 </p>
 
@@ -49,7 +49,7 @@
   calendar and a desk, with a timer, reminders and suggestions for what else belongs to a project.
 - **Music and video** – a music view of cover tiles that shows the playing track's spectrum or waveform, and a video
   view that shows stills as the pointer moves over a video and plays it right in its tile.
-- **Servers** – SFTP, FTP and FTPS built in on both systems, plus SMB and WebDAV; passwords are never written to disk.
+- **Servers** – SFTP, FTP and FTPS built in on all three systems, plus SMB and WebDAV; passwords are never written to disk.
 - **Archives** – open ZIP and tar archives like folders, extract them (also 7z), and compress to ZIP or tar.
 - **Batch rename** – a list of find-and-replace rules with regular expressions, counters and case changes, built-in and
   own presets, and a live preview in which single items can be left out or given a name by hand.
@@ -118,7 +118,7 @@ Also included: music and video views, icicle, timeline, calendar heatmap, librar
 
 | | filemar | Explorer | Files (Nautilus) | Dolphin | Thunar | PCManFM |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
-| Linux and Windows | ✓ | – | – | (✓) | – | – |
+| Linux, Windows and macOS | ✓ | – | – | (✓) | – | – |
 | Tabs | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Split view | ✓ | – | – | ✓ | ✓ | ✓ |
 | Preview pane | ✓ | ✓ | (✓) | ✓ | (✓) | – |
@@ -146,7 +146,7 @@ Every release has one archive per system; GitHub shows the SHA-256 checksum next
 |---|---|
 | Linux (x86-64) | `filemar-<version>-linux-x86_64.tar.gz` |
 | Windows 10 / 11 (x64) | `filemar-<version>-windows-x86_64.zip` |
-| macOS 12 or later (Apple Silicon), **alpha** | `filemar-<version>-macos-aarch64.zip` |
+| macOS 12 or later (Apple Silicon) | `filemar-<version>-macos-aarch64.zip` |
 
 **[Download the latest release](https://github.com/dahead/FileMar/releases/latest)**
 
@@ -187,9 +187,9 @@ without it filemar draws on the CPU. `ffmpeg` is optional too: it gives the vide
    itself there.
 3. Start `filemar.exe`. If SmartScreen warns about an unknown app, choose **More info → Run anyway**.
 
-### macOS (alpha)
+### macOS
 
-The macOS version is new and little tested, and it is not signed by Apple, so macOS blocks its first start.
+filemar is not signed by Apple, so macOS blocks its first start.
 
 1. Unpack the ZIP and move `filemar.app` to the **Applications** folder; only from there can it update itself.
 2. Start it once; macOS refuses. Then choose **System Settings → Privacy & Security → Open Anyway**.
