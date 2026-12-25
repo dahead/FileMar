@@ -97,3 +97,13 @@ view.
 - So far pictures only appear in the video view, as tiles filled by their thumbnail that do nothing on a click.
 - Open: what a tile does on hover and click (videos and tracks play there), whether tiles are cropped to one shape or
   keep the picture's own, and whether the video view goes on showing pictures.
+
+## 104. Native close, minimize and maximize buttons on each system
+
+Wished for on 2026-12-25: windows and dialogs show the close, minimize and maximize buttons the way each system does,
+in its look, order and place.
+
+- **macOS:** the main window has the system's own buttons on the left, but every dialog (properties, settings and all
+  others) shows filemar's own X on the right.
+- **Windows and Linux:** filemar draws the buttons of the main window and the X of the dialogs itself.
+- **Where it belongs:** in maynard, in its window class, so filemar no longer draws the buttons itself.
