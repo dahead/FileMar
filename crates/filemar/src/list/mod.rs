@@ -32,6 +32,7 @@ pub(in crate::list) use lifecycle::{Cleared, Lifecycle};
 mod links;
 mod list_info;
 mod loader;
+pub(crate) use loader::list_folder;
 mod look;
 pub(crate) use look::FolderViewState;
 mod ops_api;

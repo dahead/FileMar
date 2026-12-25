@@ -10,7 +10,7 @@ use crate::sides::{DropAt, SideColumn};
 use crate::theme as tc;
 use filemar_core::folder_colors::FolderColors;
 use filemar_fs::listing::{Row, Rows};
-use filemar_fs::path::{LocalPath, PathCase};
+use filemar_fs::path::{PathCase, Place};
 use filemar_fs::tags::TagSet;
 use filemar_i18n::t;
 use filemar_ui_base::anim::Anim;
@@ -122,17 +122,17 @@ impl Columns {
         let fit = self.fit.take();
         let mut fitted = None;
         // The user folders and the cut items among those of the side columns in view.
-        let cut_in = |folder: &LocalPath| match vcx.host().cut_marks(cx) {
-            Some(cut) if case.same_path(cut.folder, folder) => cut.names.clone(),
+        let cut_in = |folder: &Place| match vcx.host().cut_marks(cx) {
+            Some(cut) if case.same_path(cut.folder, &folder.to_path()) => cut.names.clone(),
             Some(_) | None => HashSet::new(),
         };
+        let places_in =
+            |folder: &Place| folder.local_folder().map(|folder| vcx.host().places_in(folder, cx)).unwrap_or_default();
         let facts: Vec<(ColumnId, ColumnFacts)> = self
             .sides
             .columns()
             .filter(|(id, _)| strip.shows(*id))
-            .map(|(id, side)| {
-                (id, ColumnFacts { places: vcx.host().places_in(&side.folder, cx), cut: cut_in(&side.folder) })
-            })
+            .map(|(id, side)| (id, ColumnFacts { places: places_in(&side.folder), cut: cut_in(&side.folder) }))
             .collect();
         with_icons(vcx.host(), cx, |icons, cx| {
             let generation = vcx.core.icon_generation(icons);
@@ -188,7 +188,7 @@ impl Columns {
 impl Columns {
     /// The width that shows every name of the column of `folder` in full, for icons of `icon` points (`None`: no
     /// column shows the folder, or it has no items to go by).
-    fn fitting(&self, vcx: &ViewMut<'_>, pt: &mut Painter, folder: &LocalPath, icon: f32) -> Option<ColumnWidth> {
+    fn fitting(&self, vcx: &ViewMut<'_>, pt: &mut Painter, folder: &Place, icon: f32) -> Option<ColumnWidth> {
         // What a row needs besides its name: the margins, the icon, the arrow and the column's hairline.
         let beside = 2.0 * m::LIST_MARGIN + 2.0 * m::CELL_PAD + icon + m::ICON_GAP + tc::ARROW_ROOM + tc::DIVIDER;
         let ink = vcx.core.palette().text;
@@ -297,8 +297,8 @@ impl SideColumn {
                 let cy = row.center().y;
                 let icon = Rect::from_center_size(v2(row.left() + m::CELL_PAD + f.icon / 2.0, cy), v2(f.icon, f.icon));
                 let (name, is_dir) = (listing.os_name(item), it.is_dir());
-                let color =
-                    (is_dir && !f.colors.is_empty()).then(|| f.colors.inherited(&self.folder.join(name))).flatten();
+                let local = self.folder.local_folder().filter(|_| is_dir && !f.colors.is_empty());
+                let color = local.and_then(|folder| f.colors.inherited(&folder.join(name)));
                 let listed = ListedItem {
                     listing,
                     item,
@@ -350,8 +350,14 @@ impl SideColumn {
     }
 }
 
-/// The line a column shows instead of items (an empty folder, a folder that cannot be read), at its top.
+/// The text a column shows instead of items (an empty folder, a folder that cannot be read), at its top.
 fn note(pt: &mut Painter, body: Rect, text: &str, color: gpui::Rgba) {
-    let at = v2(body.left() + m::LIST_MARGIN + m::CELL_PAD, body.top() + m::LIST_MARGIN + m::LIST_ROW_HEIGHT / 2.0);
-    pt.clipped(body, |pt| _ = pt.text(at, Align::Left, text, Size::Body, color));
+    let beside = m::LIST_MARGIN + m::CELL_PAD;
+    let mut at = v2(body.left() + beside, body.top() + m::LIST_MARGIN + m::LIST_ROW_HEIGHT / 2.0);
+    pt.clipped(body, |pt| {
+        for line in pt.wrap(text, Size::Body, body.width() - 2.0 * beside) {
+            pt.text(at, Align::Left, line, Size::Body, color);
+            at.y += pt.line_height(Size::Body);
+        }
+    });
 }

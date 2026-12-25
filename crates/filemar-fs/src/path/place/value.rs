@@ -116,6 +116,22 @@ impl Place {
         }
     }
 
+    /// Where the item `name` that this folder lists lies: what [`Place::child`] says, on this computer also for a name
+    /// that is no valid Unicode. `None` for a virtual place.
+    pub fn entry(&self, name: &OsStr) -> Option<Place> {
+        match self {
+            Place::Folder(path) => Some(Place::Folder(path.join(name))),
+            Place::Archive(_) | Place::Remote(_) => self.child(name),
+            Place::ThisPc
+            | Place::Trash
+            | Place::Jobs
+            | Place::Shares(_)
+            | Place::Tag(_)
+            | Place::SavedSearch(_)
+            | Place::Compare(_) => None,
+        }
+    }
+
     /// The folder `rel` names below this place, one subfolder per part ([`Place::child`]); this place for an empty
     /// `rel`. `None` for a part that is no plain name and below a place without subfolders.
     pub fn below(&self, rel: &Path) -> Option<Place> {

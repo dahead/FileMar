@@ -61,6 +61,7 @@ impl ShownList<'_> {
     ask!(targets() -> Targets);
     ask!(has_targets() -> bool);
     ask!(has_view_targets() -> bool);
+    ask!(items_place() -> Option<Place>);
     ask!(renames_pick() -> bool);
     ask!(pick_menu() -> Option<PickMenu>);
     ask!(target_paths_as(format: PathFormat) -> String);

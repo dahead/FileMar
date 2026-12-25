@@ -27,7 +27,6 @@ use crate::commands::{COMMANDS, Cmd, Command, Submenu};
 use crate::sidebar::Row;
 use crate::widgets::glyph_icon;
 use filemar_core::settings::ContextMenuStyle;
-use filemar_fs::path::Place;
 use filemar_i18n::{t, tr_mark};
 use filemar_ui_base::color::RgbExt as _;
 use filemar_view::item_targets::PickMenu;
@@ -257,7 +256,8 @@ pub(super) fn list_menu(
     let list = read.active_list()?;
     let picked = read.active_pane().and_then(|p| p.read(cx).shown(cx).pick_menu());
     let has_items = list.read(cx).has_selection() || picked == Some(PickMenu::Items);
-    let read_only = !list.read(cx).place_is(Place::takes_items);
+    let items_in = read.active_pane().and_then(|p| p.read(cx).shown(cx).items_place());
+    let read_only = !items_in.is_some_and(|place| place.takes_items());
     if has_items && kind == ItemMenu::System && !read_only && filemar_platform::ui_thread().native_menu().is_some() {
         return Some(ListMenu::Native);
     }

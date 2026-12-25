@@ -5,9 +5,8 @@ use super::SideGrouping;
 use chrono::NaiveDate;
 use filemar_core::settings::SortOrder;
 use filemar_core::tags::ItemTags;
-use filemar_fs::control::Control;
-use filemar_fs::listing::{self, DirReader, FolderPlacement, GroupHead, GroupMarks, Hidden, ItemIx, Listing};
-use filemar_fs::path::{LocalPath, PathCase};
+use filemar_fs::listing::{self, FolderPlacement, GroupHead, GroupMarks, Hidden, ItemIx, Listing};
+use filemar_fs::path::{LocalPath, PathCase, Place};
 use filemar_view::columns::{ColumnRegistry, SortCx, order};
 use std::ffi::OsStr;
 use std::io;
@@ -128,27 +127,20 @@ pub(crate) enum SideState {
     Failed(ReadFailure),
 }
 
-/// Reads the folder `dir` into a [`SideListing`] by `rules`, with the tags `tagged_under` knows for the items below
-/// a folder (blocking); stops early once `control` is cancelled (the reader's error then), so a slow folder the user
-/// left is not read to its end.
+/// Reads the folder `dir` with `list` into a [`SideListing`] by `rules`, with the tags `tagged_under` knows for the
+/// items below a folder on this computer (blocking).
 pub(crate) fn read_side(
-    dir: &LocalPath,
-    reader: &dyn DirReader,
+    dir: &Place,
+    list: impl FnOnce(&Place) -> io::Result<Listing>,
     tagged_under: impl FnOnce(LocalPath) -> Vec<(LocalPath, ItemTags)>,
-    control: &Control,
     rules: ListingRules,
     columns: &ColumnRegistry,
     case: PathCase,
 ) -> io::Result<SideListing> {
-    let mut listing = Listing::default();
-    reader.read_dir_until(
-        dir,
-        &mut |name, meta| {
-            listing.push_os(name, meta);
-        },
-        control,
-    )?;
-    let mut side = SideListing::new(listing, rules, columns, chrono::Local::now().date_naive());
-    side.take_tags(dir, tagged_under(dir.clone()), case);
+    let mut side = SideListing::new(list(dir)?, rules, columns, chrono::Local::now().date_naive());
+    // Tags are kept only on this computer.
+    if let Some(dir) = dir.local_folder() {
+        side.take_tags(dir, tagged_under(dir.clone()), case);
+    }
     Ok(side)
 }

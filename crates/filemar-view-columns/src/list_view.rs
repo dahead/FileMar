@@ -52,6 +52,9 @@ impl ViewDrop for Columns {
     fn drag_over(&mut self, vcx: &mut ViewMut<'_>, p: V2, dragged: &[ItemPath], _: &mut App) -> DragOver {
         let before = self.drop.take();
         let target = if self.active.holds(p) {
+            if !vcx.core.place_is(Place::takes_items) {
+                return DragOver { target: None, changed: before.is_some() };
+            }
             vcx.grid_drop_target(p, dragged, |vcx, p| vcx.core.viewport().grid_hit(p, vcx.core.shown().view().len()))
         } else {
             self.side_drop(p).and_then(|(column, at, place)| {
@@ -63,6 +66,11 @@ impl ViewDrop for Columns {
             })
         };
         DragOver { target, changed: self.drop != before }
+    }
+
+    /// The folders on the way to an archive take items, the archive does not.
+    fn drops_beside(&self) -> bool {
+        self.sides.folder().is_some()
     }
 
     fn drag_left(&mut self, _: &mut ViewMut<'_>, _: &mut App) -> bool {
@@ -152,11 +160,11 @@ impl ItemTargets for Columns {
 
     fn picked(&self, _: &ViewRead<'_>) -> Vec<Item> {
         let item = self.sides.picked().and_then(|(side, row)| side.item(row));
-        item.into_iter().map(|item| Item::new(item.path, item.kind)).collect()
+        item.into_iter().map(|item| Item::new(item.place.to_path(), item.kind)).collect()
     }
 
     fn picked_in(&self, _: &ViewRead<'_>) -> Option<Place> {
-        self.sides.picked().map(|(side, _)| Place::Folder(side.folder.clone()))
+        self.sides.picked().map(|(side, _)| side.folder.clone())
     }
 
     fn pick_menu(&self) -> PickMenu {

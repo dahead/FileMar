@@ -2,7 +2,7 @@
 //! width of a column and the widths of single folders' columns.
 
 use super::{ColumnWidth, FolderWidths};
-use filemar_fs::path::{LocalPath, PathCase};
+use filemar_fs::path::{PathCase, Place};
 use filemar_i18n::{Choice, tr_mark};
 use serde::{Deserialize, Serialize};
 
@@ -49,13 +49,13 @@ impl ColumnsSection {
     }
 
     /// The width of the column of `folder`: its own, else the standard width (also for `None`, a column that
-    /// shows no folder on this computer).
-    pub(crate) fn width_of(&self, folder: Option<&LocalPath>, case: PathCase) -> ColumnWidth {
+    /// shows no folder: a virtual place).
+    pub(crate) fn width_of(&self, folder: Option<&Place>, case: PathCase) -> ColumnWidth {
         folder.and_then(|folder| self.widths.of(folder, case)).unwrap_or(self.width())
     }
 
     /// Whether the column of `folder` has a width of its own.
-    pub(crate) fn has_own_width(&self, folder: &LocalPath, case: PathCase) -> bool {
+    pub(crate) fn has_own_width(&self, folder: &Place, case: PathCase) -> bool {
         self.widths.of(folder, case).is_some()
     }
 
@@ -65,7 +65,7 @@ impl ColumnsSection {
     }
 
     /// Gives the column of `folder` a width of its own; the standard width takes it away again.
-    pub(crate) fn give_width(&mut self, folder: LocalPath, width: ColumnWidth, case: PathCase) {
+    pub(crate) fn give_width(&mut self, folder: Place, width: ColumnWidth, case: PathCase) {
         let standard = self.width();
         self.widths.give(folder, width, standard, case);
     }

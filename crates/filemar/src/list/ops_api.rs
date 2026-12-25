@@ -6,7 +6,7 @@ use super::FileList;
 use crate::drop::{Drag, Dragged, DropGoal, FileDrag};
 use crate::list::view_states::ViewStates;
 use filemar_fs::listing::{FileType, ItemIx};
-use filemar_fs::path::LocalPath;
+use filemar_fs::path::ItemPath;
 use filemar_fs::path::{Item, Place};
 use gpui::{Context, Pixels, Point, Window};
 use std::collections::HashSet;
@@ -54,9 +54,9 @@ impl FileList {
     ) {
         self.recheck_results(folders);
         self.recheck_compared(folders, cx);
-        // File operations name their folders as paths (any folder of theirs on this computer is a local one).
-        let local: Vec<LocalPath> = folders.iter().filter_map(|f| crate::archive::local_path(f)).collect();
-        self.broadcast(views, filemar_view::view_roles::ListChange::FoldersChanged(&local), cx);
+        // File operations name their folders as paths, on this computer or on a server.
+        let changed: Vec<ItemPath> = folders.iter().filter_map(|f| crate::archive::item_path(f)).collect();
+        self.broadcast(views, filemar_view::view_roles::ListChange::FoldersChanged(&changed), cx);
         self.deep_recheck(folders);
         // A place without a watcher: a server folder, the trash.
         if matches!(self.core.place(), Some(Place::Remote(_) | Place::Trash)) {
@@ -123,7 +123,11 @@ impl FileList {
         }
         // Picked items of a drawn view (deeper than the shown folder) drag themselves.
         if self.has_view_targets(views) {
-            return Dragged::places(self.targets(views).items);
+            let targets = self.targets(views);
+            return match targets.folder {
+                Some(Place::Archive(_)) => Dragged::archive(targets.items),
+                _ => Dragged::places(targets.items),
+            };
         }
         // Read-only views of real files (tags, compare results) drag the files themselves.
         match self.core.place() {

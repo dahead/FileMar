@@ -10,7 +10,7 @@ use super::view_mouse::ViewMouse;
 use filemar_core::settings::{ModeId, ViewId};
 use filemar_core::zoom::{ZoomChange, ZoomLevel};
 use filemar_fs::listing::{Applied, ItemIx, ItemKind, Row};
-use filemar_fs::path::{Item, ItemPath, LocalPath, Place};
+use filemar_fs::path::{Item, ItemPath, Place};
 use filemar_ui_base::geom::{Rect, V2};
 use gpui::{App, Bounds, ElementId, Hitbox, KeyDownEvent, Keystroke, Modifiers, Pixels, Point, SharedString, Window};
 use std::hash::Hasher;
@@ -98,7 +98,7 @@ pub enum ListChange<'a> {
     Applied(&'a Applied),
     /// File operations (or tagging, or another window) changed these folders: the views' scanned subfolders among
     /// them are read again (the watcher sees only the shown folder).
-    FoldersChanged(&'a [LocalPath]),
+    FoldersChanged(&'a [ItemPath]),
     /// The list is on screen no more: its tab gave way to another one. It stays as it is and is shown again when
     /// the user comes back to its tab.
     Hidden,
@@ -172,6 +172,12 @@ pub trait ViewDrop {
                 .grid_drop_target(p, dragged, |vcx, p| vcx.core.viewport().grid_hit(p, vcx.core.shown().view().len())),
             changed: false,
         }
+    }
+
+    /// Whether the view shows folders beside the shown place that may take a drop where the shown place takes none
+    /// (the parent folders of an archive): [`Self::drag_over`] is then asked there too.
+    fn drops_beside(&self) -> bool {
+        false
     }
 
     /// The drag left or ended (or the list refuses drops): the view's drop highlight goes; returns whether it had one.

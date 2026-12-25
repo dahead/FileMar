@@ -14,8 +14,9 @@ use filemar_core::folder_colors::Rgb;
 use filemar_core::navigation::{RecentFiles, RecentPlaces};
 use filemar_core::tags::ItemTags;
 use filemar_core::view_sections::ViewSections;
-use filemar_fs::listing::{Attrs, DirReader, Ext, FileType, ItemKind};
-use filemar_fs::path::{LocalPath, PathCase};
+use filemar_fs::control::Control;
+use filemar_fs::listing::{Attrs, DirReader, Ext, FileType, ItemKind, Listing};
+use filemar_fs::path::{LocalPath, PathCase, Place};
 use filemar_fs::transfer::TrashRoom;
 use filemar_platform::{Location, PlaceIcon};
 use filemar_view::columns::ColumnRegistry;
@@ -23,6 +24,7 @@ use filemar_view::view_cmd::WindowCmd;
 use filemar_view::view_host::{CutMarks, IconGeneration, ItemIcons, PlacesIn, ThumbStamp, ViewHost};
 use filemar_view::view_prefs::ViewPrefs;
 use gpui::{App, BorrowAppContext as _, EntityId, Window};
+use std::io;
 use std::sync::{Arc, LazyLock};
 
 /// The one host every list hands its views.
@@ -85,6 +87,14 @@ impl ViewHost for AppViewHost {
 
     fn dir_reader(&self) -> Arc<dyn DirReader> {
         filemar_platform::current().dir_reader()
+    }
+
+    fn list_folder(&self, folder: &Place, control: &Control) -> io::Result<Listing> {
+        Ok(crate::list::list_folder(folder, control)?)
+    }
+
+    fn opens_as(&self, item: &Place, kind: ItemKind) -> Option<Place> {
+        crate::archive::opens_as(item.clone(), kind)
     }
 
     fn path_case(&self) -> PathCase {

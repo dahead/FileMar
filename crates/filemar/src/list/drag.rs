@@ -40,7 +40,8 @@ impl FileList {
     ) -> Option<Place> {
         let p = V2::from_point(pos);
         let row = self.core.viewport_mut().take_drop_row();
-        let over = match self.core.place().is_some_and(Place::takes_items) {
+        let takes = self.core.place().is_some_and(Place::takes_items) || self.read_view(views, |v, _| v.drops_beside());
+        let over = match takes {
             true => self.with_view(views, cx, |v, vcx, cx| v.drag_over(vcx, p, dragged, cx)),
             false => DragOver { target: None, changed: self.with_view(views, cx, |v, vcx, cx| v.drag_left(vcx, cx)) },
         };

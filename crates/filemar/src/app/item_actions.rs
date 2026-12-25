@@ -332,7 +332,7 @@ fn file_type(path: &Path) -> FileType {
 fn single_selected_file(read: WinRead<'_>, cx: &App) -> Option<PathBuf> {
     let pane = read.active_pane()?;
     let list = pane.read(cx).shown(cx);
-    if !list.place_is(Place::takes_items) {
+    if !list.items_place().is_some_and(|place| place.takes_items()) {
         return None;
     }
     match &list.targets().items[..] {
@@ -345,7 +345,7 @@ fn single_selected_file(read: WinRead<'_>, cx: &App) -> Option<PathBuf> {
 pub(super) fn edit_notify(read: WinRead<'_>, cx: &App) -> Option<crate::remote_files::Notify> {
     let pane = read.active_pane()?;
     let list = pane.read(cx).shown(cx);
-    list.place_is(Place::is_remote).then(|| list.remote_edit_notify())
+    list.items_place().is_some_and(|place| place.is_remote()).then(|| list.remote_edit_notify())
 }
 
 /// The selected folder when exactly one item is selected and it is a folder; the shown folder while nothing is
@@ -353,7 +353,7 @@ pub(super) fn edit_notify(read: WinRead<'_>, cx: &App) -> Option<crate::remote_f
 pub(super) fn open_with_folder(read: WinRead<'_>, cx: &App) -> Option<PathBuf> {
     let pane = read.active_pane()?;
     let list = pane.read(cx).shown(cx);
-    if !list.place_is(Place::items_local) {
+    if !list.items_place().is_some_and(|place| place.items_local()) {
         return None;
     }
     match &list.targets().items[..] {
@@ -437,7 +437,7 @@ fn native_menu_for(paths: &[PathBuf], window: &mut Window) -> Result<(), ActionE
 pub(super) fn custom_applies(read: WinRead<'_>, command: &CustomCommand, cx: &App) -> bool {
     let Some(pane) = read.active_pane() else { return false };
     let list = pane.read(cx).shown(cx);
-    if !list.place_is(Place::items_local) {
+    if !list.items_place().is_some_and(|place| place.items_local()) {
         return false;
     }
     let types: Vec<FileType> = match list.has_view_targets() {

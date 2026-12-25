@@ -217,6 +217,21 @@ impl<'a> Painter<'a> {
         });
     }
 
+    /// `text` broken between its words into lines no wider than `max`; a word wider than that has a line of its own.
+    pub fn wrap<'t>(&self, text: &'t str, size: Size, max: f32) -> Vec<&'t str> {
+        let width = |line: &str| line.chars().map(|c| self.glyph_width(c, size)).sum::<f32>();
+        let (mut lines, mut start, mut end) = (Vec::new(), 0, 0);
+        for (space, _) in text.match_indices(' ').chain([(text.len(), "")]) {
+            if end > start && width(&text[start..space]) > max {
+                lines.push(&text[start..end]);
+                start = end + 1;
+            }
+            end = space;
+        }
+        lines.push(&text[start..]);
+        lines
+    }
+
     /// Paints `text` anchored at `pos` (vertically centered); returns its width.
     pub fn text(&mut self, pos: V2, align: Align, text: &str, size: Size, color: Rgba) -> f32 {
         if text.is_empty() {

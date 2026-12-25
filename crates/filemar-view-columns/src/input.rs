@@ -12,7 +12,7 @@ use super::{Columns, Resize};
 use crate::model::{ColumnId, ColumnWidth, SideClick, SideSpot, StripHit};
 use crate::sides::{DropAt, SideItem};
 use crate::theme as tc;
-use filemar_fs::path::{ItemLocation, ItemPath, LocalPath, Place};
+use filemar_fs::path::{ItemPath, Place};
 use filemar_ui_base::geom::V2;
 use filemar_ui_base::theme::metrics as m;
 use filemar_view::view_cx::{ListRequest, ViewEvent, ViewMut};
@@ -56,7 +56,7 @@ impl Columns {
     }
 
     /// Gives the column of `folder` the width `width` in the settings.
-    pub(crate) fn give_width(&mut self, vcx: &mut ViewMut<'_>, folder: LocalPath, width: ColumnWidth, cx: &mut App) {
+    pub(crate) fn give_width(&mut self, vcx: &mut ViewMut<'_>, folder: Place, width: ColumnWidth, cx: &mut App) {
         let case = vcx.host().path_case();
         vcx.host()
             .change_views(cx, &mut |views| super::PREFS.change(views, |p| p.give_width(folder.clone(), width, case)));
@@ -70,21 +70,30 @@ impl Columns {
     }
 
     /// Where a file drag at window point `p` over a side column would land: the folder of the row under it, else
-    /// the column's own folder.
+    /// the column's own folder; nowhere inside an archive.
     pub(crate) fn side_drop(&self, p: V2) -> Option<(ColumnId, DropAt, Place)> {
         let column = self.side_at(p)?;
         let side = self.sides.column(column)?;
         let folder = side.row_at(p).and_then(|row| Some((row, side.item(row).filter(SideItem::is_folder)?)));
-        Some(match folder {
-            Some((row, item)) => (column, DropAt::Row(row), Place::Folder(item.path)),
-            None => (column, DropAt::Column, Place::Folder(side.folder.clone())),
-        })
+        let (at, place) = match folder {
+            Some((row, item)) => (DropAt::Row(row), item.place),
+            None => (DropAt::Column, side.folder.clone()),
+        };
+        place.takes_items().then_some((column, at, place))
     }
 
-    /// Opens the file `item` with its program.
+    /// Opens `item`: the tab goes into a folder or an archive, a file opens with its program.
     fn open(vcx: &mut ViewMut<'_>, item: SideItem) {
-        vcx.emit(ViewEvent::Opened(vec![ItemPath::Local(item.path.clone())]));
-        vcx.request(ListRequest::OpenFiles(vec![ItemLocation::Local(item.path)]));
+        if let Some(place) = vcx.host().opens_as(&item.place, item.kind) {
+            return vcx.request(ListRequest::Navigate { place, reselect: None });
+        }
+        // Files inside an archive or on a server have no lasting path on this computer: they are not remembered.
+        if let Some(path) = item.place.local_folder() {
+            vcx.emit(ViewEvent::Opened(vec![ItemPath::Local(path.clone())]));
+        }
+        if let Some(at) = item.place.into_item_location() {
+            vcx.request(ListRequest::OpenFiles(vec![at]));
+        }
     }
 
     /// Takes the tab to `folder`, where `item` is selected.
@@ -122,7 +131,7 @@ impl Columns {
         match e.button {
             MouseButton::Left if double && !item.is_folder() => Self::open(vcx, item),
             MouseButton::Left => {
-                let press = SidePress { item, folder: Place::Folder(side.folder.clone()) };
+                let press = SidePress { item, folder: side.folder.clone() };
                 match self.prefs.side_click {
                     SideClick::Double if double => self.go(vcx, press),
                     // The release tells a click from a drag.
@@ -137,7 +146,7 @@ impl Columns {
                 self.pick(vcx, column, row);
                 vcx.emit(ViewEvent::ContextMenu(e.position));
             }
-            MouseButton::Middle if item.is_folder() => vcx.emit(ViewEvent::OpenInNewTab(Place::Folder(item.path))),
+            MouseButton::Middle if item.is_folder() => vcx.emit(ViewEvent::OpenInNewTab(item.place)),
             _ => {}
         }
     }
@@ -157,10 +166,7 @@ impl ViewMouse for Columns {
         // The second click of a double click that began on a side column's row: the columns may have moved under
         // the pointer since, so it is for what the first click met.
         if let Some(item) = self.clicked.take().filter(|_| left && e.click_count == 2) {
-            match item.is_folder() {
-                true => vcx.request(ListRequest::Navigate { place: Place::Folder(item.path), reselect: None }),
-                false => Self::open(vcx, item),
-            }
+            Self::open(vcx, item);
             return PressTo::Taken;
         }
         if left

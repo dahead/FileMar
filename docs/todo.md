@@ -19,13 +19,6 @@ hidden like the other bars.
 - **Remaining special views:** the views without the list's icon (landscape, metro map, icicle and others) do not
   show the favorite star.
 
-## 9. Column view
-
-Later:
-
-- Context menu, rename and drag from parent and preview columns (nothing gets selected there so far).
-- Parent columns in archives and on servers (each costs a listing; so far they show only the active column).
-
 ## 14. Tidy up the context menu
 
 - **Later:** choosable in the settings what is in the context menu and what lies in "More".

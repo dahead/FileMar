@@ -364,6 +364,35 @@ fn read_compared(id: JobId, sorted: Option<Sorting>, tx: &std::sync::mpsc::Sende
     let _ = tx.send(Msg::Done(Ok(())));
 }
 
+/// Reads `folder` for a view that shows it beside the list ([`filemar_view::view_host::ViewHost::list_folder`]).
+pub(crate) fn list_folder(folder: &Place, stop: &Control) -> Result<Listing, ReadError> {
+    let mut listing = Listing::default();
+    let mut visit = |name: &std::ffi::OsStr, meta: filemar_fs::listing::ItemMeta| {
+        listing.push_os(name, meta);
+    };
+    match folder {
+        Place::Folder(local) => filemar_platform::current()
+            .dir_reader()
+            .read_dir_until(local, &mut visit, stop)
+            .map_err(|e| ReadError::of_folder(e.into()))?,
+        Place::Remote(remote) => read_remote(remote, &mut visit, stop)?,
+        Place::Archive(at) => {
+            let real = crate::archive::resolve_nested(at).ok().filter(|real| real.file.is_file());
+            let real = real.ok_or(ReadError::NotFound)?;
+            let index = filemar_fs::archive::open_cached(real.file.as_path(), real.format, stop);
+            return index.and_then(|index| index.listing(&real.inner)).map_err(ReadError::Archive);
+        }
+        Place::ThisPc
+        | Place::Trash
+        | Place::Jobs
+        | Place::Shares(_)
+        | Place::Tag(_)
+        | Place::SavedSearch(_)
+        | Place::Compare(_) => return Err(ReadError::NotFound),
+    }
+    Ok(listing)
+}
+
 /// Lists a folder on a server (connected through the shared connection; a login the user must give fails).
 fn read_remote(
     remote: &filemar_fs::server::RemotePath,

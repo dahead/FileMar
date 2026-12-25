@@ -57,7 +57,7 @@ impl Source<'_> {
     /// The items may be moved and deleted.
     fn removable(&self) -> bool {
         match self {
-            Source::List(l) => l.items_removable(),
+            Source::List(l) => l.items_place().is_some_and(|p| p.items_removable()),
             Source::Row(r) => super::side_rename::side_item_movable(r),
         }
     }
@@ -67,7 +67,11 @@ impl Source<'_> {
         match self {
             // What a view picked is not in the list's rows, where the field opens: only a view with a place for the
             // field renames it.
-            Source::List(l) => l.items_editable() && l.deep_count() == 0 && (!l.has_view_targets() || l.renames_pick()),
+            Source::List(l) => {
+                l.items_place().is_some_and(|p| p.items_renamable())
+                    && l.deep_count() == 0
+                    && (!l.has_view_targets() || l.renames_pick())
+            }
             Source::Row(r) => row_renamable(r),
         }
     }
@@ -75,7 +79,7 @@ impl Source<'_> {
     /// The items are on this computer (not on a server, in an archive or a virtual folder).
     fn local(&self) -> bool {
         match self {
-            Source::List(l) => l.place_is(Place::items_local),
+            Source::List(l) => l.items_place().is_some_and(|p| p.items_local()),
             Source::Row(r) => !r.state.dim && r.items_local(),
         }
     }
@@ -83,7 +87,7 @@ impl Source<'_> {
     /// The folder may take new items and the items may be marked (favorites).
     fn writable(&self) -> bool {
         match self {
-            Source::List(l) => l.place_is(Place::takes_items),
+            Source::List(l) => l.items_place().is_some_and(|p| p.takes_items()),
             Source::Row(r) => !r.state.dim && r.takes_items(),
         }
     }
@@ -99,7 +103,7 @@ impl Source<'_> {
     /// Paste into folder has its folder: the one selected folder of the list, the row's folder.
     fn paste_folder(&self) -> bool {
         match self {
-            Source::List(l) => l.place_is(Place::takes_items) && super::clipboard::single_folder_of(l).is_some(),
+            Source::List(l) => self.writable() && super::clipboard::single_folder_of(l).is_some(),
             Source::Row(_) => self.takes_paste(),
         }
     }
@@ -199,7 +203,8 @@ pub(super) fn transfer_sources(row: Option<&Row>, list: Option<Entity<ListPane>>
     let list = list?;
     let list = list.read(cx).shown(cx);
     // A compare view's items are real files: moved like any others.
-    Some(TransferSources { items: crate::archive::item_locations(&list.targets().items), access: list.item_access() })
+    let access = list.items_place().map_or(ItemAccess::ReadOnly, |place| place.item_access());
+    Some(TransferSources { items: crate::archive::item_locations(&list.targets().items), access })
 }
 
 /// The folders that open in new tabs or windows: the pane's `row` when it is a folder, else the `list`'s target

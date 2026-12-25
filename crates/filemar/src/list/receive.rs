@@ -9,7 +9,7 @@ use crate::list::view_states::ViewStates;
 use filemar_core::undo::UndoEntry;
 use filemar_fs::listing::Change;
 use filemar_fs::listing::ItemIx;
-use filemar_fs::path::{LocalPath, Place};
+use filemar_fs::path::{LocalPath, Place, RemotePath};
 use filemar_fs::rename::Rename;
 use filemar_ui_base::notice::Notice;
 use filemar_view::view_cx::ViewEvent;
@@ -120,6 +120,14 @@ impl FileList {
                 } else {
                     // An item a view picked in another folder: the view reads that folder again.
                     self.files_changed(views, std::slice::from_ref(&folder), cx);
+                }
+                // On a server no undo step tells the tabs: this list follows its own renamed folder itself.
+                let case = filemar_platform::current().path_case();
+                let item = |name: &OsStr| Place::Remote(RemotePath::parse(&folder)?).entry(name)?.item_path();
+                if let (Some(from), Some(to)) = (item(&old), item(&new))
+                    && let Some(place) = self.core.place().and_then(|place| place.rebased(&from, &to, case))
+                {
+                    self.navigate(views, place, cx);
                 }
                 let renames = vec![Rename { old, new }];
                 match crate::archive::local_path(&folder) {

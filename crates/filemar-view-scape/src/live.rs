@@ -16,7 +16,7 @@ use crate::model::{Projector, Scene};
 use crate::theme as sm;
 use filemar_fs::listing::Applied;
 use filemar_fs::listing::ItemIx;
-use filemar_fs::path::LocalPath;
+use filemar_fs::path::ItemPath;
 use filemar_fs::tree::{NodeId, Tree};
 use filemar_ui_base::geom::Rect;
 use filemar_view::core::ItemRef;
@@ -205,13 +205,17 @@ impl Live {
 
     /// An operation changed `folders`: returns whether one below the shown folder needs a new scan of the
     /// subfolders (`scanned`: there is one), noting them for growing what came into them.
-    pub(super) fn folders_changed(&mut self, vcx: &ViewRead<'_>, scanned: bool, folders: &[LocalPath]) -> bool {
+    pub(super) fn folders_changed(&mut self, vcx: &ViewRead<'_>, scanned: bool, folders: &[ItemPath]) -> bool {
         if !is_landscape(vcx) || !scanned {
             return false;
         }
         let shown = vcx.core.folder();
-        let below: Vec<PathBuf> =
-            folders.iter().filter(|f| f.starts_with(shown) && f.as_path() != shown).map(|f| f.to_path_buf()).collect();
+        let below: Vec<PathBuf> = folders
+            .iter()
+            .filter_map(ItemPath::local)
+            .filter(|f| f.starts_with(shown) && f.as_path() != shown)
+            .map(|f| f.to_path_buf())
+            .collect();
         if below.is_empty() {
             return false;
         }

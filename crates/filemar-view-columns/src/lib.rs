@@ -1,30 +1,29 @@
-//! The column view of the list (`MODE`, its UI-free [`model`]): Miller columns. Every folder on the way to the
-//! tab's folder is a column of its items, from the deepest place of the navigation pane the folder lies below (else
-//! the root of the file system); the item the way leads through lies on gray. The view reads these columns itself
-//! ([`sides`]), sorted and with hidden items as the list has them; they are read again when the list's rules
-//! change, when the user refreshes the list and when filemar itself changed their folders, not when another
-//! program does (they have no watcher). After the tab's folder's column stands the peek
-//! column: once the cursor rested for a moment on a folder that is the only item selected, it shows that folder's
-//! items in muted text; the tab stays where it is, and a click on one of its rows goes into the folder and selects
-//! the row's item. The tab's folder is the active column, and it is the
-//! list itself: its rows are the details view's rows with only the name, without a column header, so the
-//! selection, the cursor, renaming, the rubber band, dragging and dropping, icons, tags, cut items, the filter and
-//! type-ahead work as in the details view ([`active`]). A folder's row ends in a small arrow. The strip of
-//! columns glides to its right end after every change of the folder; Shift+wheel or a sideways wheel scrolls it,
-//! the wheel over a column scrolls that column. A column has the standard width of the settings until the user
-//! gives its folder a width of its own: dragging the line at a column's right edge does, and a double click on
-//! that line fits the column to its longest name, or gives a column with a width of its own the standard width
-//! back; the settings keep these widths by folder. A click on a row of a parent folder's column takes the tab to that
-//! column's folder and selects the row's item (a single click, or only a double click: a setting); a double click
-//! on a file opens it, a middle click on a folder opens it in a new tab. A right click on such a row picks its item
-//! and opens the item menu for it, and dragging the row drags the item; a picked item takes the place of the list's
-//! selection for every item command ([`list_view`]). Items dragged over a side column land in
-//! the folder under the pointer, else in the column's folder. Left goes to the parent folder and selects
-//! the folder left, Right goes into the folder under the cursor and to its first item ([`keys`]). A place that is
-//! no folder on this computer (an archive, a server, This PC, the trash, a tag, search results) shows the active
-//! column alone. Zoom steps through the details view's icon sizes, kept in the view's section of the tab's look.
-//! [`paint`] paints a frame, [`list_view`] is the view's interface, [`input`] its mouse, [`settings`] its rows on
-//! the settings pages, [`theme`] its sizes and colors.
+//! The column view of the list (`MODE`, its UI-free [`model`]): Miller columns. Every folder on the way to the tab's
+//! folder is a column of its items, from the deepest place of the navigation pane the folder lies below (else the
+//! root of the file system or of the server; the way into an archive leads through its file); the item the way leads
+//! through lies on gray. The view reads these columns itself ([`sides`]), sorted and with hidden items as the list
+//! has them; they are read again when the list's rules change, when the user refreshes the list and when filemar
+//! itself changed their folders, not when another program does (they have no watcher). After the tab's folder's
+//! column stands the peek column: once the cursor rested for a moment on a folder that is the only item selected, it
+//! shows that folder's items in muted text; the tab stays where it is, and a click on one of its rows goes into the
+//! folder and selects the row's item. The tab's folder is the active column, and it is the list itself: its rows are
+//! the details view's rows with only the name, without a column header, so the selection, the cursor, renaming, the
+//! rubber band, dragging and dropping, icons, tags, cut items, the filter and type-ahead work as in the details view
+//! ([`active`]). A folder's row ends in a small arrow. The strip of columns glides to its right end after every
+//! change of the folder; Shift+wheel or a sideways wheel scrolls it, the wheel over a column scrolls that column. A
+//! column has the standard width of the settings until the user gives its folder a width of its own: dragging the
+//! line at a column's right edge does, and a double click on that line fits the column to its longest name, or gives
+//! a column with a width of its own the standard width back; the settings keep these widths by folder. A click on a
+//! row of a parent folder's column takes the tab to that column's folder and selects the row's item (a single click,
+//! or only a double click: a setting); a double click on a file opens it, a middle click on a folder opens it in a
+//! new tab. A right click on such a row picks its item and opens the item menu for it, and dragging the row drags the
+//! item; a picked item takes the place of the list's selection for every item command ([`list_view`]). Items dragged
+//! over a side column land in the folder under the pointer, else in the column's folder. Left goes to the parent
+//! folder and selects the folder left, Right goes into the folder under the cursor and to its first item ([`keys`]).
+//! A place that is no folder (This PC, the trash, a tag, search results) shows the active column alone. Zoom steps
+//! through the details view's icon sizes, kept in the view's section of the tab's look. [`paint`] paints a frame,
+//! [`list_view`] is the view's interface, [`input`] its mouse, [`settings`] its rows on the settings pages, [`theme`]
+//! its sizes and colors.
 
 mod active;
 mod input;
@@ -40,7 +39,7 @@ use crate::model::{ColumnId, ColumnWidth, ColumnsLook, ColumnsSection, Strip};
 use filemar_core::folder_colors::FolderColors;
 use filemar_core::settings::{ModeId, ViewId};
 use filemar_core::view_sections::Section;
-use filemar_fs::path::LocalPath;
+use filemar_fs::path::Place;
 use filemar_ui_base::anim::{Anim, Motion};
 use filemar_ui_base::geom::Rect;
 use filemar_ui_base::pen::Pen;
@@ -98,7 +97,7 @@ pub const SPEC: ViewSpec = ViewSpec {
 /// the pointer moved; it reaches the settings on release, as the folder's own width).
 pub(crate) struct Resize {
     column: ColumnId,
-    folder: LocalPath,
+    folder: Place,
     width: Option<ColumnWidth>,
 }
 
@@ -132,7 +131,7 @@ pub(crate) struct Columns {
     /// The divider the pointer drags.
     resize: Option<Resize>,
     /// The folder whose column the next paint fits to its names (a double click on its divider).
-    fit: Option<LocalPath>,
+    fit: Option<Place>,
     /// What of a side column is under the pointer: a row or a group head's fold button.
     hover: Option<(ColumnId, model::SideSpot)>,
     /// Where a file drag over a side column would land.

@@ -87,3 +87,17 @@ impl fmt::Display for ReadError {
 }
 
 impl std::error::Error for ReadError {}
+
+/// The error for a view, which tells the kinds apart and words them itself.
+impl From<ReadError> for io::Error {
+    fn from(e: ReadError) -> io::Error {
+        let kind = match &e {
+            ReadError::NotFound | ReadError::CompareGone | ReadError::SavedSearchGone => ErrorKind::NotFound,
+            ReadError::Denied(_) | ReadError::NeedsLogin(_) => ErrorKind::PermissionDenied,
+            ReadError::Folder(e) => e.kind(),
+            ReadError::Archive(e) | ReadError::Trash(e) | ReadError::NotStarted(e) => e.kind(),
+            ReadError::SavedSearchNoFolder | ReadError::SearchOnServer | ReadError::Stopped => ErrorKind::Other,
+        };
+        io::Error::new(kind, e)
+    }
+}

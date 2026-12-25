@@ -1,7 +1,7 @@
 //! The width of a column ([`ColumnWidth`]), and the widths the user gave the columns of single folders
 //! ([`FolderWidths`]).
 
-use filemar_fs::path::{LocalPath, PathCase};
+use filemar_fs::path::{PathCase, Place};
 use serde::{Deserialize, Serialize};
 
 /// The width of a column of the strip, in points, within [`ColumnWidth::MIN`] and [`ColumnWidth::MAX`].
@@ -46,7 +46,7 @@ impl Default for ColumnWidth {
 /// A folder and the width the user gave its column.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 struct FolderWidth {
-    folder: LocalPath,
+    folder: Place,
     width: ColumnWidth,
 }
 
@@ -63,14 +63,14 @@ impl FolderWidths {
 
     /// The width given to the column of `folder`, within the limits (a file another version wrote may hold any
     /// width), with paths compared as `case` says.
-    pub(crate) fn of(&self, folder: &LocalPath, case: PathCase) -> Option<ColumnWidth> {
+    pub(crate) fn of(&self, folder: &Place, case: PathCase) -> Option<ColumnWidth> {
         let own = self.0.iter().find(|own| own.folder.same(folder, case))?;
         Some(ColumnWidth::points(own.width.as_points()))
     }
 
     /// Gives the column of `folder` the width `width`; `standard`, the width of a folder without one of its own,
     /// takes the folder's own width away instead.
-    pub(crate) fn give(&mut self, folder: LocalPath, width: ColumnWidth, standard: ColumnWidth, case: PathCase) {
+    pub(crate) fn give(&mut self, folder: Place, width: ColumnWidth, standard: ColumnWidth, case: PathCase) {
         self.0.retain(|own| !own.folder.same(&folder, case));
         if width != standard {
             self.0.push(FolderWidth { folder, width });

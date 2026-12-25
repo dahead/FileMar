@@ -4,7 +4,7 @@
 
 use filemar_core::navigation::{FavoriteList, FavoriteTarget};
 use filemar_core::tags::{ItemTags, TagList};
-use filemar_fs::path::{ItemPath, LocalPath, PathCase, Place};
+use filemar_fs::path::{PathCase, Place};
 use filemar_fs::tags::TagSet;
 use std::ffi::{OsStr, OsString};
 
@@ -32,15 +32,18 @@ impl ItemMarks {
 
     /// Whether the item `name` of `folder` (a folder: `is_dir`) is one of the favorites, with paths compared as
     /// `case` says. Its path is built only when a favorite has its name.
-    pub(crate) fn is_favorite(&self, folder: &LocalPath, name: &OsStr, is_dir: bool, case: PathCase) -> bool {
+    pub(crate) fn is_favorite(&self, folder: &Place, name: &OsStr, is_dir: bool, case: PathCase) -> bool {
         let mut named = self.favorites.iter().filter(|f| case.os_eq(&f.name, name)).peekable();
         if named.peek().is_none() {
             return false;
         }
-        let path = folder.join(name);
+        let Some(item) = folder.entry(name) else { return false };
         let target = match is_dir {
-            true => FavoriteTarget::Folder(Place::Folder(path)),
-            false => FavoriteTarget::File(ItemPath::Local(path)),
+            true => FavoriteTarget::Folder(item),
+            false => match item.item_path() {
+                Some(path) => FavoriteTarget::File(path),
+                None => return false,
+            },
         };
         named.any(|f| f.target.same(&target, case))
     }

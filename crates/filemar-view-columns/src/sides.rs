@@ -1,12 +1,13 @@
 //! The columns the view reads itself: one per folder on the way to the shown folder, and the peek column of the
 //! folder under the cursor, shown once the cursor rested on it ([`Sides`], kept fitting the tab's folder and the
-//! cursor in each paint). The listings read last are kept, so a folder met again shows its column at once and is
-//! read again behind it. A column is read again when the list's rules change, when the user refreshes the list
-//! and when filemar itself changed its folder; it has no watcher, so what another program changes in a parent
-//! folder shows after a refresh. Each ([`SideColumn`]) is read on a worker of its own through the system's folder
-//! reader and sorted by the list's rules, with the tags the tag index knows for its items; a reading the column no longer waits for (another folder, other rules) is
-//! cancelled and its result dropped. One item of all side columns can be picked for the item commands. Places that are no folder on this computer (an archive, a server, This PC, the
-//! trash, a tag, search results) have no side columns.
+//! cursor in each paint). The listings read last are kept, so a folder met again shows its column at once and is read
+//! again behind it. A column is read again when the list's rules change, when the user refreshes the list and when
+//! filemar itself changed its folder; it has no watcher, so what another program changes in a parent folder shows
+//! after a refresh. Each ([`SideColumn`]) is read on a worker of its own through the app (a folder on this computer,
+//! inside an archive or on a server) and sorted by the list's rules, with the tags the tag index knows for its items;
+//! a reading the column no longer waits for (another folder, other rules) is cancelled and its result dropped. One
+//! item of all side columns can be picked for the item commands. Virtual places (This PC, the trash, a tag, search
+//! results) have no side columns.
 
 use crate::model::{
     CollapsedGroups, ColumnChain, ColumnId, ColumnRole, ListingCache, ListingRules, ReadFailure, SideGrouping,
@@ -15,12 +16,12 @@ use crate::model::{
 use crate::theme as tc;
 use filemar_core::navigation::FavoriteTarget;
 use filemar_fs::listing::{Hidden, ItemKind, Row};
-use filemar_fs::path::{LocalPath, PathCase};
+use filemar_fs::path::{ItemPath, PathCase, Place};
 use filemar_ui_base::geom::{Rect, V2};
 use filemar_ui_base::theme::metrics as m;
 use filemar_view::layout::{GroupIx, GroupStarts, Layout, PlacedHead};
 use filemar_view::rows::{GroupAction, GroupFold, GroupHead, HeadActions};
-use filemar_view::scan_job::{Feed, OfRun, ScanJob};
+use filemar_view::scan_job::{OfRun, ScanJob};
 use filemar_view::scroll::ScrollState;
 use filemar_view::view_cx::ViewMut;
 use gpui::App;
@@ -29,7 +30,7 @@ use std::sync::Arc;
 
 /// What a reading sends back: the folder read and its items, or why there are none.
 pub(crate) struct ColumnRead {
-    folder: LocalPath,
+    folder: Place,
     result: Result<SideListing, ReadFailure>,
 }
 
@@ -38,7 +39,7 @@ pub(crate) type ReadMsg = OfRun<ColumnRead>;
 
 /// A column the view reads itself.
 pub(crate) struct SideColumn {
-    pub(crate) folder: LocalPath,
+    pub(crate) folder: Place,
     pub(crate) role: ColumnRole,
     pub(crate) state: SideState,
     /// The groups the user collapsed in the column.
@@ -80,7 +81,8 @@ pub(crate) enum DropAt {
 /// An item of a side column the pointer met.
 pub(crate) struct SideItem {
     pub(crate) name: OsString,
-    pub(crate) path: LocalPath,
+    /// Where it lies.
+    pub(crate) place: Place,
     pub(crate) kind: ItemKind,
 }
 
@@ -99,7 +101,7 @@ struct Picked {
 
 impl SideColumn {
     /// A column for `folder`, showing `kept` (a listing read earlier) until its reading arrives.
-    fn new(folder: LocalPath, role: ColumnRole, kept: Option<Arc<SideListing>>) -> SideColumn {
+    fn new(folder: Place, role: ColumnRole, kept: Option<Arc<SideListing>>) -> SideColumn {
         let mut column = SideColumn::empty(folder, role);
         if let Some(side) = kept {
             column.state = SideState::Ready(side);
@@ -108,7 +110,7 @@ impl SideColumn {
         column
     }
 
-    fn empty(folder: LocalPath, role: ColumnRole) -> SideColumn {
+    fn empty(folder: Place, role: ColumnRole) -> SideColumn {
         SideColumn {
             folder,
             role,
@@ -200,7 +202,7 @@ impl SideColumn {
         let SideState::Ready(side) = &self.state else { return None };
         let (listing, &item) = (side.listing(), self.rows.items().get(row)?);
         let name = listing.os_name(item).to_os_string();
-        Some(SideItem { path: self.folder.join(&name), name, kind: listing.item(item).kind() })
+        Some(SideItem { place: self.folder.entry(&name)?, name, kind: listing.item(item).kind() })
     }
 
     /// Row `row` on screen in the last paint (it may lie outside the column's body).
@@ -256,13 +258,13 @@ impl SideColumn {
         self.job.restart();
         self.job.set_source(Some(read));
         let (run, control) = self.job.start();
-        let (send, reader, host) = (vcx.core.view_sender(crate::ID), vcx.host().dir_reader(), vcx.host());
+        let (send, host) = (vcx.core.view_sender(crate::ID), vcx.host());
         let folder = self.folder.clone();
         let (failed, unread) = (send.clone(), folder.clone());
         let started = filemar_ui_base::worker::spawn("columns-read", move || {
             let tagged_under = |dir| host.tags_under(dir);
             let (columns, case) = (host.columns(), host.path_case());
-            let result = read_side(&folder, reader.as_ref(), tagged_under, &control, rules, columns, case);
+            let result = read_side(&folder, |dir| host.list_folder(dir, &control), tagged_under, rules, columns, case);
             if control.is_cancelled() {
                 return;
             }
@@ -304,14 +306,14 @@ fn rules_of(vcx: &ViewMut<'_>) -> ListingRules {
 #[derive(Default)]
 pub(crate) struct Sides {
     /// The folder the columns lead to and how many places could have started the chain when they were made
-    /// (`None`: the tab shows no folder on this computer).
-    made_for: Option<(LocalPath, usize)>,
+    /// (`None`: the tab shows a virtual place).
+    made_for: Option<(Place, usize)>,
     /// The folders on the way to the shown folder, from the chain's start.
     ancestors: Vec<SideColumn>,
     /// The folder under the cursor, in the column after the shown folder's.
     peek: Option<SideColumn>,
     /// The folder under the cursor that has no column yet, and since when the cursor rests on it.
-    resting: Option<(LocalPath, f64)>,
+    resting: Option<(Place, f64)>,
     /// The listings read last.
     cache: ListingCache,
     /// The list's refresh the kept listings were read after.
@@ -335,13 +337,13 @@ impl Sides {
         ColumnId::new(self.ancestors.len() + 1)
     }
 
-    /// The shown folder, if it is one on this computer.
-    pub(crate) fn folder(&self) -> Option<&LocalPath> {
+    /// The shown folder (`None`: a virtual place).
+    pub(crate) fn folder(&self) -> Option<&Place> {
         self.made_for.as_ref().map(|(folder, _)| folder)
     }
 
-    /// The folder column `id` shows (`None`: no column there, or the shown one is no folder on this computer).
-    pub(crate) fn folder_of(&self, id: ColumnId) -> Option<&LocalPath> {
+    /// The folder column `id` shows (`None`: no column there, or the shown one is a virtual place).
+    pub(crate) fn folder_of(&self, id: ColumnId) -> Option<&Place> {
         if id == self.active() { self.folder() } else { self.column(id).map(|column| &column.folder) }
     }
 
@@ -406,7 +408,7 @@ impl Sides {
     /// chain anew, keeping the columns of the folders still on the way; other rules read every column again.
     /// Returns whether the chain was made anew.
     pub(crate) fn sync(&mut self, vcx: &mut ViewMut<'_>, cx: &App) -> bool {
-        let folder = (vcx.feed() == Feed::Disk).then(|| vcx.core.local_folder().cloned()).flatten();
+        let folder = vcx.core.place().filter(|place| !vcx.status().in_search && !place.is_virtual()).cloned();
         let Some(folder) = folder else {
             self.ancestors.clear();
             (self.peek, self.resting) = (None, None);
@@ -418,12 +420,13 @@ impl Sides {
         let rules = rules_of(vcx);
         let anew = !self.made_for.as_ref().is_some_and(|(made, n)| *made == folder && *n == starts);
         if anew {
-            // The navigation pane's places: the locations, and the favorites that are folders on this computer.
+            // The navigation pane's places: the locations, and the favorites that are folders.
             let pinned = favorites.iter().filter_map(|favorite| match favorite.target() {
-                FavoriteTarget::Folder(place) => place.local_folder(),
+                FavoriteTarget::Folder(place) => Some(place.clone()),
                 FavoriteTarget::File(_) => None,
             });
-            let chain = ColumnChain::to(&folder, locations.iter().map(|l| &l.path).chain(pinned), host.path_case());
+            let places: Vec<Place> = locations.iter().map(|l| Place::Folder(l.path.clone())).chain(pinned).collect();
+            let chain = ColumnChain::to(&folder, &places, host.path_case());
             let mut old = std::mem::take(&mut self.ancestors);
             for link in chain.links() {
                 let role = ColumnRole::Ancestor { child: link.child.clone() };
@@ -455,6 +458,11 @@ impl Sides {
         if vcx.core.has_selection() {
             self.drop_pick();
         }
+        // The list's own reading logs in to a server first: were it refused, every column would try once more.
+        let list = vcx.read();
+        if list.core.place_is(Place::is_remote) && (list.is_loading() || list.status().read_failed) {
+            return anew;
+        }
         for (_, column) in self.columns_mut() {
             if !column.job.fits(read) {
                 column.read(vcx, read);
@@ -465,9 +473,10 @@ impl Sides {
 
     /// File operations (or another window) changed `folders`: the columns of those folders are read again at the
     /// next paint, and their kept listings go. Returns whether a column is among them.
-    pub(crate) fn folders_changed(&mut self, folders: &[LocalPath], case: PathCase) -> bool {
+    pub(crate) fn folders_changed(&mut self, folders: &[ItemPath], case: PathCase) -> bool {
         let mut any = false;
-        for folder in folders {
+        for folder in folders.iter().cloned().map(Place::from) {
+            let folder = &folder;
             self.cache.forget(folder, case);
             for (_, column) in self.columns_mut().filter(|(_, column)| column.folder.same(folder, case)) {
                 column.job.set_source(None);
@@ -484,8 +493,7 @@ impl Sides {
         let core = &*vcx.core;
         let alone = |item| core.sel().count() == 0 || (core.sel().count() == 1 && core.sel().is_selected(item));
         let cursor = core.sel().cursor().filter(|&item| core.listing().item(item).is_dir() && alone(item));
-        let Some(folder) = cursor.and_then(|item| vcx.item_place(item)).and_then(|place| place.into_local_folder())
-        else {
+        let Some(folder) = cursor.and_then(|item| vcx.item_place(item)).filter(|place| !place.is_virtual()) else {
             (self.peek, self.resting) = (None, None);
             return;
         };

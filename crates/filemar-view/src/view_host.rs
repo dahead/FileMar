@@ -9,12 +9,14 @@ use filemar_core::folder_colors::Rgb;
 use filemar_core::navigation::{RecentFiles, RecentPlaces};
 use filemar_core::tags::ItemTags;
 use filemar_core::view_sections::ViewSections;
-use filemar_fs::listing::{Attrs, DirReader, Ext, FileType, ItemKind};
-use filemar_fs::path::{LocalPath, PathCase};
+use filemar_fs::control::Control;
+use filemar_fs::listing::{Attrs, DirReader, Ext, FileType, ItemKind, Listing};
+use filemar_fs::path::{LocalPath, PathCase, Place};
 use filemar_fs::transfer::TrashRoom;
 use filemar_platform::PlaceIcon;
 use gpui::{App, EntityId, Window};
 use std::collections::HashSet;
+use std::io;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -68,6 +70,15 @@ pub trait ViewHost: Sync {
 
     /// This system's reader of local folders, for a view's worker threads.
     fn dir_reader(&self) -> Arc<dyn DirReader>;
+
+    /// Reads the items of `folder` on this computer, inside an archive or on a server; ends early once `control` is
+    /// cancelled. A virtual place is not found, a server the user has to log in to first denies access. Blocking:
+    /// worker threads only.
+    fn list_folder(&self, folder: &Place, control: &Control) -> io::Result<Listing>;
+
+    /// The place the item at `item` of kind `kind` opens as when it is entered: a folder, or an archive file that
+    /// opens as one; `None` for any other file. No I/O.
+    fn opens_as(&self, item: &Place, kind: ItemKind) -> Option<Place>;
 
     /// How this system compares paths (whether case counts).
     fn path_case(&self) -> PathCase;

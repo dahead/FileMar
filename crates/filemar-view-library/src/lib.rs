@@ -26,7 +26,7 @@ use crate::spot::{Hit, Shown, Spot, TipAt};
 use filemar_core::settings::ModeId;
 use filemar_core::settings::ViewId;
 use filemar_fs::listing::ItemIx;
-use filemar_fs::path::LocalPath;
+use filemar_fs::path::{ItemPath, LocalPath};
 use filemar_ui_base::pen::Pen;
 use filemar_view::built::{Built, ViewStamp};
 use filemar_view::registry::{ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
@@ -168,11 +168,11 @@ impl Library {
     }
 
     /// File operations changed `folders`: the shelves of those that are subfolders here are read again.
-    pub(crate) fn folders_changed(&mut self, vcx: &mut ViewMut<'_>, folders: &[LocalPath]) {
+    pub(crate) fn folders_changed(&mut self, vcx: &mut ViewMut<'_>, folders: &[ItemPath]) {
         let Some(root) = self.shelves.root().map(PathBuf::from) else { return };
         let case = vcx.host().path_case();
         let mut any = false;
-        for f in folders {
+        for f in folders.iter().filter_map(ItemPath::local) {
             let Some(parent) = f.parent() else { continue };
             if case.same_path(parent, &root)
                 && let Some(name) = f.file_name()

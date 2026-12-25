@@ -430,14 +430,18 @@ impl<'a> ListInfo<'a> {
         };
         let p = core.palette();
         let color = if error.is_some() { filemar_view::paint::ERROR } else { p.text_tertiary };
-        let pos = v2(clip.center().x, clip.top() + 48.0 + painter.line_height(Size::Body) / 2.0);
-        painter.text(pos, Align::Center, text, Size::Body, color);
+        let line_h = painter.line_height(Size::Body);
+        let mut pos = v2(clip.center().x, clip.top() + 48.0 + line_h / 2.0);
+        for line in painter.wrap(text, Size::Body, clip.width() - 2.0 * m::LIST_MARGIN) {
+            painter.text(pos, Align::Center, line, Size::Body, color);
+            pos.y += line_h;
+        }
         // Below an error the user can do something about: what, one line of the text per line.
         let grant = self.browsing.error().filter(|_| !silent).and_then(ReadError::missing_grant);
         let hint = grant.map_or("", |grant| t(grant.hint()));
-        for (line, below) in hint.lines().zip(1u8..) {
-            let pos = v2(pos.x, pos.y + f32::from(below) * painter.line_height(Size::Body));
+        for line in hint.lines() {
             painter.text(pos, Align::Center, line, Size::Body, p.text_secondary);
+            pos.y += line_h;
         }
     }
 }

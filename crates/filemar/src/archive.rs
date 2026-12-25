@@ -85,6 +85,17 @@ pub(crate) fn settle(place: Place) -> Place {
     place.settled(&LearnedFolders)
 }
 
+/// The place the item at `item` of kind `kind` opens as when it is entered: a folder, or an archive file that opens as
+/// one (not on a server: a file there); `None` for any other file. No I/O.
+pub(crate) fn opens_as(item: Place, kind: filemar_fs::listing::ItemKind) -> Option<Place> {
+    // A file inside an archive would otherwise read as a folder of that archive.
+    if !kind.is_folder() && !item.name().is_some_and(archive_named) {
+        return None;
+    }
+    let place = settle(item);
+    (kind.is_folder() || matches!(place, Place::Archive(_))).then_some(place)
+}
+
 /// `path` as a path on this computer the system can open: a local folder or an item in one (also an archive file
 /// itself); `None` for a virtual place, a server path or a path inside an archive. No I/O.
 pub(crate) fn local_path(path: &Path) -> Option<LocalPath> {

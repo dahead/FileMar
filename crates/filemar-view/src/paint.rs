@@ -10,7 +10,7 @@ use crate::view_host::ItemIcons;
 use filemar_core::folder_colors::Rgb;
 use filemar_fs::listing::{CloudState, FileItem};
 use filemar_fs::listing::{ItemIx, Listing, Row};
-use filemar_fs::path::LocalPath;
+use filemar_fs::path::Place;
 use filemar_platform::PlaceIcon;
 use filemar_ui_base::anim;
 use filemar_ui_base::color::RgbExt;
@@ -314,14 +314,14 @@ fn picture(painter: &mut Painter, c: &mut IconCtx, rect: Rect, size: f32, found:
     drawn
 }
 
-/// An item of a folder on this computer that a view read beside the list's own items (a column of a parent
+/// An item of a folder that a view read beside the list's own items (a column of a parent
 /// folder): where it lies, the icon requests it belongs to, the color the user gave it, the place it is, whether it
 /// is a favorite and how faded it is shown.
 pub struct ListedItem<'a> {
     pub listing: &'a Listing,
     pub item: ItemIx,
     /// The folder `listing` was read from.
-    pub folder: &'a LocalPath,
+    pub folder: &'a Place,
     /// The list's icon requests (`None`: only the type's icon is shown).
     pub generation: Option<IconGeneration>,
     /// The folder's color, if the user gave it or a folder above it one.
@@ -341,7 +341,8 @@ pub fn listed_icon(painter: &mut Painter, c: &mut IconCtx, rect: Rect, at: &List
     let (listing, i) = (at.listing, at.item);
     let it = listing.item(i);
     let px = (size * c.scale).round() as u32;
-    let local = at.generation.map(|generation| (LocalItem::In(at.folder, listing.os_name(i)), generation));
+    let folder = at.folder.local_folder();
+    let local = folder.zip(at.generation).map(|(folder, of)| (LocalItem::In(folder, listing.os_name(i)), of));
     let mut found = Layers::default();
     if let Some((item, generation)) = local.filter(|_| c.thumbnails) {
         thumbnail(c, &mut found, item, ThumbStamp::for_thumbnail(it), px, generation);
@@ -355,8 +356,9 @@ pub fn listed_icon(painter: &mut Painter, c: &mut IconCtx, rect: Rect, at: &List
     // A user folder: its own icon, unless a color the user chose paints a folder-shaped one.
     if found.wants_more(c)
         && let Some(place) = at.place.filter(|_| color.is_none())
+        && let Some(folder) = folder
     {
-        found.offer(c.icons.place_icon(place, ItemAt::In(at.folder.as_path(), listing.os_name(i)), px));
+        found.offer(c.icons.place_icon(place, ItemAt::In(folder.as_path(), listing.os_name(i)), px));
     }
     if found.wants_more(c)
         && let Some(color) = color

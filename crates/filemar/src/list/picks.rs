@@ -3,13 +3,13 @@
 
 use super::{FileList, ListEvent};
 use crate::list::view_states::ViewStates;
-use filemar_fs::path::ItemLocation;
+use filemar_fs::path::{ItemLocation, ItemPath};
 use filemar_view::item_targets::{TargetSource, Targets};
 use filemar_view::view_cx::ViewEvent;
 use gpui::Context;
 
 impl FileList {
-    /// Opens the view's targets: one folder in the list, files with their default applications (many only after
+    /// Opens the view's targets: one folder or archive in the list, files with their default applications (many only after
     /// [`ListEvent::ConfirmOpen`]).
     pub(in crate::list) fn open_view_targets(
         &mut self,
@@ -20,9 +20,10 @@ impl FileList {
     ) {
         debug_assert_eq!(targets.source, TargetSource::View);
         if let [one] = &targets.items[..]
-            && one.is_folder()
+            && let Some(place) = crate::archive::place_of(&one.path)
+            && let Some(place) = crate::archive::opens_as(place, one.kind)
         {
-            return self.navigate_path(views, &one.path, cx);
+            return self.navigate(views, place, cx);
         }
         let files: Vec<ItemLocation> = targets
             .items
@@ -36,7 +37,9 @@ impl FileList {
         if files.len() > super::actions::MAX_OPEN_AT_ONCE && !confirmed {
             return cx.emit(ListEvent::ConfirmOpen(files.len()));
         }
-        cx.emit(ListEvent::View(ViewEvent::Opened(files.iter().filter_map(ItemLocation::item_path).collect())));
+        // Files inside an archive or on a server have no lasting local path: they are not remembered.
+        let lasting = files.iter().filter_map(ItemLocation::local).cloned().map(ItemPath::Local);
+        cx.emit(ListEvent::View(ViewEvent::Opened(lasting.collect())));
         self.open_files(files);
     }
 
