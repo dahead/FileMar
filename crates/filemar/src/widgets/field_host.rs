@@ -17,7 +17,7 @@ impl FieldHost for AppFields {
             // The text's own color: a field may lie on a ground that is not the theme's (a sheet of paper).
             caret: window.text_style().color,
             selection: p.selection_tint().into(),
-            scrollbar: super::scroll::colors(p),
+            scrollbar: super::scroll::style(p),
         }
     }
 

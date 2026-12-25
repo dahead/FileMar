@@ -1,7 +1,7 @@
 //! Scroll areas drawn in a test window: a target sent from the focused element moves every area around it, and the
 //! scroll bar answers the pointer.
 
-use super::{RevealTarget, ScrollAxes, ScrollbarColors, scroll_area, scrolled_into_view};
+use super::{RevealTarget, ScrollAxes, ScrollbarStyle, scroll_area, scrolled_into_view};
 use gpui::{
     Axis, Context, FocusHandle, InteractiveElement as _, IntoElement, Modifiers, MouseButton,
     ParentElement as _, Render, ScrollHandle, Styled as _, TestAppContext, VisualTestContext,
@@ -67,7 +67,7 @@ impl Render for Nested {
             "inner",
             &self.inner,
             ScrollAxes::Vertical,
-            ScrollbarColors::default(),
+            ScrollbarStyle::default(),
         )
         .flex()
         .flex_col()
@@ -81,7 +81,7 @@ impl Render for Nested {
                 "outer",
                 &self.outer,
                 ScrollAxes::Vertical,
-                ScrollbarColors::default(),
+                ScrollbarStyle::default(),
             )
             .flex()
             .flex_col()

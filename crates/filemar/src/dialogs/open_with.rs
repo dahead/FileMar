@@ -153,7 +153,7 @@ impl Render for OpenWith {
             .id("open-with")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key_down))
-            .child(controls::heading(tf!("openwith.title", name), m::FONT_HEADING).mb(px(8.0)))
+            .child(controls::heading(tf!("openwith.title", name), m::FONT_HEADING, p).mb(px(8.0)))
             .child(body)
             .child(modal::button_row([
                 open.into_any_element(),

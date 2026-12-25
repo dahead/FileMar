@@ -3,13 +3,13 @@
 
 use super::shade::{alpha, shadow};
 use super::{
-    Caption, DialogCorner, DropMark, ItemForm, ItemSkin, ItemStanding, Look, Part, Radii, Rounding, Sizes, SliderForm,
-    SortMark, Stage, State, Surface,
+    Caption, DialogCorner, DropMark, ItemForm, ItemSkin, ItemStanding, Look, PairPlate, Part, Radii, Rounding,
+    ScrollThumb, Sizes, SliderForm, SortMark, Stage, State, Surface, Titles,
 };
 use crate::color::{RgbaExt as _, SIGNAL_RED, hex, hex_alpha};
 use crate::geom::v2;
 use crate::theme::{Palette, metrics as m, mix};
-use gpui::{BoxShadow, Rgba, px};
+use gpui::{BoxShadow, FontWeight, Rgba, px};
 
 pub struct Flat;
 
@@ -98,7 +98,8 @@ impl Look for Flat {
                 State::Pressed => mix(p.content, p.text, 0.05),
                 State::Rest | State::Chosen | State::Focused | State::Disabled => CLEAR,
             }),
-            Part::DialogClose => Surface::filled(match state {
+            Part::DialogTitle => Surface::filled(CLEAR),
+            Part::DialogClose | Part::DialogMaximize => Surface::filled(match state {
                 State::Hovered | State::ChosenHovered => mix(p.popup, p.text, 0.08),
                 State::Pressed => mix(p.popup, p.text, 0.14),
                 State::Rest | State::Chosen | State::Focused | State::Disabled => CLEAR,
@@ -121,6 +122,10 @@ impl Look for Flat {
             },
             Part::StripButton => Surface::filled(trace(strip(p), state, None, 0.09, 0.05, p)),
             Part::ToolDivider => Surface::filled(p.divider),
+            Part::TabPair => {
+                Surface::filled(mix(p.window, p.text, p.brightness.dark_or(0.045, 0.08))).bordered(p.divider)
+            }
+            Part::HalfHead => Surface::filled(if chosen { p.layer } else { p.window }).bordered(p.divider),
             Part::ToolRow => Surface::filled(CLEAR),
             Part::ToolButton(_) => match state {
                 // Several are on all the time: the icon alone has the accent color, which else marks the selection.
@@ -255,7 +260,13 @@ impl Look for Flat {
 
     fn sizes(&self) -> Sizes {
         Sizes {
-            radii: Radii { control: CONTROL_RADIUS, overlay: OVERLAY_RADIUS, tab: OVERLAY_RADIUS, pill: ROUND },
+            radii: Radii {
+                control: CONTROL_RADIUS,
+                overlay: OVERLAY_RADIUS,
+                tab: OVERLAY_RADIUS,
+                panel: 6.0,
+                pill: ROUND,
+            },
             window_frame: 0.0,
             caption: Caption {
                 button: v2(m::CAPTION_BUTTON_WIDTH, m::TITLE_BAR_HEIGHT),
@@ -263,8 +274,14 @@ impl Look for Flat {
                 drop: m::TAB_TOP_GAP / 2.0,
                 end: 0.0,
             },
-            dialog: DialogCorner { close: v2(20.0, 20.0), inset: v2(4.0, 4.0) },
+            dialog: DialogCorner { close: v2(20.0, 20.0), inset: v2(4.0, 4.0), title_bar: 0.0 },
             slider: SliderForm { knob: v2(20.0, 20.0), groove: 4.0 },
+            scroll_thumb: ScrollThumb { width: 4.0, active_width: 7.0, radius: ROUND },
+            titles: Titles { weight: FontWeight::SEMIBOLD, growth: 0.0, front_tab: FontWeight::SEMIBOLD },
+            pair_plate: PairPlate { end: 0.0, foot: 2.0 },
+            check: 18.0,
+            switch: v2(m::SWITCH_WIDTH, m::SWITCH_HEIGHT),
+            item_line: 0.0,
             focused_foot: 2.0,
             tool_button: TOOL_BUTTON,
             tool_rim: 0.0,

@@ -62,7 +62,7 @@ impl Render for BatchRename {
                     .child(t("rename.renaming")),
             );
         }
-        let title = controls::heading(filemar_i18n::tf!("rename.title", self.plan().count()), m::FONT_HEADING)
+        let title = controls::heading(filemar_i18n::tf!("rename.title", self.plan().count()), m::FONT_HEADING, p)
             .id("rename-title")
             .flex_1()
             .on_mouse_down(
@@ -73,12 +73,13 @@ impl Render for BatchRename {
                     }
                 }),
             );
+        let corner = p.look.sizes().dialog;
         let header = div()
             .flex()
             .items_center()
             .gap(px(12.0))
             .mb(px(10.0))
-            .mr(px(p.look.sizes().dialog.close.x + p.look.sizes().dialog.close.y + 8.0))
+            .mr(px(corner.taken(corner.close.x + corner.close.y + 8.0)))
             .child(title)
             .child(preset_menu(self, p, cx));
         frame
@@ -397,7 +398,7 @@ fn preview_table(
         "rename-preview-scrollbar",
         &scroll.0.borrow().base_handle,
         Axis::Vertical,
-        crate::widgets::scroll::colors(p),
+        crate::widgets::scroll::style(p),
     );
     let all = match dialog.plan().coverage() {
         Coverage::All => CheckState::On,

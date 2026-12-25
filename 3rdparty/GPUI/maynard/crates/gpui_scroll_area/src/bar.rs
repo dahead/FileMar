@@ -9,21 +9,43 @@ use gpui::{
     ScrollHandle, Styled as _, Window, canvas, fill, hsla, px, size,
 };
 
-/// The colors of a scroll bar's thumb.
+/// How a scroll bar's thumb is drawn.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ScrollbarColors {
-    /// While the pointer is elsewhere.
-    pub rest: Hsla,
-    /// Under the pointer and while it is dragged.
-    pub active: Hsla,
+pub struct Thumb {
+    pub color: Hsla,
+    /// Its thickness across the bar.
+    pub width: f32,
+    /// Its corners; at most half its width shows, which makes round ends.
+    pub radius: f32,
 }
 
-impl Default for ScrollbarColors {
-    fn default() -> Self {
+/// The thumb of a scroll bar in its two states.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ScrollbarStyle {
+    /// While the pointer is elsewhere.
+    pub rest: Thumb,
+    /// Under the pointer and while it is dragged.
+    pub active: Thumb,
+}
+
+impl ScrollbarStyle {
+    /// A thin thumb with round ends in these colors, wider while it is active.
+    pub fn round(rest: Hsla, active: Hsla) -> Self {
+        let thumb = |color, width: f32| Thumb {
+            color,
+            width,
+            radius: width / 2.0,
+        };
         Self {
-            rest: hsla(0., 0., 0.55, 0.6),
-            active: hsla(0., 0., 0.7, 0.85),
+            rest: thumb(rest, 4.0),
+            active: thumb(active, 7.0),
         }
+    }
+}
+
+impl Default for ScrollbarStyle {
+    fn default() -> Self {
+        Self::round(hsla(0., 0., 0.55, 0.6), hsla(0., 0., 0.7, 0.85))
     }
 }
 
@@ -33,7 +55,7 @@ pub struct Scrollbar {
     id: ElementId,
     handle: ScrollHandle,
     axis: Axis,
-    colors: ScrollbarColors,
+    style: ScrollbarStyle,
     /// The bar along the other axis may show too: this one stops short of the corner where they meet.
     shares_corner: bool,
 }
@@ -45,13 +67,13 @@ impl Scrollbar {
         id: impl Into<ElementId>,
         handle: &ScrollHandle,
         axis: Axis,
-        colors: ScrollbarColors,
+        style: ScrollbarStyle,
     ) -> Self {
         Self {
             id: id.into(),
             handle: handle.clone(),
             axis,
-            colors,
+            style,
             shares_corner: false,
         }
     }
@@ -69,7 +91,7 @@ impl RenderOnce for Scrollbar {
             id,
             handle,
             axis,
-            colors,
+            style,
             shares_corner,
         } = self;
         canvas(
@@ -85,10 +107,14 @@ impl RenderOnce for Scrollbar {
                     return;
                 };
                 let hovered = hitbox.is_hovered(window);
-                let look = Look::of(grab.read(cx).is_some(), hovered);
+                let thumb = if grab.read(cx).is_some() || hovered {
+                    style.active
+                } else {
+                    style.rest
+                };
                 window.paint_quad(
-                    fill(bar.thumb_bounds(look), look.color(colors))
-                        .corner_radii(px(look.width() / 2.0)),
+                    fill(bar.thumb_bounds(thumb.width), thumb.color)
+                        .corner_radii(px(thumb.radius.min(thumb.width / 2.0))),
                 );
                 listen(bar, handle, hitbox, grab, hovered, window);
             },
@@ -101,39 +127,6 @@ impl RenderOnce for Scrollbar {
 /// Where the thumb was grabbed, from its start, while a drag runs.
 #[derive(Clone, Copy)]
 struct Grab(f32);
-
-/// How the thumb looks.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Look {
-    Rest,
-    /// Under the pointer or dragged: the bar grows.
-    Active,
-}
-
-impl Look {
-    fn of(dragging: bool, hovered: bool) -> Self {
-        if dragging || hovered {
-            Look::Active
-        } else {
-            Look::Rest
-        }
-    }
-
-    /// The thumb's thickness across the bar.
-    fn width(self) -> f32 {
-        match self {
-            Look::Rest => 4.0,
-            Look::Active => 7.0,
-        }
-    }
-
-    fn color(self, colors: ScrollbarColors) -> Hsla {
-        match self {
-            Look::Rest => colors.rest,
-            Look::Active => colors.active,
-        }
-    }
-}
 
 /// A bar's geometry for the view and offsets of a scroll handle.
 #[derive(Clone, Copy)]
@@ -208,10 +201,9 @@ impl Bar {
         handle.set_offset(handle.offset().apply_along(self.axis, |_| px(-offset)));
     }
 
-    /// Where the thumb is drawn as it looks now: at the view's edge, thinner than the track.
-    fn thumb_bounds(&self, look: Look) -> Bounds<Pixels> {
+    /// Where a thumb `width` thick is drawn: at the view's edge, thinner than the track.
+    fn thumb_bounds(&self, width: f32) -> Bounds<Pixels> {
         let cross = self.axis.invert();
-        let width = look.width();
         let edge = self.track.origin.along(cross) + self.track.size.along(cross);
         Bounds::new(
             self.track

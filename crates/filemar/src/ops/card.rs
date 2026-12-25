@@ -346,7 +346,7 @@ pub(crate) fn error_list(
         .overflow_y_scroll()
         .px(px(10.0))
         .py(px(8.0))
-        .rounded(px(6.0))
+        .rounded(px(p.look.sizes().radii.panel))
         .bg(p.content)
         .text_size(px(m::FONT_SMALL))
         .child(selectable::label(selection, ErrorsOf(id), shown, p, cx))

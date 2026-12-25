@@ -5,7 +5,7 @@
 
 use super::menu::FieldTexts;
 use gpui::{App, Global, Hsla, Window, hsla};
-use gpui_scroll_area::ScrollbarColors;
+use gpui_scroll_area::ScrollbarStyle;
 use std::rc::Rc;
 
 /// The colors a field paints with; the text itself takes the color of the text style around it.
@@ -17,7 +17,7 @@ pub struct FieldColors {
     /// Behind the selected text.
     pub selection: Hsla,
     /// The thumb of a field of several lines.
-    pub scrollbar: ScrollbarColors,
+    pub scrollbar: ScrollbarStyle,
 }
 
 impl Default for FieldColors {
@@ -26,7 +26,7 @@ impl Default for FieldColors {
             placeholder: hsla(0., 0., 0.5, 1.),
             caret: hsla(0., 0., 0.9, 1.),
             selection: hsla(0.58, 0.6, 0.5, 0.35),
-            scrollbar: ScrollbarColors::default(),
+            scrollbar: ScrollbarStyle::default(),
         }
     }
 }

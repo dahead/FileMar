@@ -325,12 +325,13 @@ fn tab_element(
     let hovered = !dragging && tabs.bar().hovered() == Some(BarItemKey::Tab(id));
     let h = height - m::TAB_TOP_GAP;
     let show_close = !tab.pinned() && !dragging && (active || hovered) && (active || item.w >= m::TAB_CLOSE_MIN_WIDTH);
+    let end = if show_close { m::TAB_CLOSE_SIZE } else { 0.0 };
     let title = tab.title(cx);
     let title = match tab.shows_full_path(cx) && !tab.pinned() {
         true => {
-            let close = if show_close { m::TAB_CLOSE_SIZE } else { 0.0 };
-            let room = item.w - 2.0 * m::TAB_PAD - m::ICON_SMALL - m::ICON_GAP - close;
-            crate::tabs::title::fit_path(window, look.font, &title, room).map_or(title, Into::into)
+            let room = item.w - 2.0 * m::TAB_PAD - m::ICON_SMALL - m::ICON_GAP - end;
+            let weight = if active { p.look.sizes().titles.front_tab } else { gpui::FontWeight::NORMAL };
+            crate::tabs::title::fit_path(window, look.font, weight, &title, room).map_or(title, Into::into)
         }
         false => title,
     };
@@ -341,6 +342,7 @@ fn tab_element(
         separator: !active && !hovered && next_plain,
         icon,
         title: title.into_owned().into(),
+        end,
     };
     let settings = SettingsStore::read(cx);
     let body = paint::tab(tab, &tab_look, item.w, h, p, settings);

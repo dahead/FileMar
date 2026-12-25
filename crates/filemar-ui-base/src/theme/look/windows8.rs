@@ -8,13 +8,13 @@ use super::made::Made;
 use super::shade::{alpha, ring, shadow};
 use super::tint::{Step, accent, gray, slope};
 use super::{
-    Caption, DialogCorner, DropMark, ItemForm, ItemSkin, ItemStanding, Look, Part, Radii, Rounding, Sizes, SliderForm,
-    SortMark, Stage, State, Surface,
+    Caption, DialogCorner, DropMark, ItemForm, ItemSkin, ItemStanding, Look, PairPlate, Part, Radii, Rounding,
+    ScrollThumb, Sizes, SliderForm, SortMark, Stage, State, Surface, Titles,
 };
 use crate::color::{Oklch, RgbaExt as _, hex, hex_alpha};
 use crate::geom::{V2, v2};
 use crate::theme::{Palette, metrics as m, mix};
-use gpui::{BoxShadow, Rgba, px};
+use gpui::{BoxShadow, FontWeight, Rgba, px};
 
 /// No fill.
 const CLEAR: Rgba = hex_alpha(0, 0.0);
@@ -24,6 +24,8 @@ const BLACK: Rgba = hex(0x000000);
 const LINE: f32 = 1.0;
 /// The colored frame around the window and around dialogs.
 const FRAME: f32 = 7.0;
+/// Height of a dialog's title bar, with the line above it.
+const DIALOG_TITLE: f32 = 30.0;
 /// Height of the buttons in the bars.
 const TOOL_BUTTON: f32 = 28.0;
 /// Height of push buttons, drop-downs and the fields in the bars.
@@ -108,17 +110,27 @@ impl Windows8 {
         Surface::filled(tone(p, fill)).shaded([ring(tone(p, line), LINE)])
     }
 
+    /// [`Self::plate`] on the ground of the files: as far from it in lightness as it would be from pure white (or
+    /// the usual black), so that it shows on tinted grounds too.
+    fn list_plate(p: &Palette, day: Plate, night: Plate) -> Surface {
+        /// The lightness of the usual ground in dark themes.
+        const NIGHT: f32 = 0.22;
+        let away = Oklch::of(p.content).lightness - p.brightness.dark_or(NIGHT, 1.0);
+        let settle = |((fill, strength, turn), line): Plate| ((fill + away, strength, turn), line);
+        Self::plate(p, settle(day), settle(night))
+    }
+
     /// The plate under the pointer in the list.
     fn touched_plate(p: &Palette) -> Surface {
-        Self::plate(p, ((0.960, 0.018, 0.0), (0.800, 0.085, 0.0)), ((0.290, 0.030, 0.0), (0.420, 0.060, 0.0)))
+        Self::list_plate(p, ((0.960, 0.018, 0.0), (0.800, 0.085, 0.0)), ((0.290, 0.045, 0.0), (0.420, 0.070, 0.0)))
     }
 
     /// The plate of what is selected; `touched`: with the pointer over it.
     fn selected_plate(p: &Palette, touched: bool) -> Surface {
         if touched {
-            Self::plate(p, ((0.900, 0.050, 0.0), (0.660, 0.130, 0.0)), ((0.430, 0.090, 0.0), (0.640, 0.120, 0.0)))
+            Self::list_plate(p, ((0.900, 0.050, 0.0), (0.660, 0.130, 0.0)), ((0.430, 0.090, 0.0), (0.640, 0.120, 0.0)))
         } else {
-            Self::plate(p, ((0.920, 0.040, 0.0), (0.700, 0.120, 0.0)), ((0.375, 0.080, 0.0), (0.580, 0.110, 0.0)))
+            Self::list_plate(p, ((0.920, 0.040, 0.0), (0.700, 0.120, 0.0)), ((0.375, 0.080, 0.0), (0.580, 0.110, 0.0)))
         }
     }
 
@@ -250,6 +262,10 @@ impl Look for Windows8 {
                 State::Rest | State::Chosen | State::Focused | State::Disabled => CLEAR,
             })
             .inked(Self::frame_ink(p)),
+            Part::DialogMaximize => self.surface(Part::CaptionButton, state, p),
+            Part::DialogTitle => {
+                Surface::filled(p.window).bordered(Self::frame_edge(p)).inked(Self::frame_ink(p)).rounded(0.0)
+            }
             Part::CaptionClose | Part::DialogClose => self.close(state),
             // The front tab and the bars below it are one white sheet; the commands lie on a gray ribbon in it.
             Part::Frame => Surface::filled(p.content),
@@ -274,6 +290,8 @@ impl Look for Windows8 {
                 }
             }
             .rounded(0.0),
+            Part::TabPair => Surface::filled(mix(p.window, BLACK, 0.10)).bordered(CLEAR),
+            Part::HalfHead => Surface::filled(if chosen { p.layer } else { p.content }).bordered(p.divider),
             Part::ToolRow => Surface::filled(CLEAR),
             Part::ToolDivider => Surface::filled(p.divider),
             Part::ToolButton(_) => Self::tool(p, state),
@@ -350,14 +368,11 @@ impl Look for Windows8 {
                 .rounded(0.0)
                 .shaded([menu_shadow(p)]),
             // A window of its own: the colored frame lies around it and takes no room.
-            Part::Dialog => Surface::filled(p.content)
-                .bordered(mix(p.window, BLACK, p.brightness.dark_or(0.3, 0.12)))
-                .rounded(0.0)
-                .shaded([
-                    shadow(6.0, 22.0, FRAME, 0.35),
-                    around(Self::frame_edge(p), FRAME + LINE),
-                    around(p.window, FRAME),
-                ]),
+            Part::Dialog => Surface::filled(p.content).bordered(p.content).rounded(0.0).shaded([
+                shadow(6.0, 22.0, FRAME, 0.35),
+                around(Self::frame_edge(p), FRAME),
+                around(p.window, FRAME - LINE),
+            ]),
             Part::ColumnHead => match state {
                 State::Hovered | State::ChosenHovered => {
                     Surface::filled(tone(p, p.brightness.dark_or((0.310, 0.040, 0.0), (0.935, 0.028, 0.0))))
@@ -415,11 +430,22 @@ impl Look for Windows8 {
 
     fn sizes(&self) -> Sizes {
         Sizes {
-            radii: Radii { control: 0.0, overlay: 0.0, tab: 0.0, pill: 0.0 },
+            radii: Radii { control: 0.0, overlay: 0.0, tab: 0.0, panel: 0.0, pill: 0.0 },
             window_frame: FRAME,
             caption: Caption { button: v2(29.0, 20.0), close: v2(45.0, 20.0), drop: 0.0, end: FRAME },
-            dialog: DialogCorner { close: v2(45.0, 20.0), inset: V2::ZERO },
+            dialog: DialogCorner {
+                close: v2(45.0, 20.0),
+                inset: v2(0.0, LINE - DIALOG_TITLE),
+                title_bar: DIALOG_TITLE,
+            },
             slider: SliderForm { knob: v2(11.0, 11.0), groove: 11.0 },
+            scroll_thumb: ScrollThumb { width: 8.0, active_width: 10.0, radius: 0.0 },
+            titles: Titles { weight: FontWeight::NORMAL, growth: 3.0, front_tab: FontWeight::NORMAL },
+            // It ends with the front tab and stands on the bars like it.
+            pair_plate: PairPlate { end: 2.0, foot: 0.0 },
+            check: 15.0,
+            switch: v2(50.0, m::SWITCH_HEIGHT),
+            item_line: LINE,
             focused_foot: LINE,
             tool_button: TOOL_BUTTON,
             tool_rim: 0.0,

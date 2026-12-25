@@ -178,6 +178,7 @@ pub(super) fn ghost(tabs: &Tabs, p: &'static Palette, window: &Window, cx: &App)
                     separator: false,
                     icon,
                     title: tab.title(cx).into_owned().into(),
+                    end: 0.0,
                 };
                 paint::tab(&tabs.strip().tabs()[i], &look, g.w, height, p, settings)
             }

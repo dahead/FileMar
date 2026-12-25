@@ -148,7 +148,8 @@ impl ScrollState {
                 }
             };
             let alpha = if hot { 0.45 } else { 0.28 };
-            painter.rect(thumb, (BAR - 2.0 * inset) / 2.0, mix(p.content, p.text, alpha));
+            let radius = p.look.sizes().scroll_thumb.radius.min((BAR - 2.0 * inset) / 2.0);
+            painter.rect(thumb, radius, mix(p.content, p.text, alpha));
         }
     }
 

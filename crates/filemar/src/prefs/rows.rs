@@ -10,7 +10,7 @@ use super::search_text::SearchText;
 use super::setting_id::{SettingId, SettingsMenu};
 use crate::app_state::settings_store::SettingsStore;
 
-use crate::widgets::controls::{group_box, help_styled, switch};
+use crate::widgets::controls::{group_box, heading, help_styled, switch};
 use crate::widgets::dropdown::{OpenMenu, dropdown};
 use filemar_core::settings::Settings;
 use filemar_i18n::{Choice, t};
@@ -166,12 +166,7 @@ impl<'a> Rows<'a> {
             self.pending_page = Some(title);
         } else {
             self.column.push(
-                div()
-                    .pb(px(m::SETTINGS_SPACE_S))
-                    .text_size(px(m::FONT_HEADING))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(title)
-                    .into_any_element(),
+                div().pb(px(m::SETTINGS_SPACE_S)).child(heading(title, m::FONT_HEADING, self.p)).into_any_element(),
             );
         }
     }

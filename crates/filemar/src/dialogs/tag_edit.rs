@@ -131,7 +131,7 @@ impl Render for TagEdit {
                     cx.emit(TagEditEvent::Cancel);
                 }
             }))
-            .child(controls::heading(title, m::FONT_HEADING))
+            .child(controls::heading(title, m::FONT_HEADING, p))
             .child(label("common.name"))
             .child(widgets::text_field(&self.input, p, window, cx))
             .children(shown.map(|problem| {

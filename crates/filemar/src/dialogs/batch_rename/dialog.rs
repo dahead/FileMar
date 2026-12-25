@@ -270,8 +270,18 @@ impl BatchRename {
     }
 
     /// A drag at the grip starts at `from`.
-    pub(super) fn start_resize(&mut self, from: gpui::Point<gpui::Pixels>, window: &mut Window, _: &mut Context<Self>) {
-        self.drag = Some(LayoutDrag::Grip(self.layout.size().start_resize(from, window.viewport_size())));
+    pub(super) fn start_resize(
+        &mut self,
+        from: gpui::Point<gpui::Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let p = filemar_ui_base::theme::palette(
+            crate::app_state::settings_store::SettingsStore::read(cx).appearance.theme,
+            window,
+            cx,
+        );
+        self.drag = Some(LayoutDrag::Grip(self.layout.size().start_resize(from, window.viewport_size(), p)));
     }
 
     /// A drag at the right border of `column` starts at `from`.

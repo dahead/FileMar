@@ -193,7 +193,7 @@ impl Render for SavedSearchDialog {
         };
         let date = date_controls(self, p, window, cx);
         let size = self.dialog_size();
-        let heading = controls::heading(title, m::FONT_HEADING).id("ss-title").on_mouse_down(
+        let heading = controls::heading(title, m::FONT_HEADING, p).id("ss-title").on_mouse_down(
             MouseButton::Left,
             cx.listener(|this, e: &MouseDownEvent, _, cx| {
                 if e.click_count == 2 {

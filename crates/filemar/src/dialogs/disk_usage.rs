@@ -281,7 +281,7 @@ impl Render for DiskUsage {
                     cx.emit(UsageAction::Close);
                 }
             }))
-            .child(controls::heading(t("disk.disk_usage"), m::FONT_HEADING).mb(px(4.0)));
+            .child(controls::heading(t("disk.disk_usage"), m::FONT_HEADING, p).mb(px(4.0)));
         let mut buttons = Vec::new();
         match self.tree.clone() {
             None => frame = frame.child(self.scanning(p, cx).h(px(height - 60.0))),

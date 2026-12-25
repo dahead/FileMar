@@ -131,7 +131,7 @@ impl Render for Disconnect {
                     cx.emit(DisconnectEvent::Close);
                 }
             }))
-            .child(controls::heading(t("connect.disconnect_title"), m::FONT_HEADING))
+            .child(controls::heading(t("connect.disconnect_title"), m::FONT_HEADING, p))
             .child(list)
             .child(modal::button_row([close.into_any_element()]))
     }

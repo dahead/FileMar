@@ -8,7 +8,8 @@ use super::Tooltip;
 use super::modal::{self, BACKDROP_PADDING};
 use crate::glyphs::{Glyph, glyph};
 use filemar_i18n::t;
-use filemar_ui_base::theme::{Palette, metrics as m, mix};
+use filemar_ui_base::theme::look::{DressControl as _, Part, State};
+use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     Context, CursorStyle, Div, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _,
     Pixels, Point, Size, StatefulInteractiveElement as _, Styled as _, Window, div, px, size,
@@ -45,10 +46,10 @@ impl DialogSize {
     }
 
     /// The size the dialog has in a window of `viewport` (the height only counts for [`Resizes::Both`]).
-    pub(crate) fn shown(self, viewport: Size<Pixels>) -> Size<f32> {
+    pub(crate) fn shown(self, viewport: Size<Pixels>, p: &Palette) -> Size<f32> {
         let room = size(
             (f32::from(viewport.width) - 2.0 * BACKDROP_PADDING).max(0.0),
-            (f32::from(viewport.height) - 2.0 * BACKDROP_PADDING).max(0.0),
+            (f32::from(viewport.height) - 2.0 * BACKDROP_PADDING - p.look.sizes().dialog.title_bar).max(0.0),
         );
         if self.maximized { room } else { size(self.size.width.min(room.width), self.size.height.min(room.height)) }
     }
@@ -56,7 +57,7 @@ impl DialogSize {
     /// The dialog's surface in a window of `viewport`: as wide (and for [`Resizes::Both`] as high) as shown, room
     /// for the grip and the maximize button.
     pub(crate) fn frame(self, viewport: Size<Pixels>, p: &Palette) -> Div {
-        let shown = self.shown(viewport);
+        let shown = self.shown(viewport, p);
         let frame = modal::dialog_frame(shown.width, p).relative();
         match self.resizes {
             Resizes::Both => frame.h(px(shown.height)),
@@ -73,8 +74,8 @@ impl DialogSize {
     }
 
     /// A drag at the grip that starts at `from` in a window of `viewport`.
-    pub(crate) fn start_resize(self, from: Point<Pixels>, viewport: Size<Pixels>) -> Resize {
-        Resize { from, start: self.shown(viewport) }
+    pub(crate) fn start_resize(self, from: Point<Pixels>, viewport: Size<Pixels>, p: &Palette) -> Resize {
+        Resize { from, start: self.shown(viewport, p) }
     }
 
     /// Follows `resize` with the pointer at `at`.
@@ -114,7 +115,7 @@ pub(crate) fn maximize_button<V: 'static>(
 ) -> impl IntoElement {
     let corner = p.look.sizes().dialog;
     let side = corner.close.y;
-    let (hover, pressed) = (mix(p.popup, p.text, 0.08), mix(p.popup, p.text, 0.14));
+    let ink = p.surface(Part::DialogMaximize, State::Rest).ink_or(p.text_secondary);
     let (g, tip) = if dialog.maximized() {
         (Glyph::Restore, t("window.restore_down"))
     } else {
@@ -130,9 +131,8 @@ pub(crate) fn maximize_button<V: 'static>(
         .items_center()
         .justify_center()
         .rounded(px(p.control_radius()))
-        .hover(move |s| s.bg(hover))
-        .active(move |s| s.bg(pressed))
-        .child(glyph(g, side, p.text_secondary))
+        .dress_as(Part::DialogMaximize, State::Rest, p)
+        .child(glyph(g, side, ink))
         .tooltip(Tooltip::text(tip))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(cx.listener(move |this, _, _, cx| toggle(this, cx)))

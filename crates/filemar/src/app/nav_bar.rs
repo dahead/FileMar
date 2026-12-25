@@ -386,7 +386,8 @@ fn address_path(
 ) -> AnyElement {
     let text = folder.address(saved);
     let max = (width - 2.0 * CRUMB_PAD).max(0.0);
-    let shown = crate::tabs::title::fit_path(window, font, &text, max).unwrap_or_else(|| text.into_owned());
+    let shown = crate::tabs::title::fit_path(window, font, gpui::FontWeight::NORMAL, &text, max)
+        .unwrap_or_else(|| text.into_owned());
     div()
         .flex_none()
         .px(px(CRUMB_PAD))

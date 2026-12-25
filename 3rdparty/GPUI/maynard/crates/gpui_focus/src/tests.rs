@@ -8,7 +8,7 @@ use gpui::{
     ParentElement as _, Render, ScrollHandle, Styled as _, TestAppContext, VisualTestContext,
     Window, div, px, size,
 };
-use gpui_scroll_area::{ScrollAxes, ScrollbarColors, scroll_area};
+use gpui_scroll_area::{ScrollAxes, ScrollbarStyle, scroll_area};
 
 #[test]
 fn navigation_keys_are_read_once_from_the_keystroke() {
@@ -53,7 +53,7 @@ impl Render for Dialog {
             "area",
             &self.area,
             ScrollAxes::Vertical,
-            ScrollbarColors::default(),
+            ScrollbarStyle::default(),
         )
         .flex()
         .flex_col()

@@ -113,7 +113,7 @@ impl Render for ScanFolder {
                 }
                 _ => {}
             }))
-            .child(controls::heading(t("scan.title"), m::FONT_HEADING))
+            .child(controls::heading(t("scan.title"), m::FONT_HEADING, p))
             .child(folder)
             .child(parts.child(tags))
             .child(controls::help_text(t("scan.help"), p).mt(px(12.0)))

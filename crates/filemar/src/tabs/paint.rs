@@ -27,6 +27,8 @@ pub(crate) struct TabLook {
     pub(crate) icon: TabIcon,
     /// [`Tab::title`].
     pub(crate) title: gpui::SharedString,
+    /// Room at the right end the title keeps clear for the close button.
+    pub(crate) end: f32,
 }
 
 /// The fill behind a tab, the first that applies.
@@ -144,7 +146,8 @@ pub(crate) fn tab(tab: &Tab, look: &TabLook, w: f32, h: f32, p: &Palette, settin
         .flex()
         .items_center()
         .gap(px(m::ICON_GAP))
-        .px(px(m::TAB_PAD))
+        .pl(px(m::TAB_PAD))
+        .pr(px(m::TAB_PAD + look.end))
         .child(icon)
         .when(!tab.pinned(), |d| {
             d.child(
@@ -155,7 +158,7 @@ pub(crate) fn tab(tab: &Tab, look: &TabLook, w: f32, h: f32, p: &Palette, settin
                     .whitespace_nowrap()
                     .text_ellipsis()
                     .text_color(line_color)
-                    .when(look.active, |d| d.font_weight(gpui::FontWeight::SEMIBOLD))
+                    .when(look.active, |d| d.font_weight(p.look.sizes().titles.front_tab))
                     .child(look.title.clone()),
             )
         });
@@ -177,15 +180,17 @@ pub(crate) fn close_button(p: &Palette) -> Div {
 
 /// The shared rounded container behind a split view's handle and halves, `w` wide and `h` high.
 pub(crate) fn pair_container(w: f32, h: f32, p: &Palette) -> Div {
+    /// Room above the plate.
+    const HEAD: f32 = 2.0;
+    let plate = p.look.sizes().pair_plate;
     div()
         .absolute()
-        .top(px(2.0))
-        .h(px((h - 4.0).max(0.0)))
-        .w(px(w))
+        .top(px(HEAD))
+        .h(px((h - HEAD - plate.foot).max(0.0)))
+        .w(px((w - plate.end).max(0.0)))
         .rounded(px(p.tab_radius() + 1.0))
-        .bg(mix(p.window, p.text, p.brightness.dark_or(0.045, 0.08)))
         .border_1()
-        .border_color(p.divider)
+        .dress(&p.surface(Part::TabPair, State::Rest))
 }
 
 /// The handle of a split view in a slot `w` wide and `h` high: two panes side by side, the focused one filled when

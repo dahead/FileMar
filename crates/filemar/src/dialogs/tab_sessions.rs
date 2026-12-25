@@ -310,7 +310,7 @@ impl Render for TabSessions {
                     cx.emit(SessionAction::Close);
                 }
             }))
-            .child(controls::heading(t("sessions.tab_sessions"), m::FONT_HEADING).mb(px(8.0)))
+            .child(controls::heading(t("sessions.tab_sessions"), m::FONT_HEADING, p).mb(px(8.0)))
             .child(div().mb(px(4.0)).child(tf!("sessions.save_tabs_window", self.tab_count)))
             .child(
                 div()

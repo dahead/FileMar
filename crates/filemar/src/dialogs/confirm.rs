@@ -17,6 +17,9 @@ use gpui::{
     ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 
+/// How many lines a question may take.
+const TITLE_LINES: usize = 4;
+
 /// The answer of the chosen button (the cancel button's is also Esc's and the close button's).
 pub(crate) struct Chosen<A>(pub(crate) A);
 
@@ -183,7 +186,10 @@ impl<A: Copy + 'static> Render for Confirm<A> {
                 }
                 _ => {}
             }))
-            .child(controls::heading(self.title.clone(), m::FONT_HEADING))
+            // A question names files: it wraps instead of losing its end.
+            .child(
+                controls::heading(self.title.clone(), m::FONT_HEADING, p).whitespace_normal().line_clamp(TITLE_LINES),
+            )
             .child(div().mt(px(6.0)).text_color(p.text_secondary).child(self.text.clone()))
             .child(modal::button_row(buttons.collect::<Vec<_>>()))
     }

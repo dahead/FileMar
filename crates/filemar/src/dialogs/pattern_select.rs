@@ -123,7 +123,7 @@ impl Render for PatternSelect {
                     cx.emit(PatternEvent::Cancel);
                 }
             }))
-            .child(controls::heading(t("select.select_pattern"), m::FONT_HEADING))
+            .child(controls::heading(t("select.select_pattern"), m::FONT_HEADING, p))
             .child(div().mt(px(12.0)).mb(px(4.0)).child(t("select.names_matching")))
             .child(widgets::text_field(&self.input, p, window, cx))
             .child(div().mt(px(6.0)).text_size(px(m::FONT_SMALL)).text_color(status_color).child(self.status()))

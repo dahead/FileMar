@@ -8,6 +8,7 @@ use crate::list::Scope;
 use crate::tabs::Tabs;
 use crate::widgets::Tooltip;
 use filemar_i18n::t;
+use filemar_ui_base::theme::look::{Dress as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     Context, Div, InteractiveElement as _, MouseButton, ParentElement as _, StatefulInteractiveElement as _,
@@ -48,9 +49,8 @@ pub(super) fn half_header(
         .w_full()
         .h(px(m::HALF_HEADER_HEIGHT))
         .px(px(10.0))
-        .bg(if focused { p.layer } else { p.window })
         .border_b_1()
-        .border_color(p.divider)
+        .dress(&p.surface(Part::HalfHead, State::toggle(focused, true)))
         .text_size(px(m::FONT_SMALL))
         .text_color(text)
         .child(
@@ -58,7 +58,7 @@ pub(super) fn half_header(
                 .min_w_0()
                 .flex_shrink(1.0)
                 .truncate()
-                .when(focused, |d| d.font_weight(gpui::FontWeight::SEMIBOLD))
+                .when(focused, |d| d.font_weight(p.look.sizes().titles.front_tab))
                 .child(title),
         )
         .children(badge.map(|(label, pane)| {
@@ -71,7 +71,7 @@ pub(super) fn half_header(
                 .h(px(m::HALF_HEADER_HEIGHT - 6.0))
                 .pl(px(8.0))
                 .pr(px(2.0))
-                .rounded_full()
+                .rounded(px(p.look.sizes().radii.pill))
                 .bg(tint)
                 .text_color(p.text)
                 .child(div().max_w(px(220.0)).truncate().child(label))
@@ -82,7 +82,7 @@ pub(super) fn half_header(
                         .items_center()
                         .justify_center()
                         .size(px(m::HALF_HEADER_HEIGHT - 10.0))
-                        .rounded_full()
+                        .rounded(px(p.look.sizes().radii.pill))
                         .hover(|s| s.bg(mix(tint, p.text, 0.15)))
                         .tooltip(Tooltip::text(t("split.clear_filter")))
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())

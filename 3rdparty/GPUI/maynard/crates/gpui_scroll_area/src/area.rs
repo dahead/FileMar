@@ -2,7 +2,7 @@
 //! scroll bar on each, and moves a target sent out from the focused element into view.
 
 use super::axes::ScrollAxes;
-use super::bar::{Scrollbar, ScrollbarColors};
+use super::bar::{Scrollbar, ScrollbarStyle};
 use super::reveal::Reveal;
 use gpui::{
     AnyElement, App, Axis, Div, ElementId, InteractiveElement, Interactivity, IntoElement,
@@ -10,7 +10,7 @@ use gpui::{
     Styled, Window, div,
 };
 
-/// Children that scroll along `axes`, tracked by `handle`, with an overlay scroll bar in `colors` on each axis that
+/// Children that scroll along `axes`, tracked by `handle`, with an overlay scroll bar in `style` on each axis that
 /// needs one. Style it like a `div`: it needs a bounded size on the axes it scrolls (`flex_1().min_h_0()` in a
 /// column, or `max_h`). The children sit directly in the scrolling element, so
 /// [`ScrollHandle::scroll_to_top_of_item`] finds each one by its index.
@@ -18,13 +18,13 @@ pub fn scroll_area(
     id: impl Into<ElementId>,
     handle: &ScrollHandle,
     axes: ScrollAxes,
-    colors: ScrollbarColors,
+    style: ScrollbarStyle,
 ) -> ScrollArea {
     ScrollArea {
         content: div().id(id),
         handle: handle.clone(),
         axes,
-        colors,
+        style,
     }
 }
 
@@ -34,7 +34,7 @@ pub struct ScrollArea {
     content: Stateful<Div>,
     handle: ScrollHandle,
     axes: ScrollAxes,
-    colors: ScrollbarColors,
+    style: ScrollbarStyle,
 }
 
 impl ScrollArea {
@@ -53,10 +53,10 @@ impl RenderOnce for ScrollArea {
             content,
             handle,
             axes,
-            colors,
+            style,
         } = self;
         let bars = axes.axes().map(|axis| {
-            Scrollbar::new(Self::bar_id(axis), &handle, axis, colors)
+            Scrollbar::new(Self::bar_id(axis), &handle, axis, style)
                 .sharing_corner(axes.shares_corner())
         });
         let revealing = handle.clone();

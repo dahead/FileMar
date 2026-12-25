@@ -9,7 +9,7 @@
 //! scroll, from the inside out. An area whose view does not hold the target's clip (a popup on a deferred layer
 //! over it) stays where it is.
 //!
-//! Colors come from the application ([`ScrollbarColors`]); there is no platform code.
+//! Colors and form come from the application ([`ScrollbarStyle`]); there is no platform code.
 //!
 //! Parts: `axes` (what an area scrolls), `reveal` (the target, its trip out to the window and the arithmetic of
 //! moving into view), `bar` (the scroll bar) and `area` (the element that joins them).
@@ -24,5 +24,5 @@ mod tests;
 
 pub use area::{ScrollArea, scroll_area};
 pub use axes::ScrollAxes;
-pub use bar::{Scrollbar, ScrollbarColors};
+pub use bar::{Scrollbar, ScrollbarStyle, Thumb};
 pub use reveal::{RevealTarget, scrolled_into_view};

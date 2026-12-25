@@ -18,7 +18,7 @@ pub use windows8::Windows8;
 
 use super::Palette;
 use crate::geom::V2;
-use gpui::{Rgba, Sky};
+use gpui::{FontWeight, Rgba, Sky};
 
 /// What a piece of the interface is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,6 +52,8 @@ pub enum Part {
     Shelf,
     /// The front tab, or one under the pointer.
     Tab,
+    /// What the halves of a split view lie on in the tab strip, together.
+    TabPair,
     /// A round button of the tab strip.
     StripButton,
     /// What a row of joined buttons in the bars lies on.
@@ -112,6 +114,12 @@ pub enum Part {
     Dialog,
     /// The button in a dialog's corner that closes it.
     DialogClose,
+    /// The line above a half of a split view that names its folder; chosen: the half has the keyboard.
+    HalfHead,
+    /// The title bar of a dialog, where dialogs have one.
+    DialogTitle,
+    /// The button that maximizes a dialog.
+    DialogMaximize,
     /// The head of a column of the list.
     ColumnHead,
 }
@@ -262,6 +270,8 @@ pub struct Radii {
     /// Menus, tooltips, dialogs.
     pub overlay: f32,
     pub tab: f32,
+    /// Plain grounds inside a card or pane.
+    pub panel: f32,
     /// What is as round as its height allows: the chips of the tab groups.
     pub pill: f32,
 }
@@ -283,8 +293,47 @@ pub struct Caption {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DialogCorner {
     pub close: V2,
-    /// Its distance from the dialog's right and upper edge.
+    /// Its distance from the dialog's right and upper edge; negative: outside, in the title bar.
     pub inset: V2,
+    /// Height of the title bar above the dialog, 0 for none.
+    pub title_bar: f32,
+}
+
+impl DialogCorner {
+    /// What buttons `width` wide in the corner take from the dialog's first line: nothing where they lie in a title
+    /// bar.
+    pub fn taken(&self, width: f32) -> f32 {
+        if self.title_bar > 0.0 { 0.0 } else { width }
+    }
+}
+
+/// The letters of titles.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Titles {
+    /// Titles of dialogs and pages.
+    pub weight: FontWeight,
+    /// How much larger than usual they are.
+    pub growth: f32,
+    /// The front tab.
+    pub front_tab: FontWeight,
+}
+
+/// The plate under the two tabs of a split view.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PairPlate {
+    /// Its distance from the end of its tabs.
+    pub end: f32,
+    /// Its distance from the lower edge of the tab strip.
+    pub foot: f32,
+}
+
+/// The thumb of a scroll bar.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ScrollThumb {
+    pub width: f32,
+    /// Its width under the pointer and while it is dragged.
+    pub active_width: f32,
+    pub radius: f32,
 }
 
 /// A slider's sizes.
@@ -305,6 +354,15 @@ pub struct Sizes {
     pub caption: Caption,
     pub dialog: DialogCorner,
     pub slider: SliderForm,
+    pub scroll_thumb: ScrollThumb,
+    pub titles: Titles,
+    pub pair_plate: PairPlate,
+    /// Side of a check box and of a radio button.
+    pub check: f32,
+    /// The track of a switch.
+    pub switch: V2,
+    /// Width of the line around a highlighted list item: a field over the item keeps clear of it.
+    pub item_line: f32,
     /// The lower line of a text field that has the keyboard.
     pub focused_foot: f32,
     /// Height of the buttons in the bars, with the rim of their row.

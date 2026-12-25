@@ -2,17 +2,24 @@
 //! shortened in the middle, so its start and the folder name stay visible (`/home/me/Pro…/filemar`).
 
 use filemar_ui_base::theme::metrics as m;
-use gpui::{SharedString, Window, px};
+use gpui::{FontWeight, SharedString, Window, px};
 
 const ELLIPSIS: char = '…';
 
-/// `path` fitted into `max` points of the tab title's font (`font`: the UI font family, else the window's), or
+/// `path` fitted into `max` points of the tab title's font (`font`: the UI font family, else the window's; at `weight`), or
 /// `None` if it fits as it is.
-pub(crate) fn fit_path(window: &Window, font: Option<&SharedString>, path: &str, max: f32) -> Option<String> {
+pub(crate) fn fit_path(
+    window: &Window,
+    font: Option<&SharedString>,
+    weight: FontWeight,
+    path: &str,
+    max: f32,
+) -> Option<String> {
     let mut f = window.text_style().font();
     if let Some(family) = font {
         f.family = family.clone();
     }
+    f.weight = weight;
     let ts = window.text_system();
     let id = ts.resolve_font(&f);
     let size = px(m::FONT_BODY);

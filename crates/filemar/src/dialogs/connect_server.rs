@@ -450,7 +450,7 @@ impl Render for ConnectServer {
                     cx.emit(ConnectEvent::Cancel);
                 }
             }))
-            .child(controls::heading(t("connect.connect_server"), m::FONT_HEADING))
+            .child(controls::heading(t("connect.connect_server"), m::FONT_HEADING, p))
             .child(label(tr_mark!("connect.server_address")))
             .child(widgets::text_field(&self.address, p, window, cx))
             .children(shares.map(|list| div().child(label(tr_mark!("connect.shares"))).child(list)))

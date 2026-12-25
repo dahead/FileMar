@@ -4,7 +4,7 @@ use gpui::{
     AnyView, App, ClickEvent, Context, Entity, Pixels, Render, ScrollHandle, SharedString, Size,
     Window, div, prelude::*, px, rgb, size,
 };
-use gpui_scroll_area::{ScrollAxes, ScrollbarColors, scroll_area};
+use gpui_scroll_area::{ScrollAxes, ScrollbarStyle, scroll_area};
 use gpui_text_input::TextInput;
 
 /// A list of files with a filter, a button and a tooltip.
@@ -99,7 +99,7 @@ impl Render for Screen {
                     "files",
                     &self.list,
                     ScrollAxes::Vertical,
-                    ScrollbarColors::default(),
+                    ScrollbarStyle::default(),
                 )
                 .flex()
                 .flex_col()

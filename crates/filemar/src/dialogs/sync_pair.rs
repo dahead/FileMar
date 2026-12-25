@@ -266,7 +266,7 @@ impl Render for SyncPairDialog {
                     cx.emit(SyncPairEvent::Cancel);
                 }
             }))
-            .child(controls::heading(title, m::FONT_HEADING))
+            .child(controls::heading(title, m::FONT_HEADING, p))
             .child(label(tr_mark!("cloud.pair_name")))
             .child(widgets::text_field(&self.name, p, window, cx))
             .child(label(tr_mark!("cloud.local_folder")))

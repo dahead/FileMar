@@ -118,7 +118,7 @@ fn side(
         .gap(px(2.0))
         .px(px(10.0))
         .py(px(8.0))
-        .rounded(px(6.0))
+        .rounded(px(p.look.sizes().radii.panel))
         .bg(mix(p.popup, p.text, 0.06))
         .tooltip(Tooltip::text(tip))
         .child(div().text_color(p.text_secondary).child(label.to_owned()))

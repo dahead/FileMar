@@ -115,7 +115,7 @@ impl Render for Scrolled {
             "area",
             &self.area,
             gpui_scroll_area::ScrollAxes::Vertical,
-            gpui_scroll_area::ScrollbarColors::default(),
+            gpui_scroll_area::ScrollbarStyle::default(),
         )
         .flex()
         .flex_col()

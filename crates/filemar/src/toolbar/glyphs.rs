@@ -217,7 +217,14 @@ pub(crate) fn paint(p: &mut Pen, glyph: Glyph, filled: bool) {
             }
         }
         Glyph::Chevron => p.polyline(&[(-3.5, -1.75), (0.0, 1.75), (3.5, -1.75)]),
-        Glyph::DownTriangle => p.fill(&[(-3.5, -1.5), (3.5, -1.5), (0.0, 2.0)]),
+        // Rows of whole pixels, each two narrower: sharp at any place.
+        Glyph::DownTriangle => {
+            p.center_on_pixel();
+            for row in 0..4u8 {
+                let row = f32::from(row);
+                p.fill_rect(0.0, row - 1.0, 7.0 - 2.0 * row, 1.0);
+            }
+        }
         Glyph::UpDown => {
             p.fill(&[(-3.5, -1.5), (0.0, -5.5), (3.5, -1.5)]);
             p.fill(&[(-3.5, 1.5), (0.0, 5.5), (3.5, 1.5)]);

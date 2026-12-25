@@ -309,8 +309,14 @@ impl SavedSearchDialog {
     }
 
     /// A drag at the grip starts at `from`.
-    pub(super) fn start_resize(&mut self, from: gpui::Point<gpui::Pixels>, window: &mut Window, _: &mut Context<Self>) {
-        self.resize = Some(self.size.start_resize(from, window.viewport_size()));
+    pub(super) fn start_resize(
+        &mut self,
+        from: gpui::Point<gpui::Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window, cx);
+        self.resize = Some(self.size.start_resize(from, window.viewport_size(), p));
     }
 
     pub(super) fn resizing(&self) -> bool {

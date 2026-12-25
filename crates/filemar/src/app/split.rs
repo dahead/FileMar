@@ -87,7 +87,7 @@ impl SplitUi {
                 Half::Left => d.left(px(4.0)),
                 Half::Right => d.right(px(4.0)),
             })
-            .rounded(px(6.0))
+            .rounded(px(p.look.sizes().radii.panel))
             .bg(fill)
             .border_2()
             .border_color(p.accent);

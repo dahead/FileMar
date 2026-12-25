@@ -115,7 +115,9 @@ impl Render for ListPane {
                 widgets::text_field(&input, p, window, cx).px(px(RENAME_PAD)).size_full().into_any_element();
             // A press on the field or its frame is the rename's: the list under it neither ends the rename nor
             // takes the keyboard.
-            let field = overlay(rect, origin).on_any_mouse_down(|_, _, cx| cx.stop_propagation()).child(field);
+            let line = p.look.sizes().item_line;
+            let field =
+                overlay(rect, origin).py(px(line)).on_any_mouse_down(|_, _, cx| cx.stop_propagation()).child(field);
             root = root.child(field);
             if let Some(problem) = problem {
                 let tip = div()

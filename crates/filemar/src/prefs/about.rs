@@ -34,7 +34,7 @@ pub(super) fn rows(r: &mut Rows, renderer: &str) {
                     div()
                         .flex()
                         .flex_col()
-                        .child(heading(name, m::FONT_HEADING + 6.0))
+                        .child(heading(name, m::FONT_HEADING + 6.0, p))
                         .child(div().text_color(p.text_secondary).child(t("prefs.fast_lightweight_file_manager"))),
                 ),
         );

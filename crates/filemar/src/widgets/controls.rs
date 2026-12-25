@@ -10,9 +10,8 @@ use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::theme::look::{Dress as _, DressControl as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
-    AnyElement, App, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Rgba,
-    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
-    relative,
+    AnyElement, App, Div, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, Rgba, SharedString,
+    Stateful, StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px, relative,
 };
 use std::rc::Rc;
 use std::sync::Arc;
@@ -21,15 +20,16 @@ use std::sync::Arc;
 pub(crate) fn radio(id: impl Into<ElementId>, selected: bool, label: impl Into<SharedString>, p: &Palette) -> Control {
     let skin = p.surface(Part::CheckMark, State::toggle(selected, true));
     let dot = skin.mark_or(p.text);
+    let side = p.look.sizes().check;
     let ring = div()
         .flex()
         .flex_none()
         .items_center()
         .justify_center()
-        .size(px(18.0))
+        .size(px(side))
         .border_1()
         .dress(&skin)
-        .rounded(px(9.0))
+        .rounded(px(side / 2.0))
         .when(selected, |d| d.child(div().size(px(8.0)).rounded(px(4.0)).bg(dot)));
     let id = id.into();
     let inner = div()
@@ -135,8 +135,8 @@ pub(crate) fn group_box(p: &Palette) -> Div {
 /// A Fluent toggle switch with "On" / "Off" left of it; the caller adds `on_click`. A Tab stop that Space toggles.
 /// `enabled: false` dims it and takes no clicks.
 pub(crate) fn switch(id: impl Into<ElementId>, on: bool, enabled: bool, p: &Palette) -> Control {
-    let size = p.look.sizes().switch_knob;
-    let knob_inset = (m::SWITCH_HEIGHT - size.y) / 2.0 - 1.0;
+    let (size, track) = (p.look.sizes().switch_knob, p.look.sizes().switch);
+    let knob_inset = (track.y - size.y) / 2.0;
     let state = if enabled { State::toggle(on, true) } else { State::Disabled };
     let knob = div()
         .absolute()
@@ -147,14 +147,13 @@ pub(crate) fn switch(id: impl Into<ElementId>, on: bool, enabled: bool, p: &Pale
         .dress(&p.surface(Part::SwitchKnob, state))
         .when(on, |d| d.right(px(knob_inset)))
         .when(!on, |d| d.left(px(knob_inset)));
+    // The knob lies beside the track, not in it: a track draws its border over what it holds.
     let switch = div()
         .relative()
         .flex_none()
-        .w(px(m::SWITCH_WIDTH))
-        .h(px(m::SWITCH_HEIGHT))
-        .rounded(px(m::SWITCH_HEIGHT / 2.0))
-        .border_1()
-        .dress(&p.surface(Part::Switch, state))
+        .w(px(track.x))
+        .h(px(track.y))
+        .child(div().size_full().rounded(px(track.y / 2.0)).border_1().dress(&p.surface(Part::Switch, state)))
         .child(knob);
     let id = id.into();
     let state = if on { filemar_i18n::t("common.on") } else { filemar_i18n::t("common.off") };
@@ -350,10 +349,11 @@ pub(crate) fn help_styled(text: impl IntoElement, p: &Palette) -> Div {
 }
 
 /// A dialog or page heading.
-pub(crate) fn heading(text: impl Into<SharedString>, size: f32) -> Div {
+pub(crate) fn heading(text: impl Into<SharedString>, size: f32, p: &Palette) -> Div {
+    let titles = p.look.sizes().titles;
     div()
-        .text_size(px(size))
-        .font_weight(FontWeight::SEMIBOLD)
+        .text_size(px(size + titles.growth))
+        .font_weight(titles.weight)
         .overflow_hidden()
         .whitespace_nowrap()
         .text_ellipsis()

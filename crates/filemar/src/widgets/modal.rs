@@ -21,9 +21,10 @@ pub(crate) fn layer() -> Layer {
     Layer::WINDOW.dialog()
 }
 
-/// The surface of a dialog: rounded, raised, `width` wide, Fluent padding.
+/// The surface of a dialog: raised, `width` wide, Fluent padding, below its title bar in the looks that have one.
 pub(crate) fn dialog_frame(width: f32, p: &Palette) -> Div {
     div()
+        .relative()
         .flex()
         .flex_col()
         .w(px(width))
@@ -34,6 +35,7 @@ pub(crate) fn dialog_frame(width: f32, p: &Palette) -> Div {
         .dress(&p.surface(Part::Dialog, State::Rest))
         .text_color(p.text)
         .text_size(px(m::FONT_BODY))
+        .children((p.look.sizes().dialog.title_bar > 0.0).then(|| title_bar(p)))
 }
 
 /// The buttons at the bottom of a dialog, right-aligned, `gap` between them. Pass them in reading order: the
@@ -60,6 +62,7 @@ pub(crate) fn overlay(
     on_outside: impl Fn(&mut Window, &mut App) + 'static,
     on_close: Option<impl Fn(&mut Window, &mut App) + 'static>,
 ) -> impl IntoElement {
+    let form = p.look.sizes().dialog;
     layer().deferred(
         div()
             .id("modal-backdrop")
@@ -71,6 +74,7 @@ pub(crate) fn overlay(
             .items_center()
             .justify_center()
             .p(px(BACKDROP_PADDING))
+            .pt(px(BACKDROP_PADDING + form.title_bar))
             .bg(backdrop(p))
             .occlude()
             .on_mouse_down(MouseButton::Left, move |_, window, cx| on_outside(window, cx))
@@ -86,7 +90,33 @@ pub(crate) fn overlay(
     )
 }
 
-/// The X in the dialog's top right corner, wholly inside the frame's padding: clear of the title, the content and a
+/// The title bar above a dialog in the looks that have one, as wide as the frame around it. It names the program: the
+/// dialog's own title stands in its content.
+fn title_bar(p: &Palette) -> impl IntoElement {
+    /// The dialog's own border, inside which its children are placed.
+    const BORDER: f32 = 1.0;
+    let (height, frame) = (p.look.sizes().dialog.title_bar, p.look.sizes().window_frame);
+    let skin = p.surface(Part::DialogTitle, State::Rest);
+    div()
+        .absolute()
+        .top(px(-height - BORDER))
+        .left(px(-frame - BORDER))
+        .right(px(-frame - BORDER))
+        .h(px(height))
+        .flex()
+        .items_center()
+        .justify_center()
+        .border_t_1()
+        .border_l_1()
+        .border_r_1()
+        .occlude()
+        .text_size(px(m::FONT_BODY))
+        .text_color(skin.ink_or(p.text))
+        .dress(&skin)
+        .child(filemar_core::APP_NAME)
+}
+
+/// The X in the dialog's top right corner, in its title bar or wholly inside the frame's padding: clear of the title, the content and a
 /// scroll bar at the content's right edge.
 fn close_button(p: &Palette, on_close: impl Fn(&mut Window, &mut App) + 'static) -> impl IntoElement {
     let form = p.look.sizes().dialog;

@@ -124,7 +124,7 @@ pub(crate) fn check_box(state: CheckState, p: &Palette) -> Div {
         .flex_none()
         .items_center()
         .justify_center()
-        .size(px(18.0))
+        .size(px(p.look.sizes().check))
         .rounded(px(p.control_radius()))
         .border_1()
         .dress(&skin)
