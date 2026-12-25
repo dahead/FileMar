@@ -53,6 +53,22 @@ pub(crate) struct PtyPair {
     pub(crate) slave: OwnedFd,
 }
 
+/// Makes `command` the leader of a session (and process group) of its own, with `terminal` as its standard input and
+/// controlling terminal.
+pub(crate) fn lead_terminal(command: &mut Command, terminal: OwnedFd) {
+    command.stdin(Stdio::from(terminal));
+    // SAFETY: runs in the forked child before exec; setsid and the ioctl are plain system calls (no allocation,
+    // no locks), which is what `pre_exec` allows.
+    unsafe {
+        command.pre_exec(|| {
+            rustix::process::setsid()?;
+            // stdin is the slave side already: make it the controlling terminal of the new session.
+            rustix::process::ioctl_tiocsctty(BorrowedFd::borrow_raw(0))?;
+            Ok(())
+        });
+    }
+}
+
 /// Starts `shell` in the pseudo terminal `pair`, in the folder `dir`. `locale` is the shell's `LANG` where filemar's own
 /// environment names no locale (`None`: it stays without).
 pub(crate) fn spawn(
@@ -72,25 +88,15 @@ pub(crate) fn spawn(
         .env("TERM_PROGRAM", filemar_core::APP_NAME)
         .env_remove("COLUMNS")
         .env_remove("LINES")
-        .stdin(Stdio::from(slave.try_clone()?))
         .stdout(Stdio::from(slave.try_clone()?))
-        .stderr(Stdio::from(slave));
+        .stderr(Stdio::from(slave.try_clone()?));
     if let Some(locale) = locale {
         cmd.env("LANG", locale.as_str());
     }
     if dir.is_dir() {
         cmd.current_dir(dir);
     }
-    // SAFETY: runs in the forked child before exec; setsid and the ioctl are plain system calls (no allocation,
-    // no locks), which is what `pre_exec` allows.
-    unsafe {
-        cmd.pre_exec(|| {
-            rustix::process::setsid()?;
-            // stdin is the slave side already: make it the controlling terminal of the new session.
-            rustix::process::ioctl_tiocsctty(BorrowedFd::borrow_raw(0))?;
-            Ok(())
-        });
-    }
+    lead_terminal(&mut cmd, slave);
     let mut child = cmd.spawn()?;
     // `cmd` holds the parent's copies of the slave side: drop them, so reading the master ends when the shell exits.
     drop(cmd);

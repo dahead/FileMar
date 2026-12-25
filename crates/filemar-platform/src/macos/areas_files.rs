@@ -3,19 +3,20 @@
 use super::trash::FileManagerTrash;
 use super::{
     MacPlatform, accounts, alias, clipboard, cloud_storage, connect, finder_favorites, icons, locations, netwatch,
-    thumbnails, trash, volumes,
+    share_list, thumbnails, trash, volumes,
 };
-use crate::areas::{Clipboard, Icons, Items, Network, Places, Platform, TrashBin};
+use crate::areas::{Clipboard, Icons, Items, Network, Places, Platform, ShareLists, TrashBin};
 use crate::common::cloud_clients;
 use crate::common::cloud_sources::{CloudSource, CloudSources};
 use crate::types::{
-    ClipboardFiles, ClipboardIntent, ConnectRequest, DiskSpace, Duplex, FileDetails, Image, Interaction, Location,
-    NetworkSource, PlaceIcon, PurgeScope, TrashEntry, TrashId, TrashPurged, TrashRestored,
+    ClipboardFiles, ClipboardIntent, ConnectRequest, Credentials, DiskSpace, Duplex, FileDetails, Image, Interaction,
+    Location, NetworkSource, PlaceIcon, PurgeScope, TrashEntry, TrashId, TrashPurged, TrashRestored,
 };
 use crate::unix::{details, ssh_agent};
 use filemar_fs::cache_folder::CacheFolder;
 use filemar_fs::listing::{Attrs, Ext, FileType, ItemKind, UnixMode};
 use filemar_fs::path::{DriveLetter, LocalPath};
+use filemar_fs::server::{ShareName, ShareServer};
 use filemar_fs::transfer::{Trash, TrashRoom};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -175,6 +176,10 @@ impl Network for MacPlatform {
         connect::connect(request)
     }
 
+    fn share_lists(&self) -> Option<&dyn ShareLists> {
+        Some(self)
+    }
+
     /// SFTP and FTP filemar speaks itself (`filemar-remote`).
     fn server_schemes(&self) -> &'static [filemar_fs::server::Scheme] {
         connect::SCHEMES
@@ -190,5 +195,11 @@ impl Network for MacPlatform {
 
     fn watch_network(&self, changed: Box<dyn Fn() + Send>) {
         netwatch::watch(changed);
+    }
+}
+
+impl ShareLists for MacPlatform {
+    fn share_names(&self, server: &ShareServer, credentials: &Credentials) -> io::Result<Vec<ShareName>> {
+        share_list::share_names(server, credentials)
     }
 }

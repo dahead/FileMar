@@ -89,12 +89,6 @@ Reported on 2026-12-24 on macOS; it is the same on Linux and Windows. Meant for 
 - **Integration:** the office shows the same room whatever folder the tab is in, so it does not quite fit in as a view
   of a folder. How it belongs into filemar better is still open and to be discussed first.
 
-## 95. macOS: list a server's shares
-
-"Connect to server" lists the shares of `smb://server` on Windows and Linux; on macOS the share has to be named. What
-is missing is macOS' part of `ShareLists`. The system's `smbutil view` lists shares; how it takes a password without
-showing it in the process list has to be tried on a Mac.
-
 ## 103. Image view: a media view for pictures
 
 Wished for on 2026-12-25: a view of its own for folders of pictures, a media view like the video view and the audio

@@ -38,6 +38,7 @@ mod pty;
 mod quick_look_types;
 mod quick_look_view;
 mod session_restart;
+mod share_list;
 pub(crate) mod sockets;
 mod tags;
 mod thumbnails;

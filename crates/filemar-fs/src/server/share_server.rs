@@ -22,6 +22,11 @@ impl ShareServer {
         self.0.user.as_ref()
     }
 
+    /// The port typed into the address; `None` for SMB's own.
+    pub fn port(&self) -> Option<u16> {
+        self.0.port
+    }
+
     /// The address of the share `name`.
     pub fn share(&self, name: &ShareName) -> ServerAddress {
         ServerAddress { server: self.0.clone(), path: ServerPath::normalized(name.as_str()) }
