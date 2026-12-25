@@ -135,3 +135,14 @@ Tidying in the code, without a change in what is shown; found on 2026-12-25.
   sidebar, the settings and the icons each need an exception for it. It should be a kind of its own.
 - What a provider's icon looks like is decided outside the provider, in the drawn place icons and in the Linux icon
   names. A new provider has to be added in both places.
+
+## 101. Cloud: show the sync state on macOS and Linux
+
+The Status column says only on Windows whether a file lies on the disk or only online. macOS and Linux should show it as
+well, as far as the sync clients there tell it. To find out first: what macOS reports for iCloud Drive and the folders in
+`~/Library/CloudStorage`, and what the clients on Linux (e.g. Nextcloud with virtual files) offer.
+
+## 102. Linux: find more cloud folders
+
+On Linux only Nextcloud, ownCloud and Dropbox are found. OneDrive clients and rclone (its mounts) are missing. To find
+out first: which clients are common and where each says which folders it keeps.
