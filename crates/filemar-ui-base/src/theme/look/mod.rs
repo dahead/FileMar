@@ -230,6 +230,8 @@ pub struct Sizes {
     pub tool_rim: f32,
     /// Space between the buttons of a row in the bars.
     pub tool_gap: f32,
+    /// Space between the rows of buttons at the left end of the navigation bar.
+    pub nav_gap: f32,
     /// Height of the text fields in the bars.
     pub bar_field: f32,
     /// Height of the push buttons and drop-downs in the content.

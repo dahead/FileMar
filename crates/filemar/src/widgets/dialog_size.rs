@@ -162,5 +162,5 @@ pub(crate) fn grip<V: 'static>(
                 cx.notify();
             }),
         )
-        .child(glyph(Glyph::Grip, m::RESIZE_GRIP, p.text_secondary))
+        .child(glyph(Glyph::Grip, m::RESIZE_GRIP, p.text_tertiary))
 }

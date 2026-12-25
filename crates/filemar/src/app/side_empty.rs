@@ -37,7 +37,7 @@ pub(super) fn empty_section_row(
         .h(px((m::SIDEBAR_ROW_HEIGHT - 2.0) * zoom))
         .mx(px(4.0))
         .my(px(1.0))
-        .pl(px(2.0))
+        .pl(px(6.0))
         .pr(px(6.0))
         .rounded(px(m::RADIUS_CONTROL as f32))
         .text_color(p.text_secondary)
@@ -51,7 +51,7 @@ pub(super) fn empty_section_row(
         };
     };
     row.cursor_pointer()
-        .hover(|s| s.bg(mix(p.content, p.text, 0.08)).text_color(p.text))
+        .hover(|s| s.bg(mix(p.layer, p.text, 0.05)).text_color(p.text))
         .child(glyphs::glyph(Glyph::Plus, icon_size, p.text_secondary))
         .child(div().truncate().child(text))
         .on_click(cx.listener(move |root, _, window, cx| root.run_command(cmd, window, cx)))

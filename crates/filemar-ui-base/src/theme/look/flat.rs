@@ -9,6 +9,9 @@ use gpui::{BoxShadow, Rgba, px};
 
 pub struct Flat;
 
+/// Height of the buttons in the bars: they keep clear of the bars' edges.
+const TOOL_BUTTON: f32 = 28.0;
+
 /// No fill.
 const CLEAR: Rgba = hex_alpha(0, 0.0);
 
@@ -27,6 +30,16 @@ fn trace(ground: Rgba, state: State, rest: Option<f32>, hovered: f32, pressed: f
     share.map_or(CLEAR, |share| mix(ground, p.text, share))
 }
 
+/// What a push button is made of: paper on light grounds, a lighter piece of the bars on dark ones.
+fn raised(p: &Palette) -> Rgba {
+    p.brightness.dark_or(mix(p.layer, p.text, 0.07), p.content)
+}
+
+/// The hairline above a sheet that lies on the bars' ground. A shadow, as it takes no room from the sheet.
+fn upper_edge(p: &Palette) -> BoxShadow {
+    BoxShadow::new(px(0.0), px(-1.0), p.divider.into())
+}
+
 /// The accent color with a trace of the text color under the pointer, of the content when pressed.
 fn accent(state: State, p: &Palette) -> Rgba {
     match state {
@@ -43,13 +56,15 @@ impl Look for Flat {
             Part::TabStrip => Surface::filled(p.window),
             Part::Frame | Part::Bar => Surface::filled(p.layer),
             Part::StatusBar => Surface::filled(p.layer).bordered(p.divider),
-            Part::Sidebar | Part::Files | Part::SideColumn => Surface::filled(p.content).bordered(p.divider),
+            // The navigation pane belongs to the bars; the files and their preview are sheets lying on them.
+            Part::Sidebar => Surface::filled(p.layer).bordered(p.divider),
+            Part::Files | Part::SideColumn => Surface::filled(p.content).bordered(p.divider).shaded([upper_edge(p)]),
             Part::Reflection => Surface::filled(CLEAR),
             Part::Shelf => Surface::filled(p.layer),
             Part::Tab => match state {
-                State::Chosen | State::ChosenHovered => Surface::filled(p.layer)
-                    .bordered(p.divider)
-                    .shaded([shadow(1.0, 3.0, 0.0, 0.1), shadow(1.0, 2.0, -1.0, 0.1)]),
+                State::Chosen | State::ChosenHovered => {
+                    Surface::filled(p.layer).bordered(p.divider).shaded([shadow(1.0, 2.0, 0.0, 0.07)])
+                }
                 State::Rest | State::Hovered | State::Pressed | State::Focused | State::Disabled => {
                     Surface::filled(trace(p.window, state, None, 0.07, 0.07, p))
                 }
@@ -58,15 +73,16 @@ impl Look for Flat {
             Part::ToolDivider => Surface::filled(p.divider),
             Part::ToolRow => Surface::filled(CLEAR),
             Part::ToolButton(_) => match state {
-                State::Chosen => Surface::filled(mix(p.layer, p.accent, 0.18)).marked(p.accent),
-                State::ChosenHovered => Surface::filled(mix(p.layer, p.accent, 0.26)).marked(p.accent),
+                // Several are on all the time: the icon alone has the accent color, which else marks the selection.
+                State::Chosen => Surface::filled(mix(p.layer, p.text, 0.08)).marked(p.accent),
+                State::ChosenHovered => Surface::filled(mix(p.layer, p.text, 0.12)).marked(p.accent),
                 State::Disabled => Surface::filled(CLEAR).inked(p.text_tertiary),
                 State::Rest | State::Hovered | State::Pressed | State::Focused => {
-                    Surface::filled(trace(p.layer, state, None, 0.09, 0.05, p))
+                    Surface::filled(trace(p.layer, state, None, 0.06, 0.10, p))
                 }
             },
             Part::BarField => {
-                let edge = if state == State::Focused { p.accent } else { p.divider };
+                let edge = if state == State::Focused { p.accent } else { mix(p.divider, p.text, 0.06) };
                 Surface::filled(p.content).bordered(edge)
             }
             Part::Strip => Surface::filled(p.layer).bordered(p.divider),
@@ -79,10 +95,15 @@ impl Look for Flat {
                 Surface::filled(trace(ground, state, Some(0.0), 0.06, 0.12, p)).bordered(edge)
             }
             Part::Button | Part::DropDown => {
-                let rest = if state == State::Disabled { 0.02 } else { 0.04 };
                 let edge = if state == State::Focused { p.accent } else { mix(p.divider, p.text, 0.12) };
-                let button = Surface::filled(trace(p.layer, state, Some(rest), 0.08, 0.02, p)).bordered(edge);
-                if state == State::Disabled { button.inked(p.text_tertiary) } else { button }
+                let button = Surface::filled(trace(raised(p), state, Some(0.0), 0.04, 0.09, p)).bordered(edge);
+                match state {
+                    State::Disabled => Surface::filled(CLEAR).bordered(p.divider).inked(p.text_tertiary),
+                    State::Pressed => button,
+                    State::Rest | State::Hovered | State::Chosen | State::ChosenHovered | State::Focused => {
+                        button.shaded([shadow(1.0, 2.0, 0.0, 0.06)])
+                    }
+                }
             }
             Part::DropDownEnd => Surface::filled(CLEAR).inked(p.text_secondary),
             Part::PrimaryButton => Surface::filled(accent(state, p)).bordered(p.accent).inked(p.on_accent()),
@@ -118,8 +139,8 @@ impl Look for Flat {
                 | State::Disabled => mix(p.divider, p.text, 0.15),
             }),
             Part::Group => Surface::filled(p.content).bordered(p.divider),
-            Part::SideEntry if chosen => Surface::filled(mix(p.content, p.accent, 0.18)),
-            Part::SideEntry => Surface::filled(trace(p.content, state, None, 0.08, 0.08, p)),
+            Part::SideEntry if chosen => Surface::filled(mix(p.layer, p.text, 0.08)).marked(p.accent),
+            Part::SideEntry => Surface::filled(trace(p.layer, state, None, 0.05, 0.08, p)),
             Part::PageEntry => match state {
                 State::Chosen | State::ChosenHovered => {
                     Surface::filled(mix(p.layer, p.text, 0.07)).inked(p.text).marked(p.accent)
@@ -130,10 +151,10 @@ impl Look for Flat {
             },
             Part::Popup => Surface::filled(p.popup)
                 .bordered(mix(p.divider, p.text, 0.2))
-                .shaded([shadow(4.0, 6.0, -1.0, 0.1), shadow(2.0, 4.0, -2.0, 0.1)]),
+                .shaded([shadow(8.0, 20.0, -4.0, 0.16), shadow(2.0, 5.0, -1.0, 0.08)]),
             Part::Dialog => Surface::filled(p.popup)
                 .bordered(mix(p.divider, p.text, 0.2))
-                .shaded([shadow(10.0, 15.0, -3.0, 0.1), shadow(4.0, 6.0, -4.0, 0.1)]),
+                .shaded([shadow(24.0, 56.0, -12.0, 0.30), shadow(4.0, 12.0, -4.0, 0.12)]),
             Part::ColumnHead => Surface::filled(trace(p.content, state, Some(0.0), 0.05, 0.10, p))
                 .bordered(p.divider)
                 .rounded(m::RADIUS_CONTROL as f32),
@@ -143,9 +164,11 @@ impl Look for Flat {
     fn item(&self, _: ItemForm, standing: ItemStanding, p: &Palette) -> ItemSkin {
         // The selection of the unfocused half of a split view is gray, like Explorer's inactive selection.
         let (base, share) = if standing.idle { (p.text, 0.6) } else { (p.accent, 1.0) };
+        // Dark grounds swallow a tint: it takes more of the accent to stand out as much.
+        let selected = p.brightness.dark_or(0.28, 0.20);
         let tint = match (standing.chosen, standing.touched) {
-            (true, false) => Some(mix(p.content, base, 0.20 * share)),
-            (true, true) => Some(mix(p.content, base, 0.28 * share)),
+            (true, false) => Some(mix(p.content, base, selected * share)),
+            (true, true) => Some(mix(p.content, base, (selected + 0.08) * share)),
             (false, true) => Some(mix(p.content, p.text, 0.06)),
             (false, false) => None,
         };
@@ -178,9 +201,10 @@ impl Look for Flat {
 
     fn sizes(&self) -> Sizes {
         Sizes {
-            tool_button: m::TOOL_BUTTON,
+            tool_button: TOOL_BUTTON,
             tool_rim: 0.0,
             tool_gap: 2.0,
+            nav_gap: 2.0,
             bar_field: m::CONTROL_HEIGHT,
             push_button: m::CONTROL_HEIGHT,
             switch_knob: m::SWITCH_KNOB,

@@ -166,7 +166,7 @@ impl Render for Root {
             .min_w_0()
             .h_full()
             .bg(p.content)
-            .when(stage.is_some(), |d| d.dress(&p.surface(Part::Files, State::Rest)))
+            .when(bar_mode.tool_bars(), |d| d.dress(&p.surface(Part::Files, State::Rest)))
             .child(content)
             .children(self.workspace.split.edge_preview(p))
             .children(self.with_part(shelf::at, window, cx, |s, wcx| s.drop_zone(p, wcx.window, wcx.cx)))

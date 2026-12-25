@@ -28,7 +28,7 @@ use gpui::{
 };
 use gpui_popup_menu::MenuItem;
 
-/// Space between the rows of buttons at the left end.
+/// Space between the buttons, the address and the search box.
 const NAV_GAP: f32 = 8.0;
 /// Width of the recent folders drop-down at the right end of the address bar.
 const RECENT_WIDTH: f32 = 26.0;
@@ -77,8 +77,9 @@ impl Navigator {
                 .on_click(cx.listener(|root, _, window, cx| root.run_command(Cmd::FocusOtherHalf, window, cx)))
                 .child(icon)
         });
-        let buttons =
-            8.0 + (3.0 + half.iter().count() as f32) * (m::NAV_BUTTON + NAV_GAP + 2.0 * p.look.sizes().tool_rim) + 6.0;
+        let sizes = p.look.sizes();
+        let button = m::NAV_BUTTON + sizes.nav_gap + 2.0 * sizes.tool_rim;
+        let buttons = 8.0 + (3.0 + half.iter().count() as f32) * button + (NAV_GAP - sizes.nav_gap) + 6.0;
         let right = 6.0 + 8.0 + search.as_ref().map_or(0.0, |_| find_width + 10.0);
         let address_width = (width - buttons - right).max(0.0);
         let address = self.address_bar(&folder, address_width, font, p, wcx);
@@ -144,33 +145,40 @@ impl Navigator {
             .h_full()
             .pl(px(8.0))
             .pr(px(8.0))
-            .child(toolbar::row(
-                p,
-                [
-                    nav_button(
-                        "nav_back",
-                        Seat::First,
-                        Glyph::Back,
-                        can_back,
-                        Command::get(Cmd::Back).tooltip_as(t("common.back"), cx),
-                        NavAction::History(HistoryDirection::Back, 1),
-                        cx,
-                    )
-                    .into_any_element(),
-                    nav_button(
-                        "nav_forward",
-                        Seat::Last,
-                        Glyph::Forward,
-                        can_forward,
-                        Command::get(Cmd::Forward).tooltip_as(t("common.forward"), cx),
-                        NavAction::History(HistoryDirection::Forward, 1),
-                        cx,
-                    )
-                    .into_any_element(),
-                ],
-            ))
-            .child(toolbar::row(p, [up.into_any_element()]))
-            .children(half.map(|half| toolbar::row(p, [half.into_any_element()])))
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap(px(sizes.nav_gap))
+                    .child(toolbar::row(
+                        p,
+                        [
+                            nav_button(
+                                "nav_back",
+                                Seat::First,
+                                Glyph::Back,
+                                can_back,
+                                Command::get(Cmd::Back).tooltip_as(t("common.back"), cx),
+                                NavAction::History(HistoryDirection::Back, 1),
+                                cx,
+                            )
+                            .into_any_element(),
+                            nav_button(
+                                "nav_forward",
+                                Seat::Last,
+                                Glyph::Forward,
+                                can_forward,
+                                Command::get(Cmd::Forward).tooltip_as(t("common.forward"), cx),
+                                NavAction::History(HistoryDirection::Forward, 1),
+                                cx,
+                            )
+                            .into_any_element(),
+                        ],
+                    ))
+                    .child(toolbar::row(p, [up.into_any_element()]))
+                    .children(half.map(|half| toolbar::row(p, [half.into_any_element()]))),
+            )
             .child(div().flex_1().min_w_0().mx(px(4.0)).child(address))
             .children(search.map(|s| div().flex_none().w(px(find_width)).ml(px(5.0)).child(s)))
             .into_any_element()
@@ -199,7 +207,7 @@ impl Navigator {
         if editing {
             return frame.child(self.address_edit(p, cx)).into_any_element();
         }
-        let area = width - 4.0 - ADDRESS_ICON - REFRESH_WIDTH - RECENT_WIDTH - 4.0;
+        let area = width - 6.0 - ADDRESS_ICON - REFRESH_WIDTH - RECENT_WIDTH - 4.0;
         let settings = SettingsStore::read(cx);
         let saved = &settings.search.saved_searches;
         let body = if settings.appearance.address_bar == AddressBar::Path {
@@ -235,7 +243,7 @@ impl Navigator {
             .items_center()
             .justify_center()
             .w(px(RECENT_WIDTH))
-            .h_full()
+            .h(px(p.look.sizes().bar_field - 6.0))
             .rounded(px(m::RADIUS_CONTROL as f32))
             .hover(|s| s.bg(mix(p.content, p.text, 0.09)))
             .tooltip(Tooltip::text(Command::get(Cmd::RecentFolders).tooltip_as(t("common.recent_folders"), cx)))
@@ -252,7 +260,8 @@ impl Navigator {
             .items_center()
             .justify_center()
             .w(px(REFRESH_WIDTH))
-            .h_full()
+            .mr(px(2.0))
+            .h(px(p.look.sizes().bar_field - 6.0))
             .rounded(px(m::RADIUS_CONTROL as f32))
             .cursor(CursorStyle::Arrow)
             .hover(|s| s.bg(mix(p.content, p.text, 0.09)))
@@ -359,7 +368,7 @@ impl Navigator {
                         let folder = folder.clone();
                         root.with_part(navigator::at, window, cx, |n, wcx| n.open_picker(i, folder, at, wcx));
                     }))
-                    .child(glyphs::glyph(glyph, 10.0, p.text_secondary))
+                    .child(glyphs::glyph(glyph, 9.0, p.text_tertiary))
                     .into_any_element(),
             );
         }

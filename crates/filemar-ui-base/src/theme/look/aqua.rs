@@ -674,6 +674,7 @@ impl Look for Aqua {
             tool_button: TOOL_BUTTON,
             tool_rim: RIM,
             tool_gap: 0.0,
+            nav_gap: 8.0,
             bar_field: TOOL_BUTTON,
             push_button: PUSH_BUTTON,
             switch_knob: SWITCH_KNOB,

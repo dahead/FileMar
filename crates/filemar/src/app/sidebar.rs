@@ -233,8 +233,9 @@ fn section_header(
         .gap(px(6.0))
         .h(px((m::SIDEBAR_ROW_HEIGHT - 4.0) * zoom))
         .pl(px(8.0))
-        .mt(px(if index == 0 { 0.0 } else { 6.0 * zoom }))
+        .mt(px(if index == 0 { 4.0 } else { 10.0 } * zoom))
         .text_size(px(m::FONT_SMALL * zoom))
+        .font_weight(gpui::FontWeight::SEMIBOLD)
         .text_color(p.text_secondary)
         .hover(|s| s.text_color(p.text))
         .on_click(wcx.cx.listener(move |root, _, window, cx| {
@@ -333,7 +334,14 @@ fn side_row(
         .child(icon)
         .when(row.state.unreachable, |d| d.child(super::side_marks::unreachable()))
         .children(super::side_marks::pair_mark(row, p));
-    let ink = p.surface(Part::SideEntry, State::toggle(current, true)).ink_or(p.text);
+    let skin = p.surface(Part::SideEntry, State::toggle(current, true));
+    let ink = skin.ink_or(p.text);
+    // Where the look marks the shown place: a short bar at the entry's edge, like the settings' page list.
+    let mark = skin.mark.map(|mark| {
+        let height = m::SIDE_MARK_HEIGHT * zoom;
+        let top = (m::SIDEBAR_ROW_HEIGHT - 2.0) * zoom / 2.0 - height / 2.0;
+        div().absolute().left_0().top(px(top)).w(px(m::SIDE_MARK_WIDTH)).h(px(height)).rounded(px(2.0)).bg(mark)
+    });
     let expander = expander(pane, row, index, zoom, p, cx);
     // Virtual folders have no path worth showing: their name says it.
     let mut tip = match (&row.kind, &at) {
@@ -373,7 +381,7 @@ fn side_row(
         .h(px((m::SIDEBAR_ROW_HEIGHT - 2.0) * zoom))
         .mx(px(4.0))
         .my(px(1.0))
-        .pl(px(2.0 + row.indent as f32 * m::SIDEBAR_INDENT * zoom))
+        .pl(px(6.0 + row.indent as f32 * m::SIDEBAR_INDENT * zoom))
         .pr(px(6.0))
         .rounded(px(m::RADIUS_CONTROL as f32))
         .dress_as(Part::SideEntry, State::toggle(current, true), p)
@@ -402,12 +410,14 @@ fn side_row(
                 });
             }),
         )
+        .relative()
+        .children(mark)
         .child(expander)
         .child(icon)
         .child(label);
     let el = super::side_drag::draggable_row(el, row, renaming, p, cx);
     let el = match super::side_drag::favorite_gap(row, p, cx) {
-        Some(gap) => el.relative().children(gap),
+        Some(gap) => el.children(gap),
         None => el,
     };
     let highlight = mix(p.content, p.accent, 0.28);
@@ -426,7 +436,7 @@ fn expander(pane: &NavPane, row: &Row, index: usize, zoom: f32, p: &Palette, cx:
     let open = pane.sidebar.tree().is_expanded(row.section, folder);
     let (section, path) = (row.section, folder.clone());
     slot.rounded(px(3.0))
-        .hover(|s| s.bg(mix(p.content, p.text, 0.12)))
+        .hover(|s| s.bg(mix(p.layer, p.text, 0.12)))
         .child(glyphs::glyph(if open { Glyph::Down } else { Glyph::Right }, 9.0 * zoom, p.text_secondary))
         .on_click(cx.listener(move |root, _, window, cx| {
             cx.stop_propagation();

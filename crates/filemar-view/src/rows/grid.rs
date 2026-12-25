@@ -162,7 +162,7 @@ impl NameLook {
     }
 }
 
-/// Paints `name` centered under an icon in at most two lines (broken anywhere, the rest elided with "…");
+/// Paints `name` centered under an icon in at most two lines (broken between its words, the rest elided in the middle, so the ending stays);
 /// returns whether it was shortened.
 fn two_lines(painter: &mut Painter, name: &str, look: NameLook, max: f32, center: f32, top: f32) -> bool {
     let color = look.color;
@@ -175,21 +175,23 @@ fn two_lines(painter: &mut Painter, name: &str, look: NameLook, max: f32, center
     }
     let split = full.index_for_x(px(max)).filter(|&i| i > 0).unwrap_or(name.len().min(1));
     let split = (0..=split).rev().find(|&i| name.is_char_boundary(i)).unwrap_or(0).max(first_char_len(name));
-    let (first, rest) = name.split_at(split.min(name.len()));
-    let line = painter.shape(first, Size::Body, color);
+    let (first, rest) = name.split_at(word_break(name, split.min(name.len())));
+    let rest = rest.trim_start();
+    let line = painter.shape(first.trim_end(), Size::Body, color);
     look.line(painter, &line, v2(center, top + lh / 2.0));
-    let second = painter.shape(rest, Size::Body, color);
-    let w2 = f32::from(second.width());
-    if w2 <= max {
-        look.line(painter, &second, v2(center, top + lh * 1.5));
-        return false;
+    let (second, elided) = painter.name_line(rest, color, max);
+    look.line(painter, &second, v2(center, top + lh * 1.5));
+    elided
+}
+
+/// Where the first line of `name` ends when `fits` bytes have room: after the last space, hyphen or underscore there,
+/// unless that leaves the line less than a third full (one long word breaks where it must).
+fn word_break(name: &str, fits: usize) -> usize {
+    if name[fits..].starts_with(' ') {
+        return fits;
     }
-    let ellipsis = painter.glyph_width('…', Size::Body);
-    let cut = second.index_for_x(px((max - ellipsis).max(0.0))).unwrap_or(0);
-    let cut = (0..=cut).rev().find(|&i| rest.is_char_boundary(i)).unwrap_or(0);
-    let line = painter.shape_with_ellipsis(&rest[..cut], Size::Body, color);
-    look.line(painter, &line, v2(center, top + lh * 1.5));
-    true
+    // Each of the three is one byte long.
+    name[..fits].rfind([' ', '-', '_']).map(|at| at + 1).filter(|&end| end * 3 >= fits).unwrap_or(fits)
 }
 
 fn first_char_len(s: &str) -> usize {

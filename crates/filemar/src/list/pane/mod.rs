@@ -111,7 +111,8 @@ impl Render for ListPane {
             None => {}
         }
         if let Some((rect, input, problem)) = rename {
-            let field: AnyElement = widgets::text_field(&input, p, window, cx).size_full().into_any_element();
+            let field: AnyElement =
+                widgets::text_field(&input, p, window, cx).px(px(RENAME_PAD)).size_full().into_any_element();
             // A press on the field or its frame is the rename's: the list under it neither ends the rename nor
             // takes the keyboard.
             let field = overlay(rect, origin).on_any_mouse_down(|_, _, cx| cx.stop_propagation()).child(field);
@@ -135,6 +136,9 @@ impl Render for ListPane {
         root
     }
 }
+
+/// Space between the rename field's border and its text: the name stays where the list writes it.
+const RENAME_PAD: f32 = 3.0;
 
 /// An absolutely placed box over `rect` (window coordinates) inside the list at `origin`.
 fn overlay(rect: Rect, origin: V2) -> gpui::Div {

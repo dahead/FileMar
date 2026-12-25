@@ -364,7 +364,7 @@ pub(super) fn resize_grip(p: &Palette, window: &Window) -> Option<AnyElement> {
             cx.stop_propagation();
             resize(window, ResizeEdge::BottomRight);
         })
-        .child(glyphs::glyph(Glyph::Grip, m::RESIZE_GRIP, p.text_secondary));
+        .child(glyphs::glyph(Glyph::Grip, m::RESIZE_GRIP, p.text_tertiary));
     Some(grip.into_any_element())
 }
 

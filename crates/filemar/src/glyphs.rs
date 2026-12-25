@@ -56,7 +56,7 @@ fn paint(g: Glyph, bounds: Bounds<Pixels>, color: Rgba, window: &mut Window) {
     let at = |x: f32, y: f32| -> Point<Pixels> { point(c.x + px(x), c.y + px(y)) };
     let width = match g {
         Glyph::Minimize | Glyph::Maximize | Glyph::Restore | Glyph::Close => 1.0,
-        Glyph::Grip => 1.5,
+        Glyph::Grip => 1.2,
         _ => 1.4,
     };
     let mut b = PathBuilder::stroke(px(width));
@@ -107,7 +107,7 @@ fn paint(g: Glyph, bounds: Bounds<Pixels>, color: Rgba, window: &mut Window) {
             line(&mut b, &[(r, -r), (r, -2.2), (2.2, -2.2)]);
         }
         Glyph::Grip => {
-            for len in [4.0, 8.0, 12.0] {
+            for len in [4.0, 8.0] {
                 line(&mut b, &[(5.0 - len, 5.0), (5.0, 5.0 - len)]);
             }
         }
