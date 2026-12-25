@@ -1,6 +1,7 @@
-//! Sidebar locations: home and XDG user folders, GTK bookmarks, mounted volumes (`/proc/self/mountinfo`) and
+//! Sidebar locations: home and XDG user folders, GTK bookmarks, mounted volumes and
 //! network shares mounted by GVFS. Nothing here touches a network server.
 
+use super::mount_table::Mount;
 use super::user_dirs::{self, XdgUserDir};
 use super::xdg;
 use crate::LocationName;
@@ -47,28 +48,6 @@ pub(crate) fn bookmarks() -> Vec<Location> {
     parse_bookmarks(&std::fs::read_to_string(xdg::config_home().join("gtk-3.0/bookmarks")).unwrap_or_default())
 }
 
-/// `\040` style escapes in mountinfo paths.
-fn unescape_octal(s: &str) -> String {
-    let bytes = s.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        let octal =
-            bytes.get(i + 1..i + 4).filter(|d| bytes[i] == b'\\' && d.iter().all(|c| (b'0'..=b'7').contains(c)));
-        match octal {
-            Some(d) => {
-                out.push((d[0] - b'0') * 64 + (d[1] - b'0') * 8 + (d[2] - b'0'));
-                i += 4;
-            }
-            None => {
-                out.push(bytes[i]);
-                i += 1;
-            }
-        }
-    }
-    String::from_utf8_lossy(&out).into_owned()
-}
-
 /// File systems that show the kernel's state as files; their sizes are invented (`/proc/kcore`: 128 TB).
 const PSEUDO_FS: &[&str] = &[
     "proc",
@@ -88,33 +67,24 @@ const PSEUDO_FS: &[&str] = &[
     "selinuxfs",
 ];
 
-/// The file systems at and below `root`, from the text of `/proc/self/mountinfo`: the mount points below it, and
-/// whether `root` itself lies in a file system with invented sizes (the mount with the longest path that holds
-/// it; of two mounts at one path the later one covers the earlier).
-pub(crate) fn parse_volumes(text: &str, root: &Path) -> filemar_fs::listing::Volumes {
+/// The file systems at and below `root`: the mount points below it, and whether `root` itself lies in a file system
+/// with invented sizes (the mount with the longest path that holds it; of two mounts at one path the later one covers
+/// the earlier).
+pub(super) fn volumes(root: &Path) -> filemar_fs::listing::Volumes {
     let mut volumes = filemar_fs::listing::Volumes::default();
     let mut holder = 0;
-    for line in text.lines() {
-        let Some((left, right)) = line.split_once(" - ") else { continue };
-        let Some(mount_point) = left.split(' ').nth(4).map(unescape_octal) else { continue };
-        let fs = right.split(' ').next().unwrap_or_default();
-        let mount_point = PathBuf::from(mount_point);
-        if root.starts_with(&mount_point) {
-            let depth = mount_point.components().count();
+    for mount in Mount::all() {
+        if root.starts_with(&mount.point) {
+            let depth = mount.point.components().count();
             if depth >= holder {
                 holder = depth;
-                volumes.no_sizes = PSEUDO_FS.contains(&fs);
+                volumes.no_sizes = PSEUDO_FS.contains(&mount.fs.as_str());
             }
-        } else if mount_point.starts_with(root) {
-            volumes.mount_points.insert(mount_point);
+        } else if mount.point.starts_with(root) {
+            volumes.mount_points.insert(mount.point);
         }
     }
     volumes
-}
-
-/// [`parse_volumes`] of the mounts as they are now.
-pub(super) fn volumes(root: &Path) -> filemar_fs::listing::Volumes {
-    parse_volumes(&std::fs::read_to_string("/proc/self/mountinfo").unwrap_or_default(), root)
 }
 
 const NETWORK_FS: &[&str] =
@@ -126,30 +96,24 @@ const OPTICAL_FS: &[&str] = &["udf", "iso9660"];
 /// Mounts worth showing: the root file system, everything below /media, /run/media and /mnt, network file systems
 /// anywhere outside the system folders, and the other local volumes outside them (a partition of its own at /home
 /// or /data) – each device once, and not a part of a volume mounted on its own (a bind mount, a btrfs subvolume).
-pub(crate) fn parse_mountinfo(text: &str) -> Vec<Location> {
+fn shown_mounts(mounts: &[Mount]) -> Vec<Location> {
     let mut result = Vec::new();
-    for line in text.lines() {
-        let Some((left, right)) = line.split_once(" - ") else { continue };
-        let mut fields = left.split(' ');
-        let whole_volume = fields.nth(3) == Some("/");
-        let Some(mount_point) = fields.next().map(unescape_octal) else { continue };
-        let mut right = right.split(' ');
-        let (Some(fs), Some(source)) = (right.next(), right.next().map(unescape_octal)) else { continue };
+    for Mount { point, fs, source, whole_volume } in mounts {
+        let mount_point = point.to_string_lossy();
+        let fs = fs.as_str();
         let network = NETWORK_FS.contains(&fs);
         let removable = ["/media/", "/run/media/"].iter().any(|p| mount_point.starts_with(p));
         let system = ["/proc", "/sys", "/dev", "/run", "/boot", "/snap", "/var", "/tmp", "/usr", "/efi"]
             .iter()
             .any(|p| mount_point == *p || mount_point.starts_with(&format!("{p}/")));
-        let device = DevicePath::of_mount_source(&source);
-        let listed = |l: &Location| {
-            *l.path == *Path::new(&mount_point) || device.is_some() && l.device.as_ref() == device.as_ref()
-        };
-        let own_volume = device.is_some() && whole_volume && !system;
+        let device = DevicePath::of_mount_source(source);
+        let listed = |l: &Location| *l.path == **point || device.is_some() && l.device.as_ref() == device.as_ref();
+        let own_volume = device.is_some() && *whole_volume && !system;
         let local = mount_point == "/" || removable || mount_point.starts_with("/mnt/") || own_volume;
         if !(local || network && !system) || result.iter().any(listed) {
             continue;
         }
-        let path = LocalPath::from_system(&mount_point);
+        let path = LocalPath::from_system(point);
         let name = if mount_point == "/" { LocationName::FileSystem } else { LocationName::Given(folder_name(&path)) };
         let mut loc = if network {
             Location::new(name, path, LocationGroup::Network, LocationKind::NetworkDrive { connected: true })
@@ -161,7 +125,7 @@ pub(crate) fn parse_mountinfo(text: &str) -> Vec<Location> {
             Location::new(name, path, LocationGroup::Drives, LocationKind::FixedDrive)
         };
         if network {
-            loc.network = Some(NetworkSource::Mount(source));
+            loc.network = Some(NetworkSource::Mount(source.clone()));
         } else {
             loc.device = device;
         }
@@ -171,7 +135,7 @@ pub(crate) fn parse_mountinfo(text: &str) -> Vec<Location> {
 }
 
 pub(super) fn mounts() -> Vec<Location> {
-    let mut result = parse_mountinfo(&std::fs::read_to_string("/proc/self/mountinfo").unwrap_or_default());
+    let mut result = shown_mounts(&Mount::all());
     name_by_label(&mut result);
     result.extend(gvfs_mounts());
     result

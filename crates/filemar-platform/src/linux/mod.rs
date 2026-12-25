@@ -19,6 +19,7 @@ mod installation;
 mod locations;
 mod mime;
 mod mime_magic;
+mod mount_table;
 mod netwatch;
 mod open_vfs;
 mod pty;
