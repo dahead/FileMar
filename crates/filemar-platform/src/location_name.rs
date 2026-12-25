@@ -13,7 +13,7 @@ pub enum LocationName {
     Given(String),
     /// The file system's root (`/`).
     FileSystem,
-    /// A user folder the system names no other way: worded by its kind (Desktop, Documents, …).
+    /// A user or cloud folder the system names no other way: worded by its kind (Desktop, Documents, iCloud Drive, …).
     OfKind,
     /// A drive by its label or (none) by its kind, with its letter: "Local Disk (C:)".
     Drive { label: Option<String>, letter: DriveLetter },
@@ -60,10 +60,9 @@ fn kind_word(kind: LocationKind) -> &'static str {
         LocationKind::Videos => t("places.videos"),
         LocationKind::RemovableDrive => t("places.usb_drive"),
         LocationKind::OpticalDrive => t("places.dvd_drive"),
-        LocationKind::Home
-        | LocationKind::Folder
-        | LocationKind::Cloud(_)
-        | LocationKind::FixedDrive
-        | LocationKind::NetworkDrive { .. } => t("places.local_disk"),
+        LocationKind::Cloud(provider) => t(provider.title()),
+        LocationKind::Home | LocationKind::Folder | LocationKind::FixedDrive | LocationKind::NetworkDrive { .. } => {
+            t("places.local_disk")
+        }
     }
 }

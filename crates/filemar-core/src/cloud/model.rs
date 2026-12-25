@@ -21,7 +21,8 @@ pub enum CloudProvider {
     Box,
     /// An rsync sync pair (filemar runs it).
     Rsync,
-    /// A sync client filemar does not know by name (a Cloud Files API sync root of another provider).
+    /// A sync client filemar does not know by name (a Cloud Files API sync root or macOS cloud storage folder of
+    /// another provider).
     Other,
 }
 
@@ -66,8 +67,9 @@ impl CloudProvider {
     }
 
     /// The provider of a Cloud Files API sync root id (`OneDrive!S-1-5-…!Business1`, `GoogleDriveFS!…`,
-    /// `Nextcloud-…`, `Dropbox!…`, `iCloudDrive!…`, `Box!…`): its first word, compared without case.
-    pub fn from_sync_root_id(id: &str) -> CloudProvider {
+    /// `Nextcloud-…`, `Dropbox!…`, `iCloudDrive!…`, `Box!…`) or of a client's name in macOS' cloud storage
+    /// (`GoogleDrive`): its first word, compared without case.
+    fn from_client_name(id: &str) -> CloudProvider {
         let head = id.split(['!', '-', '_', ' ']).next().unwrap_or_default().to_ascii_lowercase();
         match head.as_str() {
             "onedrive" | "sharepoint" => CloudProvider::OneDrive,
@@ -98,7 +100,7 @@ impl CloudProvider {
 }
 
 /// A stable id of one account or entry, for hiding it and for its actions. Stored as `<kind>:<rest>`:
-/// `onedrive:<account>`, `nextcloud:<user>@<server>`, `syncroot:<id>`, `dropbox:<personal|business>`,
+/// `onedrive:<account>`, `nextcloud:<user>@<server>`, `syncroot:<id>`, `cloudstorage:<folder>`, `dropbox:<personal|business>`,
 /// `rsync:<pair id>`.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum CloudId {
@@ -110,6 +112,8 @@ pub enum CloudId {
     },
     /// A Cloud Files API sync root, by its id (`OneDrive!S-1-5-…!Business1`).
     SyncRoot(String),
+    /// A folder in macOS' `~/Library/CloudStorage`.
+    CloudStorage(StorageFolder),
     Dropbox(DropboxAccount),
     Rsync(SyncPairId),
 }
@@ -135,13 +139,45 @@ impl DropboxAccount {
 
 /// Kinds of [`CloudId`] other than a provider's account.
 const SYNC_ROOT_KIND: &str = "syncroot";
+const CLOUD_STORAGE_KIND: &str = "cloudstorage";
+
+/// The name of a folder in macOS' `~/Library/CloudStorage`: the client, mostly followed by the account
+/// (`GoogleDrive-alice@example.com`, `OneDrive-Personal`, `Dropbox`).
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct StorageFolder(String);
+
+impl StorageFolder {
+    /// The folder called `name`; `None` for a hidden one and for a name that starts with no client.
+    pub fn new(name: &str) -> Option<StorageFolder> {
+        (!name.is_empty() && !name.starts_with(['.', '-'])).then(|| StorageFolder(name.to_owned()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    /// The client's part of the name.
+    pub fn client(&self) -> &str {
+        self.0.split_once('-').map_or(&self.0, |(client, _)| client)
+    }
+
+    /// The account's part of the name.
+    pub fn account(&self) -> Option<&str> {
+        self.0.split_once('-').map(|(_, account)| account).filter(|a| !a.is_empty())
+    }
+
+    pub fn provider(&self) -> CloudProvider {
+        CloudProvider::from_client_name(self.client())
+    }
+}
 
 impl CloudId {
     /// Who keeps the account's or entry's folders in sync.
     pub fn provider(&self) -> CloudProvider {
         match self {
             CloudId::Account { provider, .. } => *provider,
-            CloudId::SyncRoot(id) => CloudProvider::from_sync_root_id(id),
+            CloudId::SyncRoot(id) => CloudProvider::from_client_name(id),
+            CloudId::CloudStorage(folder) => folder.provider(),
             CloudId::Dropbox(_) => CloudProvider::Dropbox,
             CloudId::Rsync(_) => CloudProvider::Rsync,
         }
@@ -155,6 +191,7 @@ impl fmt::Display for CloudId {
                 write!(f, "{}:{}", provider.key(), account.as_deref().unwrap_or_default())
             }
             CloudId::SyncRoot(id) => write!(f, "{SYNC_ROOT_KIND}:{id}"),
+            CloudId::CloudStorage(folder) => write!(f, "{CLOUD_STORAGE_KIND}:{}", folder.as_str()),
             CloudId::Dropbox(account) => write!(f, "{}:{}", CloudProvider::Dropbox.key(), account.key()),
             CloudId::Rsync(pair) => write!(f, "{}:{pair}", CloudProvider::Rsync.key()),
         }
@@ -169,6 +206,9 @@ impl std::str::FromStr for CloudId {
         let (kind, rest) = text.split_once(':').ok_or(not_an_id)?;
         if kind == SYNC_ROOT_KIND {
             return Ok(CloudId::SyncRoot(rest.to_owned()));
+        }
+        if kind == CLOUD_STORAGE_KIND {
+            return StorageFolder::new(rest).map(CloudId::CloudStorage).ok_or(not_an_id);
         }
         let provider = CloudProvider::ALL.into_iter().find(|p| p.key() == kind).ok_or(not_an_id)?;
         Ok(match provider {

@@ -31,12 +31,17 @@ impl ConfigFile {
     }
 
     /// Where the clients keep their configuration: the config folder (Linux `~/.config`, Windows the roaming
-    /// AppData), the local AppData on Windows (newer ownCloud and Dropbox), the Flatpak of the Nextcloud client and
+    /// AppData, macOS `~/Library/Application Support`), the preferences folder on macOS (Nextcloud and ownCloud), the
+    /// local AppData on Windows (newer ownCloud and Dropbox), the Flatpak of the Nextcloud client and
     /// Dropbox's own `~/.dropbox` on Linux.
     fn all() -> Vec<ConfigFile> {
-        let config = dirs::config_dir();
-        let local = dirs::data_local_dir().filter(|l| Some(l) != config.as_ref());
-        let bases: Vec<PathBuf> = config.into_iter().chain(local).collect();
+        // On most systems some of these are the same folder.
+        let mut bases: Vec<PathBuf> = Vec::new();
+        for base in [dirs::config_dir(), dirs::preference_dir(), dirs::data_local_dir()].into_iter().flatten() {
+            if !bases.contains(&base) {
+                bases.push(base);
+            }
+        }
         let home = dirs::home_dir();
         let flatpak = home.as_ref().map(|h| h.join(".var/app/com.nextcloud.desktopclient.nextcloud/config"));
         let mut files: Vec<ConfigFile> =

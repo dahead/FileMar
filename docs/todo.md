@@ -89,17 +89,9 @@ Reported on 2026-12-24 on macOS; it is the same on Linux and Windows. Meant for 
 - **Integration:** the office shows the same room whatever folder the tab is in, so it does not quite fit in as a view
   of a folder. How it belongs into filemar better is still open and to be discussed first.
 
-## 90. macOS: find the cloud folders
-
-Points 90 to 98 are what macOS lacks compared with Windows or Linux, found on 2026-12-24 by reading the code.
-
-- iCloud Drive (`~/Library/Mobile Documents/com~apple~CloudDocs`) and the clients that keep their folders in
-  `~/Library/CloudStorage` (OneDrive, Google Drive, newer Dropbox) are not looked for, so they are missing in the
-  sidebar.
-- Nextcloud and ownCloud are looked for in `~/Library/Application Support`; to check on the Mac whether their
-  configuration lies in `~/Library/Preferences` instead.
-
 ## 91. macOS: preview with Quick Look
+
+Points 91 to 98 are what macOS lacks compared with Windows or Linux, found on 2026-12-24 by reading the code.
 
 Windows shows PDF, Office and mail files in the preview through the system's preview handlers. On macOS Quick Look only
 makes the thumbnails so far; it could fill the preview as well.
@@ -134,3 +126,12 @@ Only Windows can start a file or a custom command as administrator. Linux lacks 
 
 Windows starts filemar again with its windows after a system restart. On macOS only starting at login is there. Linux
 lacks this too.
+
+## 100. Cloud: rsync pairs apart from the sync clients, icons on the provider
+
+Tidying in the code, without a change in what is shown; found on 2026-12-25.
+
+- An rsync pair counts as a cloud provider (`CloudProvider::Rsync`), although no sync client stands behind it. So the
+  sidebar, the settings and the icons each need an exception for it. It should be a kind of its own.
+- What a provider's icon looks like is decided outside the provider, in the drawn place icons and in the Linux icon
+  names. A new provider has to be added in both places.

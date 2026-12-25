@@ -4739,7 +4739,7 @@ msgid "prefs.cloud_show_in_pane"
 msgstr "Seine Ordner im Abschnitt Cloud zeigen"
 
 msgid "prefs.cloud_supported_clients"
-msgstr "filemar zeigt die Ordner, die Sync-Clients auf diesem Computer ablegen: Nextcloud, ownCloud und Dropbox; unter Windows auch OneDrive, Google Drive für den Desktop, iCloud Drive, Box und jeder Client, der die Sync-Schnittstelle von Windows nutzt."
+msgstr "filemar zeigt die Ordner, die Sync-Clients auf diesem Computer ablegen: Nextcloud, ownCloud und Dropbox; unter Windows auch OneDrive, Google Drive für den Desktop, iCloud Drive, Box und jeder Client, der die Sync-Schnittstelle von Windows nutzt; unter macOS auch iCloud Drive und jeder Client, der seine Ordner in ~/Library/CloudStorage ablegt."
 
 msgid "prefs.colors"
 msgstr "Farben"

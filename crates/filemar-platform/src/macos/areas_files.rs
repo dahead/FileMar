@@ -1,10 +1,12 @@
 //! macOS implementation of the areas about files and places: trash, icons, clipboard, items, places, network.
 
 use super::trash::FileManagerTrash;
-use super::{MacPlatform, accounts, clipboard, connect, icons, locations, netwatch, thumbnails, trash, volumes};
+use super::{
+    MacPlatform, accounts, clipboard, cloud_storage, connect, icons, locations, netwatch, thumbnails, trash, volumes,
+};
 use crate::areas::{Clipboard, Icons, Items, Network, Places, Platform, TrashBin};
 use crate::common::cloud_clients;
-use crate::common::cloud_sources::CloudSources;
+use crate::common::cloud_sources::{CloudSource, CloudSources};
 use crate::types::{
     ClipboardFiles, ClipboardIntent, ConnectRequest, DiskSpace, Duplex, FileDetails, Image, Interaction, Location,
     NetworkSource, PlaceIcon, PurgeScope, TrashEntry, TrashId, TrashPurged, TrashRestored,
@@ -134,7 +136,11 @@ impl Places for MacPlatform {
     }
 
     fn cloud_sources(&self) -> CloudSources {
-        CloudSources::new(self.path_case(), cloud_clients::ConfigFile::sources().collect())
+        // The clients' configuration files first: they name the accounts and each synced folder.
+        let mut sources: Vec<Box<dyn CloudSource>> = cloud_clients::ConfigFile::sources().collect();
+        sources.push(Box::new(cloud_storage::ICloudDrive));
+        sources.push(Box::new(cloud_storage::CloudStorage));
+        CloudSources::new(self.path_case(), sources)
     }
 
     fn system_pinned_folders(&self) -> Vec<PathBuf> {

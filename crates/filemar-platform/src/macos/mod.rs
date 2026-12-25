@@ -10,6 +10,7 @@ mod areas_files;
 mod areas_programs;
 mod autostart;
 mod clipboard;
+mod cloud_storage;
 mod connect;
 mod content_copy;
 mod dir_reader;
