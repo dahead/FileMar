@@ -105,10 +105,6 @@ place for folders at all.
 
 "Import from the system" in the favorites' settings finds nothing, as the folders in the Finder's sidebar are not read.
 
-## 94. macOS: follow Finder aliases
-
-An alias to a folder does not open that folder in filemar, as a `.lnk` does on Windows. Symbolic links work.
-
 ## 95. macOS: list a server's shares
 
 Only Windows lists the disk shares of a server; on macOS the share has to be named. Linux lacks this too.

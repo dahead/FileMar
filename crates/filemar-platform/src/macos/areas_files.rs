@@ -2,7 +2,8 @@
 
 use super::trash::FileManagerTrash;
 use super::{
-    MacPlatform, accounts, clipboard, cloud_storage, connect, icons, locations, netwatch, thumbnails, trash, volumes,
+    MacPlatform, accounts, alias, clipboard, cloud_storage, connect, icons, locations, netwatch, thumbnails, trash,
+    volumes,
 };
 use crate::areas::{Clipboard, Icons, Items, Network, Places, Platform, TrashBin};
 use crate::common::cloud_clients;
@@ -107,6 +108,10 @@ impl Items for MacPlatform {
 
     fn create_symlink(&self, target: &Path, link: &LocalPath) -> io::Result<()> {
         std::os::unix::fs::symlink(target, link)
+    }
+
+    fn shortcut_target(&self, link: &LocalPath) -> Option<PathBuf> {
+        alias::target(link)
     }
 }
 

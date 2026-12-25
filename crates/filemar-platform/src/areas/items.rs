@@ -16,7 +16,7 @@ pub trait Items: Send + Sync {
     /// Creates the symbolic link `link` to `target` ("Paste as link", link drops). Windows allows them only in
     /// Developer Mode or elevated; the error then says so. Blocking: call it from a worker.
     fn create_symlink(&self, target: &Path, link: &LocalPath) -> io::Result<()>;
-    /// The target of a shortcut file (Windows `.lnk`), so a shortcut to a folder opens that folder in filemar;
+    /// The target of a shortcut file (Windows `.lnk`, a Finder alias), so a shortcut to a folder opens that folder in filemar;
     /// `None` for other files (symbolic links are followed by the file system itself). Blocking: workers only.
     fn shortcut_target(&self, _link: &LocalPath) -> Option<PathBuf> {
         None
