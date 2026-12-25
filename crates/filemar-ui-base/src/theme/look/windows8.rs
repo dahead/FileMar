@@ -6,10 +6,11 @@
 
 use super::made::Made;
 use super::shade::{alpha, around, ring, shadow};
-use super::tint::{Step, gray, settled, sky_turn, slope, tone};
+use super::tint::{Step, gray, menu_button, settled, sky_turn, slope, tone};
 use super::{
-    Caption, DialogCorner, DropMark, ItemForm, ItemSkin, ItemStanding, Look, PairPlate, Part, PlaceMark, Radii,
-    Rounding, ScrollThumb, Sizes, SliderForm, SortMark, Stage, State, Surface, TitlePlace, Titles,
+    Caption, DialogCorner, DropMark, GroupForm, ItemForm, ItemSkin, ItemStanding, Look, MenuForm, PageListForm,
+    PairPlate, Part, PlaceMark, Radii, Rounding, RowForm, ScrollThumb, Sizes, SliderForm, SortMark, Stage, State,
+    Surface, TickForm, TitlePlace, Titles,
 };
 use crate::color::{Oklch, RgbaExt as _, hex, hex_alpha};
 use crate::geom::{V2, v2};
@@ -275,6 +276,7 @@ impl Look for Windows8 {
                 let line = p.brightness.dark_or((0.450, 0.060, 0.0), (0.780, 0.085, 0.0));
                 if state == State::Hovered { plate.bordered(tone(p, line)) } else { plate }
             }
+            Part::MenuButton => Surface::filled(menu_button(state, p)),
             Part::Chip => {
                 let line = if chosen { CLEAR } else { p.divider };
                 Self::tool(p, state).bordered(line)
@@ -325,6 +327,7 @@ impl Look for Windows8 {
             }
             .rounded(0.0),
             // A solid block, as in the list of the PC settings.
+            Part::PageList => Surface::filled(CLEAR),
             Part::PageEntry if chosen => Surface::filled(p.accent).inked(p.accent.text_on()).marked(CLEAR).rounded(0.0),
             Part::PageEntry => match state {
                 State::Hovered | State::Pressed => Surface::filled(mix(p.content, p.text, 0.09)),
@@ -414,12 +417,24 @@ impl Look for Windows8 {
             },
             slider: SliderForm { knob: v2(11.0, 11.0), groove: 11.0 },
             scroll_thumb: ScrollThumb { width: 8.0, active_width: 10.0, radius: 0.0 },
-            titles: Titles { weight: FontWeight::NORMAL, growth: 3.0, front_tab: FontWeight::NORMAL },
+            titles: Titles {
+                weight: FontWeight::NORMAL,
+                growth: 3.0,
+                front_tab: FontWeight::NORMAL,
+                default_button: FontWeight::MEDIUM,
+                line: Titles::LINE,
+                below: 6.0,
+            },
             // It ends with the front tab and stands on the bars like it.
-            pair_plate: PairPlate { end: 2.0, foot: 0.0 },
+            pair_plate: PairPlate { head: 2.0, end: 2.0, foot: 0.0 },
             check: 15.0,
+            tick: TickForm::USUAL,
             radio_dot: 8.0,
             place_mark: PlaceMark { width: 3.0, side_height: 14.0, page_height: 16.0, radius: 2.0 },
+            rows: RowForm::INSET,
+            menu: MenuForm::INSET,
+            group: GroupForm::CARD,
+            page_list: PageListForm::Divided,
             switch: v2(50.0, m::SWITCH_HEIGHT),
             item_line: LINE,
             focused_foot: LINE,
@@ -429,6 +444,7 @@ impl Look for Windows8 {
             nav_gap: 1.0,
             bar_field: CONTROL,
             push_button: CONTROL,
+            small_button: 24.0,
             field: CONTROL,
             switch_knob: v2(12.0, m::SWITCH_HEIGHT),
             head_inset: V2::ZERO,

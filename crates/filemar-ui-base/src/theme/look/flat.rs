@@ -2,9 +2,11 @@
 //! or accent color on the ground it lies on.
 
 use super::shade::{alpha, shadow};
+use super::tint::menu_button;
 use super::{
-    Caption, DialogCorner, DropMark, ItemForm, ItemSkin, ItemStanding, Look, PairPlate, Part, PlaceMark, Radii,
-    Rounding, ScrollThumb, Sizes, SliderForm, SortMark, Stage, State, Surface, TitlePlace, Titles,
+    Caption, DialogCorner, DropMark, GroupForm, ItemForm, ItemSkin, ItemStanding, Look, MenuForm, PageListForm,
+    PairPlate, Part, PlaceMark, Radii, Rounding, RowForm, ScrollThumb, Sizes, SliderForm, SortMark, Stage, State,
+    Surface, TickForm, TitlePlace, Titles,
 };
 use crate::color::{RgbaExt as _, SIGNAL_RED, hex, hex_alpha};
 use crate::geom::v2;
@@ -144,6 +146,7 @@ impl Look for Flat {
             Part::Pill if chosen => Surface::filled(p.content),
             Part::Pill => Surface::filled(trace(p.layer, state, None, 0.08, 0.08, p)),
             Part::MenuEntry => Surface::filled(mix(p.popup, p.text, 0.08)),
+            Part::MenuButton => Surface::filled(menu_button(state, p)),
             Part::Chip => {
                 let ground = if chosen { mix(p.layer, p.accent, 0.14) } else { p.layer };
                 let edge = if chosen { mix(p.layer, p.accent, 0.6) } else { p.divider };
@@ -198,6 +201,7 @@ impl Look for Flat {
             Part::Group => Surface::filled(p.content).bordered(p.divider),
             Part::SideEntry if chosen => Surface::filled(mix(p.layer, p.text, 0.08)).marked(p.accent),
             Part::SideEntry => Surface::filled(trace(p.layer, state, None, 0.05, 0.08, p)),
+            Part::PageList => Surface::filled(CLEAR),
             Part::PageEntry => match state {
                 State::Chosen | State::ChosenHovered => {
                     Surface::filled(mix(p.layer, p.text, 0.07)).inked(p.text).marked(p.accent)
@@ -285,11 +289,23 @@ impl Look for Flat {
             },
             slider: SliderForm { knob: v2(20.0, 20.0), groove: 4.0 },
             scroll_thumb: ScrollThumb { width: 4.0, active_width: 7.0, radius: ROUND },
-            titles: Titles { weight: FontWeight::SEMIBOLD, growth: 0.0, front_tab: FontWeight::SEMIBOLD },
-            pair_plate: PairPlate { end: 0.0, foot: 2.0 },
+            titles: Titles {
+                weight: FontWeight::SEMIBOLD,
+                growth: 0.0,
+                front_tab: FontWeight::SEMIBOLD,
+                default_button: FontWeight::MEDIUM,
+                line: Titles::LINE,
+                below: 6.0,
+            },
+            pair_plate: PairPlate { head: 2.0, end: 0.0, foot: 2.0 },
             check: 18.0,
+            tick: TickForm::USUAL,
             radio_dot: 8.0,
             place_mark: PlaceMark { width: 3.0, side_height: 14.0, page_height: 16.0, radius: 2.0 },
+            rows: RowForm::INSET,
+            menu: MenuForm::INSET,
+            group: GroupForm::CARD,
+            page_list: PageListForm::Divided,
             switch: v2(m::SWITCH_WIDTH, m::SWITCH_HEIGHT),
             item_line: 0.0,
             focused_foot: 2.0,
@@ -299,6 +315,7 @@ impl Look for Flat {
             nav_gap: 2.0,
             bar_field: m::CONTROL_HEIGHT,
             push_button: m::CONTROL_HEIGHT,
+            small_button: 24.0,
             field: m::CONTROL_HEIGHT,
             switch_knob: v2(SWITCH_KNOB, SWITCH_KNOB),
             head_inset: v2(1.0, 2.0),

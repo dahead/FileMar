@@ -18,7 +18,7 @@ use filemar_core::keys::Key;
 use filemar_core::settings::Settings;
 use filemar_i18n::t;
 use filemar_ui_base::keys::Pressed;
-use filemar_ui_base::theme::look::{Part, State};
+use filemar_ui_base::theme::look::{Dress as _, PageListForm, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, Context, Div, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _,
@@ -52,8 +52,7 @@ impl Render for SettingsDialog {
                     .flex_1()
                     .min_h_0()
                     .gap(px(m::SETTINGS_SPACE_M))
-                    .child(nav(self, hits.as_ref(), p, window, cx))
-                    .child(div().w(px(1.0)).h_full().bg(p.divider).mx(px(m::SETTINGS_SPACE_M)))
+                    .children(beside_page(nav(self, hits.as_ref(), p, window, cx), p))
                     .child(div().flex().flex_col().flex_1().min_w_0().child(content).child(footer(p, cx))),
             )
             .children(self.parts().tags.picker().map(|pick| pick.overlay(p, window, cx)))
@@ -81,6 +80,26 @@ fn key_down(d: &mut SettingsDialog, e: &KeyDownEvent, _: &mut Window, cx: &mut C
     }
     cx.stop_propagation();
     cx.notify();
+}
+
+/// The page list `nav` with what tells it from the page.
+fn beside_page(nav: Div, p: &Palette) -> Vec<Div> {
+    /// The dialog's padding, which a pane fills.
+    const REACH: f32 = m::DIALOG_PADDING as f32;
+    let divided = |line: Div| line.mx(px(m::SETTINGS_SPACE_M));
+    match p.look.sizes().page_list {
+        PageListForm::Divided => vec![nav, divided(div().w(px(1.0)).h_full().bg(p.divider))],
+        PageListForm::Pane => {
+            let ground = div()
+                .absolute()
+                .top(px(-REACH))
+                .bottom(px(-REACH))
+                .left(px(-REACH))
+                .right(px(-m::SETTINGS_SPACE_M))
+                .dress(&p.surface(Part::PageList, State::Rest));
+            vec![div().relative().flex().flex_none().child(ground).child(nav.relative()), divided(div())]
+        }
+    }
 }
 
 /// The search box and the page list; while searching (`hits`) each page shows how many settings on it match, and a

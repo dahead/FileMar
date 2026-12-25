@@ -1,5 +1,6 @@
 //! Colors a look measures once and every theme gives its hue to.
 
+use super::State;
 use crate::color::{Oklch, hex};
 use crate::theme::{Palette, mix};
 use gpui::{Bands, Rgba};
@@ -61,4 +62,13 @@ pub(super) fn settled(p: &Palette, (lightness, strength, turn): Step) -> Step {
     /// The lightness of the usual ground in dark themes.
     const NIGHT: f32 = 0.22;
     (lightness + Oklch::of(p.content).lightness - p.brightness.dark_or(NIGHT, 1.0), strength, turn)
+}
+
+/// The ground of a word's button on a popup menu: a trace of the text color.
+pub(super) fn menu_button(state: State, p: &Palette) -> Rgba {
+    let share = match state {
+        State::Hovered | State::Pressed | State::ChosenHovered => 0.2,
+        State::Rest | State::Chosen | State::Focused | State::Disabled => 0.08,
+    };
+    mix(p.popup, p.text, share)
 }

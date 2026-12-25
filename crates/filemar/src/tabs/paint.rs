@@ -180,13 +180,11 @@ pub(crate) fn close_button(p: &Palette) -> Div {
 
 /// The shared rounded container behind a split view's handle and halves, `w` wide and `h` high.
 pub(crate) fn pair_container(w: f32, h: f32, p: &Palette) -> Div {
-    /// Room above the plate.
-    const HEAD: f32 = 2.0;
     let plate = p.look.sizes().pair_plate;
     div()
         .absolute()
-        .top(px(HEAD))
-        .h(px((h - HEAD - plate.foot).max(0.0)))
+        .top(px(plate.head))
+        .h(px((h - plate.head - plate.foot).max(0.0)))
         .w(px((w - plate.end).max(0.0)))
         .rounded(px(p.tab_radius() + 1.0))
         .border_1()

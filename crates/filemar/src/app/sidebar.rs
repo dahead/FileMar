@@ -278,6 +278,8 @@ fn side_row(
     p: &'static Palette,
     wcx: &mut WinCx<'_, '_>,
 ) -> AnyElement {
+    /// Space between the pane's edges and what an entry shows.
+    const TEXT_START: f32 = 10.0;
     let (window, cx) = (&*wcx.window, &mut *wcx.cx);
     let icon_size = m::ICON_SMALL * zoom;
     // Like the list and the tabs: a subfolder shows the color of its nearest colored ancestor.
@@ -337,11 +339,13 @@ fn side_row(
         .children(super::side_marks::pair_mark(row, p));
     let skin = p.surface(Part::SideEntry, State::toggle(current, true));
     let ink = skin.ink_or(p.text);
+    let margin = p.look.sizes().rows.side_margin;
+    let row_height = (m::SIDEBAR_ROW_HEIGHT - 2.0 * margin.y) * zoom;
     // Where the look marks the shown place: a short bar at the entry's edge, like the settings' page list.
     let mark = skin.mark.map(|mark| {
         let form = p.look.sizes().place_mark;
         let height = form.side_height * zoom;
-        let top = (m::SIDEBAR_ROW_HEIGHT - 2.0) * zoom / 2.0 - height / 2.0;
+        let top = (row_height - height) / 2.0;
         div().absolute().left_0().top(px(top)).w(px(form.width)).h(px(height)).rounded(px(form.radius)).bg(mark)
     });
     let expander = expander(pane, row, index, zoom, p, cx);
@@ -380,11 +384,11 @@ fn side_row(
         .flex_none()
         .items_center()
         .gap(px(m::ICON_GAP * zoom))
-        .h(px((m::SIDEBAR_ROW_HEIGHT - 2.0) * zoom))
-        .mx(px(4.0))
-        .my(px(1.0))
-        .pl(px(6.0 + row.indent as f32 * m::SIDEBAR_INDENT * zoom))
-        .pr(px(6.0))
+        .h(px(row_height))
+        .mx(px(margin.x))
+        .my(px(margin.y))
+        .pl(px(TEXT_START - margin.x + row.indent as f32 * m::SIDEBAR_INDENT * zoom))
+        .pr(px(TEXT_START - margin.x))
         .rounded(px(p.control_radius()))
         .dress_as(Part::SideEntry, State::toggle(current, true), p)
         .when(focused, |d| d.border_1().border_color(p.accent))

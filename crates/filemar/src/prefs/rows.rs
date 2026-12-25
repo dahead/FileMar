@@ -150,10 +150,14 @@ impl<'a> Rows<'a> {
         let p = self.p;
         match &mut self.card {
             Some(card) => {
-                let first = card.is_empty();
-                card.push(row.when(!first, |d| d.border_t_1().border_color(p.divider)).into_any_element());
+                let ruled = !card.is_empty() && p.look.sizes().group.ruled;
+                card.push(
+                    row.px(px(p.look.sizes().group.inset))
+                        .when(ruled, |d| d.border_t_1().border_color(p.divider))
+                        .into_any_element(),
+                );
             }
-            None => self.column.push(row.into_any_element()),
+            None => self.column.push(row.px(px(m::SETTINGS_SPACE_L)).into_any_element()),
         }
     }
 
@@ -192,6 +196,7 @@ impl<'a> Rows<'a> {
 
     fn heading(&mut self, title: &str, section: Option<SettingsSection>) {
         self.close_card();
+        let form = self.p.look.sizes().group;
         let gap = if self.first_section { m::SETTINGS_SPACE_M } else { m::SETTINGS_SPACE_XL };
         self.first_section = false;
         if section.is_some() && self.anchor.section == section {
@@ -201,7 +206,8 @@ impl<'a> Rows<'a> {
             div()
                 .pt(px(gap))
                 .pb(px(m::SETTINGS_SPACE_M))
-                .font_weight(FontWeight::SEMIBOLD)
+                .text_size(px(form.head_size))
+                .font_weight(form.head_weight)
                 .child(self.marked(title))
                 .into_any_element(),
         );
@@ -442,5 +448,5 @@ impl<'a> Rows<'a> {
 
 /// Padding and height shared by every row of a card.
 fn row_frame() -> Div {
-    div().flex().min_h(px(m::SETTINGS_ROW_MIN_H)).px(px(m::SETTINGS_SPACE_L)).py(px(m::SETTINGS_SPACE_M))
+    div().flex().min_h(px(m::SETTINGS_ROW_MIN_H)).py(px(m::SETTINGS_SPACE_M))
 }

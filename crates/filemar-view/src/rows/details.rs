@@ -32,7 +32,8 @@ pub(super) fn paint(
         if striped {
             painter.rect(rect, 0.0, stripe);
         }
-        let skin = paint::background(painter, ItemPlace::Row(rect.shrink2(v2(0.0, 1.0))), st, p);
+        let skin =
+            paint::background(painter, ItemPlace::Row(rect.shrink2(v2(0.0, p.look.sizes().rows.list_inset))), st, p);
         let under = if striped && skin.ground.is_none() { stripe } else { skin.under };
         let (ink, quiet_ink) = (skin.ink, skin.quiet_ink);
         marks::bar(painter, rect, vcx.compare_marks().and_then(|m| m.get(item).copied()), p);

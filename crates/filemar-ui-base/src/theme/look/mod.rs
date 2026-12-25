@@ -18,7 +18,7 @@ pub use surface::{Dress, DressControl, Rounding, Surface};
 pub use windows8::Windows8;
 pub use windows10::Windows10;
 
-use super::Palette;
+use super::{Palette, metrics as m};
 use crate::geom::V2;
 use gpui::{FontWeight, Rgba, Sky};
 
@@ -74,6 +74,8 @@ pub enum Part {
     Pill,
     /// The entry of a popup menu under the pointer.
     MenuEntry,
+    /// A word's button in a popup menu's row of choices.
+    MenuButton,
     /// A filter chip.
     Chip,
     /// A push button in the content.
@@ -110,6 +112,8 @@ pub enum Part {
     Group,
     /// An entry of the navigation pane.
     SideEntry,
+    /// What the settings' page list lies on.
+    PageList,
     /// A page in the settings' list.
     PageEntry,
     /// A drop-down list, tooltip or card over the window.
@@ -341,11 +345,94 @@ pub struct Titles {
     pub growth: f32,
     /// The front tab.
     pub front_tab: FontWeight,
+    /// The label of a dialog's default button.
+    pub default_button: FontWeight,
+    /// Height of a dialog title's line, as a share of its letters'.
+    pub line: f32,
+    /// Space between a question and what stands below it.
+    pub below: f32,
+}
+
+impl Titles {
+    /// The height of a line where nothing else is said: the golden ratio.
+    pub const LINE: f32 = std::f32::consts::GOLDEN_RATIO;
+}
+
+/// The mark in a checked box.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TickForm {
+    /// How much larger than usual it is.
+    pub scale: f32,
+    /// Width of its line.
+    pub line: f32,
+}
+
+impl TickForm {
+    pub const USUAL: TickForm = TickForm { scale: 1.0, line: 2.0 };
+}
+
+/// How far the ground of a highlighted entry stays off the entries above and below it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RowForm {
+    /// The rows of the lists: at the upper and at the lower end.
+    pub list_inset: f32,
+    /// The entries of the navigation pane: from the pane's edges, and above and below.
+    pub side_margin: V2,
+}
+
+impl RowForm {
+    pub const INSET: RowForm = RowForm { list_inset: 1.0, side_margin: V2 { x: 4.0, y: 1.0 } };
+}
+
+/// How far the parts of a popup menu stay off its border.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MenuForm {
+    /// The ground of the highlighted entry.
+    pub row_margin: f32,
+    /// The ends of a separator.
+    pub divider_margin: f32,
+}
+
+impl MenuForm {
+    pub const INSET: MenuForm = MenuForm { row_margin: 4.0, divider_margin: 8.0 };
+}
+
+/// A box around related rows, with its heading.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GroupForm {
+    /// Space between the box and its rows, at the left and right.
+    pub inset: f32,
+    /// Whether lines divide its rows.
+    pub ruled: bool,
+    /// The letters of its heading.
+    pub head_size: f32,
+    pub head_weight: FontWeight,
+}
+
+impl GroupForm {
+    /// A card.
+    pub const CARD: GroupForm = GroupForm {
+        inset: m::SETTINGS_SPACE_L,
+        ruled: true,
+        head_size: m::FONT_BODY,
+        head_weight: FontWeight::SEMIBOLD,
+    };
+}
+
+/// How the settings' page list is told from the page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PageListForm {
+    /// By a line between them.
+    Divided,
+    /// By a ground of its own that reaches to the dialog's edges.
+    Pane,
 }
 
 /// The plate under the two tabs of a split view.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PairPlate {
+    /// Its distance from the upper edge of the tab strip.
+    pub head: f32,
     /// Its distance from the end of its tabs.
     pub end: f32,
     /// Its distance from the lower edge of the tab strip.
@@ -384,9 +471,14 @@ pub struct Sizes {
     pub pair_plate: PairPlate,
     /// Side of a check box and of a radio button.
     pub check: f32,
+    pub tick: TickForm,
     /// Diameter of the dot in a chosen radio button.
     pub radio_dot: f32,
     pub place_mark: PlaceMark,
+    pub rows: RowForm,
+    pub menu: MenuForm,
+    pub group: GroupForm,
+    pub page_list: PageListForm,
     /// The track of a switch.
     pub switch: V2,
     /// Width of the line around a highlighted list item: a field over the item keeps clear of it.
@@ -405,6 +497,8 @@ pub struct Sizes {
     pub bar_field: f32,
     /// Height of the push buttons and drop-downs in the content.
     pub push_button: f32,
+    /// Side of the small buttons beside the rows of a dialog.
+    pub small_button: f32,
     /// Height of the text fields in the content.
     pub field: f32,
     /// The knob of a switch.

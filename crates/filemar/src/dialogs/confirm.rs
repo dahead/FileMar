@@ -190,7 +190,7 @@ impl<A: Copy + 'static> Render for Confirm<A> {
             .child(
                 controls::heading(self.title.clone(), m::FONT_HEADING, p).whitespace_normal().line_clamp(TITLE_LINES),
             )
-            .child(div().mt(px(6.0)).text_color(p.text_secondary).child(self.text.clone()))
+            .child(div().mt(px(p.look.sizes().titles.below)).text_color(p.text_secondary).child(self.text.clone()))
             .child(modal::button_row(buttons.collect::<Vec<_>>()))
     }
 }

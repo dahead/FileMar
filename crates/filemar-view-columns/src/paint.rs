@@ -282,17 +282,27 @@ impl SideColumn {
                 let (mut under, mut ink) = (p.content, ink);
                 if drop == Some(DropAt::Row(at)) {
                     let state = ItemState { drop_target: true, ..Default::default() };
-                    let skin = paint::background(pt, ItemPlace::Row(row.shrink2(v2(0.0, 1.0))), state, p);
+                    let skin = paint::background(
+                        pt,
+                        ItemPlace::Row(row.shrink2(v2(0.0, p.look.sizes().rows.list_inset))),
+                        state,
+                        p,
+                    );
                     (under, ink) = (skin.under, skin.ink);
                 } else if self.picked_row() == Some(at) {
                     let hovered = hovered == Some(SideSpot::Row(at));
                     let state = ItemState { selected: true, hovered, inactive, ..Default::default() };
-                    let skin = paint::background(pt, ItemPlace::Row(row.shrink2(v2(0.0, 1.0))), state, p);
+                    let skin = paint::background(
+                        pt,
+                        ItemPlace::Row(row.shrink2(v2(0.0, p.look.sizes().rows.list_inset))),
+                        state,
+                        p,
+                    );
                     (under, ink) = (skin.under, skin.ink);
                 } else if let Some(fill) = tc::side_fill(p, self.marked == Some(at), hovered == Some(SideSpot::Row(at)))
                 {
                     under = fill;
-                    pt.rect(row.shrink2(v2(0.0, 1.0)), p.control_radius(), under);
+                    pt.rect(row.shrink2(v2(0.0, p.look.sizes().rows.list_inset)), p.control_radius(), under);
                 }
                 let faint = it.is_hidden() || cut.contains(listing.name(item));
                 let opacity = if faint { m::HIDDEN_OPACITY } else { 1.0 };

@@ -69,6 +69,11 @@ pub struct MenuMetrics {
     pub min_width: Pixels,
     /// How far an indented item starts in.
     pub indent: Pixels,
+    /// Room between the menu's border and the ground of a highlighted row, at most 4 pixels. The text stays where it
+    /// is.
+    pub row_margin: Pixels,
+    /// Room between the menu's border and the ends of a separator.
+    pub divider_margin: Pixels,
     /// The corners of the menu.
     pub radius: Pixels,
     /// The corners of a highlighted row and of a word's button.
@@ -88,6 +93,8 @@ impl Default for MenuMetrics {
             row_height: px(28.),
             min_width: px(220.),
             indent: px(16.),
+            row_margin: px(4.),
+            divider_margin: px(8.),
             radius: px(8.),
             row_radius: px(4.),
             icon_size: px(16.),

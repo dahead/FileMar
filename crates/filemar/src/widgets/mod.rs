@@ -35,7 +35,7 @@ pub(crate) use name_field::NameField;
 use filemar_ui_base::theme::look::{Dress as _, DressControl as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
-    AnyView, App, AppContext as _, Context, Div, ElementId, Entity, FontWeight, InteractiveElement as _, IntoElement,
+    AnyView, App, AppContext as _, Context, Div, ElementId, Entity, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, SharedString, Stateful, Styled as _, Window, div, px,
 };
 
@@ -74,8 +74,11 @@ pub(crate) fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, p
 /// The dialog's default button (accent fill).
 pub(crate) fn primary_button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Control {
     let id = id.into();
-    let inner =
-        button_base(id.clone(), label, p).font_weight(FontWeight::MEDIUM).dress_as(Part::PrimaryButton, State::Rest, p);
+    let inner = button_base(id.clone(), label, p).font_weight(p.look.sizes().titles.default_button).dress_as(
+        Part::PrimaryButton,
+        State::Rest,
+        p,
+    );
     focus::rounded_control(id, inner, Kind::Button, push_radius(Part::PrimaryButton, p), p)
 }
 
@@ -111,8 +114,9 @@ pub(crate) enum CheckState {
 
 /// The box of a check box alone, no Tab stop: for rows of a list whose keys the list handles itself.
 pub(crate) fn check_box(state: CheckState, p: &Palette) -> Div {
-    /// Width of the mark's line.
-    const LINE: f32 = 2.0;
+    /// Side of the field the usual mark is drawn in.
+    const MARK: f32 = 12.0;
+    let form = p.look.sizes().tick;
     let mark: Option<&'static [(f32, f32)]> = match state {
         CheckState::Off => None,
         CheckState::On => Some(&[(-4.0, 0.2), (-1.2, 3.0), (4.0, -3.4)]),
@@ -129,7 +133,10 @@ pub(crate) fn check_box(state: CheckState, p: &Palette) -> Div {
         .border_1()
         .dress(&skin)
         .when_some(mark, |d, mark| {
-            d.child(pen::icon_with(12.0, skin.mark_or(p.text), LINE, move |pen| pen.polyline(mark)))
+            d.child(pen::icon_with(MARK * form.scale, skin.mark_or(p.text), form.line, move |pen| {
+                let points: Vec<_> = mark.iter().map(|&(x, y)| (x * form.scale, y * form.scale)).collect();
+                pen.polyline(&points)
+            }))
         })
 }
 

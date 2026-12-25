@@ -6,10 +6,11 @@
 
 use super::made::Made;
 use super::shade::{alpha, around, ring, shadow};
-use super::tint::{Step, gray, settled, tone};
+use super::tint::{Step, gray, menu_button, settled, tone};
 use super::{
-    Caption, DialogCorner, DropMark, ItemForm, ItemSkin, ItemStanding, Look, PairPlate, Part, PlaceMark, Radii,
-    Rounding, ScrollThumb, Sizes, SliderForm, SortMark, Stage, State, Surface, TitlePlace, Titles,
+    Caption, DialogCorner, DropMark, GroupForm, ItemForm, ItemSkin, ItemStanding, Look, MenuForm, PageListForm,
+    PairPlate, Part, PlaceMark, Radii, Rounding, RowForm, ScrollThumb, Sizes, SliderForm, SortMark, Stage, State,
+    Surface, TickForm, TitlePlace, Titles,
 };
 use crate::color::{Oklch, RgbaExt as _, hex, hex_alpha};
 use crate::geom::{V2, v2};
@@ -277,6 +278,7 @@ impl Look for Windows10 {
             Part::Pill if chosen => Surface::filled(p.content).shaded([underline(p)]).rounded(0.0),
             Part::Pill => Surface::filled(Self::touch(p.layer, state, p)).rounded(0.0),
             Part::MenuEntry => Surface::filled(Self::touch(p.popup, state, p)).rounded(0.0),
+            Part::MenuButton => Surface::filled(menu_button(state, p)),
             Part::Chip if chosen => Self::button(p, state, p.accent, p.accent.text_on()),
             Part::Chip => Self::button(p, state, mix(p.layer, p.text, share::LOW), p.text),
             Part::Button => Self::button(p, state, mix(Self::sheet(p), p.text, share::MEDIUM), p.text),
@@ -306,6 +308,7 @@ impl Look for Windows10 {
             Part::Group => Surface::filled(CLEAR).bordered(p.divider).rounded(0.0),
             Part::SideEntry if chosen => Surface::filled(Self::touch(p.layer, state, p)).marked(p.accent).rounded(0.0),
             Part::SideEntry => Surface::filled(Self::touch(p.layer, state, p)).rounded(0.0),
+            Part::PageList => Surface::filled(CLEAR),
             Part::PageEntry => {
                 let entry = Surface::filled(Self::touch(p.layer, state, p)).inked(p.text).rounded(0.0);
                 if chosen { entry.marked(p.accent) } else { entry }
@@ -388,11 +391,23 @@ impl Look for Windows10 {
             },
             slider: SliderForm { knob: v2(8.0, 24.0), groove: STROKE },
             scroll_thumb: ScrollThumb { width: 2.0, active_width: 10.0, radius: 0.0 },
-            titles: Titles { weight: FontWeight(350.0), growth: 4.0, front_tab: FontWeight::NORMAL },
-            pair_plate: PairPlate { end: 2.0, foot: 0.0 },
+            titles: Titles {
+                weight: FontWeight(350.0),
+                growth: 4.0,
+                front_tab: FontWeight::NORMAL,
+                default_button: FontWeight::MEDIUM,
+                line: Titles::LINE,
+                below: 6.0,
+            },
+            pair_plate: PairPlate { head: 2.0, end: 2.0, foot: 0.0 },
             check: 20.0,
+            tick: TickForm::USUAL,
             radio_dot: 10.0,
             place_mark: PlaceMark { width: 4.0, side_height: 26.0, page_height: 36.0, radius: 0.0 },
+            rows: RowForm::INSET,
+            menu: MenuForm::INSET,
+            group: GroupForm::CARD,
+            page_list: PageListForm::Divided,
             switch: v2(44.0, m::SWITCH_HEIGHT),
             item_line: 0.0,
             focused_foot: STROKE,
@@ -402,6 +417,7 @@ impl Look for Windows10 {
             nav_gap: 0.0,
             bar_field: BAR_FIELD,
             push_button: CONTROL,
+            small_button: 24.0,
             field: CONTROL,
             switch_knob: v2(10.0, 10.0),
             head_inset: V2::ZERO,

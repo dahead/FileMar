@@ -5,10 +5,11 @@
 
 use super::made::Made;
 use super::shade::{alpha, beside, hollow, inner, line_below, ring, shadow};
-use super::tint::{Step, accent, gray, slope};
+use super::tint::{Step, accent, gray, menu_button, slope};
 use super::{
-    Caption, DialogCorner, DropMark, ItemForm, ItemSkin, ItemStanding, Look, PairPlate, Part, PlaceMark, Radii,
-    Rounding, ScrollThumb, Seat, Sizes, SliderForm, SortMark, Stage, State, Surface, TitlePlace, Titles,
+    Caption, DialogCorner, DropMark, GroupForm, ItemForm, ItemSkin, ItemStanding, Look, MenuForm, PageListForm,
+    PairPlate, Part, PlaceMark, Radii, Rounding, RowForm, ScrollThumb, Seat, Sizes, SliderForm, SortMark, Stage, State,
+    Surface, TickForm, TitlePlace, Titles,
 };
 use crate::color::{Oklch, RgbaExt as _, SIGNAL_RED, hex, hex_alpha};
 use crate::geom::{V2, v2};
@@ -431,6 +432,7 @@ impl Look for Aqua {
                 let ground = self.selected_row(p, false);
                 Surface::filled(ground).inked(ground.text_on())
             }
+            Part::MenuButton => Surface::filled(menu_button(state, p)),
             Part::Chip => self.metal_control(p, state, ROUND),
             Part::Button => Self::glass_control(p, state, false, ROUND),
             Part::PrimaryButton => Self::glass_control(p, state, true, ROUND),
@@ -518,6 +520,7 @@ impl Look for Aqua {
                     Surface::filled(CLEAR)
                 }
             },
+            Part::PageList => Surface::filled(CLEAR),
             Part::PageEntry => self.surface(Part::SideEntry, state, p).marked(CLEAR),
             Part::Popup => Surface::filled(alpha(p.popup, 0.97))
                 .bordered(alpha(BLACK, night(0.7, 0.28)))
@@ -655,11 +658,23 @@ impl Look for Aqua {
             },
             slider: SliderForm { knob: v2(20.0, 20.0), groove: 4.0 },
             scroll_thumb: ScrollThumb { width: 4.0, active_width: 7.0, radius: ROUND },
-            titles: Titles { weight: FontWeight::SEMIBOLD, growth: 0.0, front_tab: FontWeight::SEMIBOLD },
-            pair_plate: PairPlate { end: 0.0, foot: 2.0 },
+            titles: Titles {
+                weight: FontWeight::SEMIBOLD,
+                growth: 0.0,
+                front_tab: FontWeight::SEMIBOLD,
+                default_button: FontWeight::MEDIUM,
+                line: Titles::LINE,
+                below: 6.0,
+            },
+            pair_plate: PairPlate { head: 2.0, end: 0.0, foot: 2.0 },
             check: 18.0,
+            tick: TickForm::USUAL,
             radio_dot: 8.0,
             place_mark: PlaceMark { width: 3.0, side_height: 14.0, page_height: 16.0, radius: 2.0 },
+            rows: RowForm::INSET,
+            menu: MenuForm::INSET,
+            group: GroupForm::CARD,
+            page_list: PageListForm::Divided,
             switch: v2(m::SWITCH_WIDTH, m::SWITCH_HEIGHT),
             item_line: 0.0,
             focused_foot: 2.0,
@@ -669,6 +684,7 @@ impl Look for Aqua {
             nav_gap: 8.0,
             bar_field: TOOL_BUTTON,
             push_button: PUSH_BUTTON,
+            small_button: 24.0,
             field: m::CONTROL_HEIGHT,
             switch_knob: v2(SWITCH_KNOB, SWITCH_KNOB),
             head_inset: V2::ZERO,

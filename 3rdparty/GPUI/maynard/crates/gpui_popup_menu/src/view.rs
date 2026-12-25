@@ -10,8 +10,9 @@ use super::host::{MenuColors, MenuHost, MenuMetrics, host};
 use super::popup::{OpenSubmenu, PopupMenu};
 use gpui::{
     AnyElement, App, BoxShadow, Context, Div, FontWeight, Half as _, Hsla, InteractiveElement as _,
-    IntoElement, MouseButton, ParentElement as _, Pixels, Render, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    IntoElement, MouseButton, ParentElement as _, PathBuilder, Pixels, Render, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Window, canvas, div, point,
+    prelude::FluentBuilder as _, px,
 };
 use gpui_popup::{Align, Beside, Placement, PopupArea, Side};
 use std::rc::Rc;
@@ -43,8 +44,20 @@ const SWATCH_RING_GAP: Pixels = px(3.);
 /// The height of a header's chip and the room beside its label.
 const CHIP_HEIGHT: Pixels = px(22.);
 const CHIP_PADDING: Pixels = px(9.);
-/// The submenu arrow in the hint column.
-const SUBMENU_ARROW: &str = "›";
+/// The submenu arrow in the hint column: its box, and the width of its line.
+const SUBMENU_ARROW: gpui::Size<Pixels> = gpui::Size {
+    width: px(5.),
+    height: px(9.),
+};
+const SUBMENU_ARROW_LINE: Pixels = px(1.2);
+
+/// What stands at the end of a row.
+enum RowEnd {
+    /// A shortcut or a note.
+    Hint(SharedString),
+    /// The row opens a submenu.
+    Arrow,
+}
 
 /// What every row of one menu is drawn with.
 struct Look<'a> {
@@ -52,6 +65,13 @@ struct Look<'a> {
     metrics: MenuMetrics,
     host: &'a dyn MenuHost,
     columns: Columns,
+}
+
+impl Look<'_> {
+    /// How much farther than usual a row reaches to each side: its text stays off the menu's border as before.
+    fn beside(&self) -> Pixels {
+        PADDING - self.metrics.row_margin
+    }
 }
 
 /// The columns every row of a menu keeps free once one row uses them, so all labels start flush.
@@ -106,7 +126,8 @@ impl Render for PopupMenu {
             .flex()
             .flex_col()
             .min_w(self.min_width.unwrap_or(look.metrics.min_width))
-            .p(PADDING)
+            .py(PADDING)
+            .px(look.metrics.row_margin)
             .rounded(look.metrics.radius)
             .bg(look.colors.surface)
             .border(BORDER)
@@ -136,7 +157,7 @@ impl PopupMenu {
             MenuEntry::Separator => div()
                 .h(BORDER)
                 .my(PADDING)
-                .mx(PADDING)
+                .mx(look.metrics.divider_margin - look.metrics.row_margin)
                 .bg(look.colors.divider)
                 .into_any_element(),
             MenuEntry::Header { label, chip } => header(label.clone(), *chip, i > 0, look),
@@ -147,7 +168,7 @@ impl PopupMenu {
             MenuEntry::Submenu(submenu) => {
                 let row = RowLook {
                     label: submenu.label.clone(),
-                    hint: Some(SUBMENU_ARROW.into()),
+                    end: Some(RowEnd::Arrow),
                     check: Some(if submenu.checked {
                         Check::On
                     } else {
@@ -160,6 +181,7 @@ impl PopupMenu {
                     indent: false,
                 };
                 let open = self.sub.as_ref().filter(|open| open.entry == i);
+                let metrics = look.metrics;
                 row.element(i, self.hovered == Some(i), look)
                     .on_hover(cx.listener(move |this, over: &bool, window, cx| {
                         if *over {
@@ -170,7 +192,7 @@ impl PopupMenu {
                         MouseButton::Left,
                         cx.listener(move |this, _, window, cx| this.open_sub(i, window, cx)),
                     )
-                    .children(open.map(|open| submenu_beside_row(open, cx)))
+                    .children(open.map(|open| submenu_beside_row(open, metrics, cx)))
                     .into_any_element()
             }
         }
@@ -185,9 +207,11 @@ impl PopupMenu {
     ) -> AnyElement {
         let row = RowLook {
             label: item.label.clone(),
-            hint: item.hint.as_ref().map(|hint| match hint {
-                MenuHint::Shortcut(keystroke) => look.host.shortcut(keystroke, cx),
-                MenuHint::Note(text) => text.clone(),
+            end: item.hint.as_ref().map(|hint| {
+                RowEnd::Hint(match hint {
+                    MenuHint::Shortcut(keystroke) => look.host.shortcut(keystroke, cx),
+                    MenuHint::Note(text) => text.clone(),
+                })
             }),
             check: item.check,
             enabled: item.choosable(),
@@ -245,7 +269,10 @@ impl PopupMenu {
                 metrics.row_height
             })
             .gap(if icons { px(2.) } else { PADDING })
-            .when(!icons, |d| d.pl(ROW_INSET).pr(PADDING))
+            .px(look.beside())
+            .when(!icons, |d| {
+                d.pl(ROW_INSET + look.beside()).pr(PADDING + look.beside())
+            })
             // Icons over words of different lengths: equal cells keep the icons evenly spaced.
             .when(icons && label.is_none(), |d| {
                 d.grid().grid_cols_min_content(choices.len() as u16)
@@ -364,8 +391,9 @@ impl PopupMenu {
 
 /// The open submenu beside its entry's row: the row widened to the menu's edges, so the submenu lines up with the
 /// menu's side and its first row with this one.
-fn submenu_beside_row(open: &OpenSubmenu, cx: &App) -> Div {
-    let reach = -(PADDING + BORDER);
+fn submenu_beside_row(open: &OpenSubmenu, metrics: MenuMetrics, cx: &App) -> Div {
+    let above = -(PADDING + BORDER);
+    let beside_row = -(metrics.row_margin + BORDER);
     let beside = Placement::Beside(Beside {
         side: Side::Right,
         align: Align::Start,
@@ -373,10 +401,10 @@ fn submenu_beside_row(open: &OpenSubmenu, cx: &App) -> Div {
     });
     div()
         .absolute()
-        .top(reach)
-        .bottom(reach)
-        .left(reach)
-        .right(reach)
+        .top(above)
+        .bottom(above)
+        .left(beside_row)
+        .right(beside_row)
         .child(PopupMenu::placed(&open.menu, beside, cx))
 }
 
@@ -384,7 +412,7 @@ fn submenu_beside_row(open: &OpenSubmenu, cx: &App) -> Div {
 struct RowLook {
     label: SharedString,
     /// The right column: a shortcut, a note, a submenu's arrow.
-    hint: Option<SharedString>,
+    end: Option<RowEnd>,
     check: Option<Check>,
     enabled: bool,
     icon: Option<MenuIcon>,
@@ -398,7 +426,7 @@ impl RowLook {
     fn element(self, i: usize, highlighted: bool, look: &Look<'_>) -> gpui::Stateful<Div> {
         let RowLook {
             label,
-            hint,
+            end,
             check,
             enabled,
             icon,
@@ -420,8 +448,8 @@ impl RowLook {
             .flex()
             .items_center()
             .h(metrics.row_height)
-            .px(ROW_INSET)
-            .when(indent, |d| d.pl(ROW_INSET + metrics.indent))
+            .px(ROW_INSET + look.beside())
+            .when(indent, |d| d.pl(ROW_INSET + look.beside() + metrics.indent))
             .gap(ROW_INSET)
             .rounded(metrics.row_radius)
             .when(current, |d| {
@@ -474,11 +502,12 @@ impl RowLook {
                     })
                     .child(label),
             )
-            .children(hint.map(|hint| {
-                div()
-                    .pl(HINT_GAP)
-                    .text_color(on_highlight.unwrap_or(colors.secondary_text))
-                    .child(hint)
+            .children(end.map(|end| {
+                let color = on_highlight.unwrap_or(colors.secondary_text);
+                div().pl(HINT_GAP).text_color(color).map(|d| match end {
+                    RowEnd::Hint(hint) => d.child(hint),
+                    RowEnd::Arrow => d.child(arrow(color)),
+                })
             }))
     }
 }
@@ -518,6 +547,24 @@ fn swatch_ring(dot: Div, highlighted: bool, current: bool, colors: MenuColors) -
         .child(dot)
 }
 
+/// The arrow of a submenu in `color`.
+fn arrow(color: Hsla) -> impl IntoElement {
+    canvas(
+        |_, _, _| {},
+        move |bounds, _, window, _| {
+            let mut path = PathBuilder::stroke(SUBMENU_ARROW_LINE);
+            path.move_to(bounds.origin);
+            path.line_to(point(bounds.right(), bounds.center().y));
+            path.line_to(bounds.bottom_left());
+            if let Ok(path) = path.build() {
+                window.paint_path(path, color);
+            }
+        },
+    )
+    .w(SUBMENU_ARROW.width)
+    .h(SUBMENU_ARROW.height)
+}
+
 /// A plus `size` wide in `color`, from two crossing lines.
 fn plus(size: Pixels, color: Hsla) -> Div {
     let line = || div().absolute().bg(color);
@@ -547,7 +594,7 @@ fn header(label: SharedString, chip: Option<Chip>, gap: bool, look: &Look<'_>) -
         .flex()
         .items_center()
         .h(metrics.row_height)
-        .px(PADDING)
+        .px(PADDING + look.beside())
         .when(gap, |d| d.mt(PADDING))
         .child(
             title

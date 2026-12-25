@@ -31,17 +31,20 @@ impl MenuHost for AppMenus {
             highlight_border: Some(highlight.border).filter(|line| line.a > 0.0).map(Into::into),
             highlight_text: highlight.ink.map(Into::into),
             current: mix(p.popup, p.text, 0.05).into(),
-            button: mix(p.popup, p.text, 0.08).into(),
-            button_highlight: mix(p.popup, p.text, 0.2).into(),
+            button: p.surface(Part::MenuButton, State::Rest).solid_or(p.popup),
+            button_highlight: p.surface(Part::MenuButton, State::Hovered).solid_or(p.popup),
         }
     }
 
     fn metrics(&self, window: &Window, cx: &App) -> MenuMetrics {
         let p = theme::palette(theme::chosen(cx), window, cx);
+        let form = p.look.sizes().menu;
         MenuMetrics {
             row_height: px(m::MENU_ITEM_HEIGHT),
             min_width: px(m::MENU_MIN_WIDTH),
             indent: px(m::MENU_INDENT),
+            row_margin: px(form.row_margin),
+            divider_margin: px(form.divider_margin),
             radius: px(p.overlay_radius()),
             row_radius: px(p.control_radius()),
             icon_size: px(m::MENU_ICON_SIZE),
