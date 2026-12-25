@@ -101,6 +101,7 @@ impl NavPane {
             }
         }
         self.scroll_to_revealed(reveal);
+        let gap = p.material.gap();
         let splitter = div()
             .id("sidebar_splitter")
             .absolute()
@@ -134,10 +135,12 @@ impl NavPane {
             .flex_none()
             .w(px(self.sidebar_width()))
             .h_full()
-            .border_r_1()
-            .surface(Role::Panel(Ground::Content), p)
+            .pl(px(gap))
+            .py(px(gap))
             .text_size(px(m::FONT_BODY * zoom))
-            .child(list)
+            .child(
+                div().flex().flex_col().size_full().border_r_1().surface(Role::Panel(Ground::Content), p).child(list),
+            )
             .child(crate::widgets::wheel_zoom::ctrl_wheel(move |step, _, cx| {
                 let _ = root.update(cx, |_, cx| NavPane::zoom(filemar_core::zoom::ZoomChange::Step(step), cx));
             }))

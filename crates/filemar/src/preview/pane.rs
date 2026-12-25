@@ -127,7 +127,7 @@ impl Render for PreviewPane {
             .size_full()
             .flex()
             .flex_col()
-            .surface(Role::Panel(Ground::Content), p)
+            .surface(Role::Inlay(Ground::Content), p)
             .text_color(p.text)
             .child(
                 div()

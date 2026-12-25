@@ -21,14 +21,14 @@ impl MenuHost for AppMenus {
         let menu = p.surface(Role::Menu, State::Rest);
         let row = p.surface(Role::Row(Ground::Popup, Pick::Marked), State::Rest);
         MenuColors {
-            surface: menu.fill_on(p.popup).into(),
+            surface: menu.color_on(p.popup).into(),
             border: menu.edge().unwrap_or(p.divider).into(),
             divider: p.divider.into(),
             text: p.text.into(),
             secondary_text: p.text_secondary.into(),
             disabled_text: p.text_tertiary.into(),
             accent: p.accent.into(),
-            highlight: row.fill_on(p.popup).into(),
+            highlight: row.color_on(p.popup).into(),
             current: mix(p.popup, p.text, 0.05).into(),
             button: mix(p.popup, p.text, 0.08).into(),
             button_highlight: mix(p.popup, p.text, 0.2).into(),

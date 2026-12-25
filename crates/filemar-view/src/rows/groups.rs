@@ -168,9 +168,7 @@ impl GroupHead {
         for (action, button) in self.buttons() {
             let over = hovered == Some(action);
             let state = if over { State::Hovered } else { State::Rest };
-            if let Some(fill) = p.surface(Role::QuietButton(Ground::Content), state).fill() {
-                painter.rect(button, m::RADIUS_CONTROL as f32, fill);
-            }
+            painter.surface(button, &p.surface(Role::QuietButton(Ground::Content), state));
             let color = if over { p.text } else { p.text_secondary };
             match action {
                 GroupAction::InvertSelection => selection_icon(painter, button.center(), color),

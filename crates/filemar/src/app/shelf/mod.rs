@@ -252,7 +252,7 @@ impl ShelfPart {
             .flex()
             .flex_col()
             .min_h_0()
-            .surface(Role::Panel(Ground::Layer), p)
+            .surface(Role::Inlay(Ground::Layer), p)
             .when_some(height, |d, h| d.flex_none().h(px(h)))
             .when(height.is_none(), |d| d.flex_1())
             .child(self.view.clone())

@@ -104,5 +104,6 @@ pub(crate) struct Fields {
     pub(crate) date_pattern: Option<Field>,
     pub(crate) update_url: Option<Field>,
     pub(crate) sliders: Option<Sliders>,
+    pub(crate) floating: Option<crate::prefs::floating::FloatingSliders>,
     pub(crate) view_sliders: ViewSliders,
 }

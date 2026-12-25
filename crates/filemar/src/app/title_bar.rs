@@ -106,7 +106,7 @@ impl Frame {
     ) -> impl IntoElement {
         let close = caption == Caption::Close;
         let hovered = self.caption_hovered(caption);
-        let role = if close { Role::CloseWindow } else { Role::QuietButton(Ground::Window) };
+        let role = if close { Role::CloseWindow } else { Role::CaptionButton };
         let glyph_color = if close && hovered { gpui::white().into() } else { p.text };
         let (glyph, area, tip) = match caption {
             Caption::Minimize => (Glyph::Minimize, WindowControlArea::Min, t("window.minimize").to_owned()),
@@ -130,8 +130,6 @@ impl Frame {
             .h_full()
             .window_control_area(area)
             .pressable(role, p)
-            // The buttons fill the bar up to its corner.
-            .rounded_none()
             .tooltip(Tooltip::text(tip))
             .on_hover(cx.listener(move |root, over: &bool, window, cx| {
                 let now = if *over { Some(caption) } else { None };

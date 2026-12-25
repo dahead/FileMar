@@ -20,4 +20,12 @@ impl Elevation {
     pub const CARD: Elevation = Elevation(8.0);
     /// What lies over everything: menus, dialogs.
     pub const OVERLAY: Elevation = Elevation(12.0);
+
+    /// The highest anything hovers in points: more would tear its shadow off.
+    const MAX_POINTS: f32 = 9.0;
+
+    /// This height in points when everything is raised by `factor`.
+    pub fn points(self, factor: f32) -> f32 {
+        (self.0 * factor).min(Self::MAX_POINTS)
+    }
 }

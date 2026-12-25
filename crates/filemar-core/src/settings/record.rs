@@ -1,6 +1,7 @@
 //! The settings record: every preference with its default, how it is loaded, imported, exported and saved, and the
 //! clean-up every read settings get.
 
+use super::floating::Floating;
 use super::groups::*;
 use super::store::{ImportError, LeftOut, NamelessList};
 use crate::shortcuts::Shortcuts;
@@ -17,6 +18,8 @@ use std::path::Path;
 pub struct Settings {
     #[serde(flatten)]
     pub appearance: Appearance,
+    #[serde(flatten)]
+    pub floating: Floating,
     #[serde(flatten)]
     pub list: ListPrefs,
     #[serde(flatten)]

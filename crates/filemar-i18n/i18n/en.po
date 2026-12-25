@@ -688,6 +688,9 @@ msgstr "Files first"
 msgid "cmd.filter"
 msgstr "Filter"
 
+msgid "cmd.floating_mode"
+msgstr "Floating mode"
+
 msgid "cmd.focus_other_half"
 msgstr "Focus other half"
 
@@ -2125,6 +2128,15 @@ msgid "find.unreadable_folders"
 msgid_plural "find.unreadable_folders"
 msgstr[0] "{} folder could not be read"
 msgstr[1] "{} folders could not be read"
+
+msgid "floating.glass"
+msgstr "Glass"
+
+msgid "floating.neon"
+msgstr "Neon"
+
+msgid "floating.plastic"
+msgstr "Plastic"
 
 msgid "format.hours_minutes"
 msgstr "{} h {} min"
@@ -4902,6 +4914,27 @@ msgstr "Find in settings"
 
 msgid "prefs.first_selected_item_folder"
 msgstr "The first selected item (the folder if nothing is selected)"
+
+msgid "prefs.floating_glow"
+msgstr "Glow"
+
+msgid "prefs.floating_height"
+msgstr "Height"
+
+msgid "prefs.floating_help"
+msgstr "Lifts the whole interface off its ground, in the colors of the theme."
+
+msgid "prefs.floating_material"
+msgstr "Material"
+
+msgid "prefs.floating_rounding"
+msgstr "Rounding"
+
+msgid "prefs.floating_see_through"
+msgstr "See-through"
+
+msgid "prefs.floating_see_through_help"
+msgstr "Glass and neon only; plastic is opaque."
 
 msgid "prefs.folder_placement"
 msgstr "Folders and files"

@@ -173,7 +173,7 @@ fn chip_element(
                     .items_center()
                     .justify_center()
                     .size(px(m::CHIP_HEIGHT - 6.0))
-                    .hovering(Role::QuietButton(Ground::Layer), p)
+                    .hovering(Role::SideButton(Ground::Layer), p)
                     .tooltip(Tooltip::text(chip.remove_tip()))
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(move |_, _, cx| {

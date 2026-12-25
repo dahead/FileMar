@@ -271,6 +271,7 @@ static VIEW_TO_TABS: &[Command] = &[
     c(Cmd::SaveFolderView, View, 4, tr_mark!("cmd.save_folder_view"), ctrl_shift(Key::S), true).glyph(Glyph::Save).by(Owner::List).on(Folder),
     c(Cmd::ForgetFolderView, View, 4, tr_mark!("cmd.forget_folder_view"), None, true).glyph(Glyph::Save).by(Owner::List).on(Folder),
     c(Cmd::AlwaysShowMenuBar, View, 5, tr_mark!("cmd.always_show_menu_bar"), None, true).toggles(setting!(appearance.always_show_menu)).by(Owner::Menus).on(Window),
+    c(Cmd::FloatingMode, View, 5, tr_mark!("cmd.floating_mode"), key(Key::F12), true).toggles(setting!(floating.on)).by(Owner::Frame).on(Window),
     c(Cmd::FullScreen, View, 7, tr_mark!("cmd.full_screen"), key(Key::F11), true).mac(k(CTRL_CMD, Key::F)).by(Owner::Frame).on(Window),
     c(Cmd::FullScreenCycle, View, 7, tr_mark!("cmd.full_screen_current_tab"), shift(Key::F11), true).mac(k(CTRL_CMD.plus(Modifiers::SHIFT), Key::F)).by(Owner::Frame).on(Window),
     c(Cmd::Refresh, View, 8, tr_mark!("common.refresh"), key(Key::F5), true).mac(k(Modifiers::CMD, Key::R)).by(Owner::List).on(Folder),

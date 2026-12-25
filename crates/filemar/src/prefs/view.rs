@@ -218,7 +218,7 @@ fn page_rows(
     match page {
         Page::General => pages::general(r, s, d, cx),
         Page::Appearance => {
-            pages::appearance(r, s, cx);
+            pages::appearance(r, s, d, cx);
             files::panes(r, s);
         }
         Page::Files => {

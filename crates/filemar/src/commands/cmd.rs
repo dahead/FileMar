@@ -140,6 +140,8 @@ pub(crate) enum Cmd {
     /// Shows or hides this group of the command bar.
     ToolbarGroup(filemar_core::toolbar::ToolbarGroup),
     AlwaysShowMenuBar,
+    /// The interface hovers, made of glass, neon or plastic.
+    FloatingMode,
     FullScreen,
     /// Shift+F11: window → full screen with the tab bar → full screen with the current tab only.
     FullScreenCycle,

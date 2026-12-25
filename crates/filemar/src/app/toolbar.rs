@@ -857,7 +857,7 @@ fn group_edge(
         .justify_center()
         .w(px(13.0))
         .h(px(m::TOOL_BUTTON))
-        .hovering(Role::QuietButton(Ground::Layer), p)
+        .hovering(Role::SideButton(Ground::Layer), p)
         .tooltip(crate::widgets::Tooltip::text(tip))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(cx.listener(move |_, _, _, cx| {

@@ -1,10 +1,10 @@
 //! The flat material: plain fills and thin edges in the palette's colors (Fluent 2). Only what lies over the
 //! interface, and the tab in front, casts a shadow.
 
-use super::{Elevation, Entry, Ground, Latch, Material, Pick, Role, State, Surface};
+use super::{Elevation, Entry, Fill, Ground, Latch, Material, Pick, Role, State, Surface};
 use crate::color::SIGNAL_RED;
 use crate::theme::{Palette, Tone, metrics as m, mix};
-use gpui::{BoxShadow, Pixels, Rgba, hsla, px};
+use gpui::{Background, BoxShadow, Pixels, Rgba, hsla, px};
 
 pub struct Flat;
 
@@ -108,7 +108,7 @@ impl Flat {
         };
         match role {
             Role::Window => Some(p.window),
-            Role::Bar(ground) | Role::Panel(ground) => Some(ground.color(p)),
+            Role::Bar(ground) | Role::Panel(ground) | Role::Inlay(ground) => Some(ground.color(p)),
             Role::Tile(ground) => Some(mix(ground.color(p), p.text, TILE)),
             Role::Button(ground) => match state {
                 State::Unavailable => Some(mix(ground.color(p), p.text, UNAVAILABLE)),
@@ -120,6 +120,7 @@ impl Flat {
                 State::Hovered => mix(p.accent, p.text, 0.1),
                 State::Pressed => mix(p.accent, p.content, 0.2),
             }),
+            Role::CaptionButton => Shade::QUIET.on(p.window, state, p),
             Role::QuietButton(ground) => Shade::QUIET.on(ground.color(p), state, p),
             Role::SideButton(ground) => Shade::SIDE.on(ground.color(p), state, p),
             Role::RowButton(ground) => Shade::IN_ROW.on(ground.color(p), state, p),
@@ -195,9 +196,11 @@ impl Flat {
             Role::Chip(Latch::On) => Some(mix(p.layer, p.accent, 0.6)),
             Role::Knob | Role::Tooltip | Role::Menu | Role::Dialog => Some(Self::edge(EDGE_OVERLAY, p)),
             Role::Window
+            | Role::Inlay(_)
             | Role::QuietButton(_)
             | Role::SideButton(_)
             | Role::RowButton(_)
+            | Role::CaptionButton
             | Role::CloseWindow
             | Role::Toggle(..)
             | Role::Tab(Latch::Off)
@@ -233,7 +236,9 @@ impl Flat {
             Role::Window
             | Role::Bar(_)
             | Role::Panel(_)
+            | Role::Inlay(_)
             | Role::Tile(_)
+            | Role::CaptionButton
             | Role::CloseWindow
             | Role::Check(_)
             | Role::Switch(_)
@@ -262,10 +267,17 @@ impl Flat {
 impl Material for Flat {
     fn surface(&self, p: &Palette, role: Role, state: State) -> Surface {
         Surface {
-            fill: Self::fill(role, state, p),
+            fill: Self::fill(role, state, p).map(Fill::Plain),
             edge: Self::edge_of(role, state, p),
             shadows: Self::shadows(role.elevation(state)),
             radius: Self::radius(role),
         }
+    }
+    fn washes(&self, _: &Palette) -> Vec<Background> {
+        Vec::new()
+    }
+
+    fn gap(&self) -> f32 {
+        0.0
     }
 }

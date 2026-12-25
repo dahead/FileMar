@@ -1,6 +1,6 @@
 # Plan: floating mode, controls that hover as glass, neon or plastic
 
-Drafted on 2026-12-25; phase 20 is built, 21 is next. The numbers stay fixed.
+Drafted on 2026-12-25; phases 20 and 21 are built; the user tries the mode before 22 begins. The numbers stay fixed.
 
 **Goal:** a hotkey lifts filemar's whole interface off its surface: buttons, tabs, fields and labels hover slightly and
 look three-dimensional. It is a lasting mode to work in, not a show effect, and takes its colors from the theme.
@@ -56,13 +56,14 @@ settings" gives the slider values as JSON.
     `filemar-ui-base`. The shared controls (buttons, check boxes, switches, fields, drop-downs, dialogs) use them first,
     then toolbar, tabs, sidebar, address bar, menus and the remaining places that set a background themselves, in
     several commits.
-21. **The materials:** glass, neon and plastic, the ground behind the window, the command with its hotkey (also in the
+21. **The materials (built on 2026-12-25):** glass, neon and plastic, the ground behind the window, the command with its hotkey (also in the
     menu and the command palette) and the setting. From here on the user can try it in filemar and decides whether the
-    rest is worth it.
-22. **Movement:** the interface rises when switched on, controls rise under the pointer and sink when pressed, layers
+    rest is worth it. The strength of what shows through is capped, so text stays legible at the highest see-through.
+22. **Movement**, with the slider for the parallax, which has no effect before: the interface rises when switched on, controls rise under the pointer and sink when pressed, layers
     shift against each other with the pointer. Frame times are measured with the mode on and off, in a large window and
     on an integrated graphics unit.
 23. **Text glow and frosted glass in maynard:** in all three renderers. Afterwards menus and dialogs become frosted glass.
+    The popup menus take only colors so far (a component of maynard): there they get the material's shine and rounding.
 
 Each phase is committed once build, clippy and fmt are clean, and looked at in the headless sway in a dark and a light
 theme.
@@ -71,8 +72,8 @@ theme.
 
 24. **Frosted glass** right away or later? Suggested: later, as phase 23.
 25. **Sidebar and file list** (decided 2026-12-25): panes of their own with a gap, as in the mockup.
-26. **Sliders in the settings** (decided 2026-12-25): material, height and glow. Whether see-through joins them is
-    open; parallax and rounding are fixed.
-27. **The hotkey:** the mockup uses G, which in filemar would collide with typing a file's name. A free combination is
-    to be picked in phase 21.
-28. **Default values** for height, glow, see-through, parallax and rounding, from the user's settings in the mockup.
+26. **Sliders in the settings** (decided 2026-12-25): the material and the five of the mockup: height, glow, see-through,
+    parallax and rounding.
+27. **The hotkey** (2026-12-25): F12, which was free and can be changed like every other one.
+28. **Default values** (2026-12-25, those of the mockup): glass, height 100 %, glow 50 %, see-through 55 %, parallax
+    100 %, rounding 9 px.

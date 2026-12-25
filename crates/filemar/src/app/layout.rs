@@ -120,6 +120,7 @@ impl Render for Root {
             .text_color(p.text)
             .text_size(px(m::FONT_BODY))
             .when_some(self.bars.frame().font(), |d, font| d.font_family(font));
+        root = root.children(p.material.washes(p).into_iter().map(|wash| div().absolute().inset_0().bg(wash)));
         if tab_bar {
             root = root.child(self.bars.view(Kind::TitleBar, self.panes.pane().sidebar_width(), cx));
         }
@@ -146,19 +147,19 @@ impl Render for Root {
         if bar_mode.side_panes() && show_sidebar {
             row = row.child(self.bars.view(Kind::Sidebar, self.panes.pane().sidebar_width(), cx));
         }
+        // The gaps lie inside the widths the panes had anyway, so their dividers stay where they are dragged.
+        let gap = p.material.gap();
         let main = div()
             .id("main_list")
             .relative()
-            .flex_1()
-            .min_w_0()
-            .h_full()
+            .size_full()
             .surface(Role::Panel(Ground::Content), p)
             .child(content)
             .children(self.workspace.split.edge_preview(p))
             .children(self.with_part(shelf::at, window, cx, |s, wcx| s.drop_zone(p, wcx.window, wcx.cx)))
             .child(self.workspace.split.area_probe())
             .children(self.with_part(file_ops::at, window, cx, |t, wcx| t.cards.render(p, t.undo.top(), wcx)));
-        row = row.child(main);
+        row = row.child(div().flex_1().min_w_0().h_full().px(px(gap)).py(px(gap)).child(main));
         if bar_mode.side_panes() {
             row = row.children(self.panes.side_column(p, window, cx));
         }

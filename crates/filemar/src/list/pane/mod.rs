@@ -96,7 +96,7 @@ impl Render for ListPane {
             .relative()
             .size_full()
             .overflow_hidden()
-            .surface(Role::Panel(Ground::Content), p)
+            .surface(Role::Inlay(Ground::Content), p)
             .text_color(p.text)
             .text_size(px(m::FONT_BODY))
             .child(Self::canvas(cx.entity()));

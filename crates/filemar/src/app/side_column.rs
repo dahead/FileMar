@@ -183,14 +183,8 @@ impl super::side_panes::SidePanes {
         }
         let both = preview.is_some() && pinned;
         let dragging = self.column().dragging();
-        let mut column = div()
-            .relative()
-            .flex_none()
-            .w(px(self.column().column_width(cx)))
-            .h_full()
-            .flex()
-            .flex_col()
-            .surface(Role::Panel(Ground::Content), p);
+        let gap = p.material.gap();
+        let mut column = div().size_full().flex().flex_col().surface(Role::Panel(Ground::Content), p);
         if let Some(preview) = preview {
             column = column.child(div().flex_1().min_h_0().child(preview));
         }
@@ -201,7 +195,14 @@ impl super::side_panes::SidePanes {
             column = column.child(self.shelf().panel(both.then(|| self.column().shelf_height(window, cx)), p));
         }
         Some(
-            column
+            div()
+                .relative()
+                .flex_none()
+                .w(px(self.column().column_width(cx)))
+                .h_full()
+                .pr(px(gap))
+                .py(px(gap))
+                .child(column)
                 .child(self.column().column_edge(p, cx))
                 .when(dragging, |d| {
                     d.child(crate::widgets::drag::tracker(

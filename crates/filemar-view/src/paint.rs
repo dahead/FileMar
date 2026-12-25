@@ -80,14 +80,12 @@ pub fn stripe(p: &Palette) -> Rgba {
 /// the color under the item (for fading its icon).
 pub fn background(painter: &mut Painter, rect: Rect, st: ItemState, p: &Palette) -> Rgba {
     let radius = m::RADIUS_CONTROL as f32;
-    let fill = p.surface(Role::Row(Ground::Content, st.pick()), st.state()).fill();
-    if let Some(fill) = fill {
-        painter.rect(rect, radius, fill);
-    }
+    let surface = p.surface(Role::Row(Ground::Content, st.pick()), st.state());
+    painter.surface(rect, &surface);
     if st.focused || st.drop_target {
         painter.stroke(rect, radius, 1.0, p.accent);
     }
-    fill.unwrap_or(p.content)
+    surface.color_on(p.content)
 }
 
 /// What [`icon`] needs besides the item, and what a paint's icons were like ([`icons_painted`]).

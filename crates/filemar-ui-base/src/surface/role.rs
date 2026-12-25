@@ -92,6 +92,8 @@ pub enum Role {
     Bar(Ground),
     /// A pane, or a box that groups content.
     Panel(Ground),
+    /// Content that fills a pane, on the pane's own ground.
+    Inlay(Ground),
     /// A quiet tile that sets a few words apart from what it lies on.
     Tile(Ground),
     /// A push button.
@@ -104,6 +106,8 @@ pub enum Role {
     SideButton(Ground),
     /// A quiet button inside a row or tab that is lit up itself.
     RowButton(Ground),
+    /// The window's minimize and maximize buttons.
+    CaptionButton,
     /// The window's close button.
     CloseWindow,
     /// A button that opens a choice or records keys, on meanwhile.
@@ -183,7 +187,7 @@ impl Role {
     /// How high a control of this role hovers in `state`.
     pub fn elevation(self, state: State) -> Elevation {
         match self {
-            Role::Window | Role::Tile(_) | Role::ColumnHead => Elevation::GROUND,
+            Role::Window | Role::Inlay(_) | Role::Tile(_) | Role::ColumnHead => Elevation::GROUND,
             Role::Bar(_) | Role::Panel(_) => Elevation::PANEL,
             Role::Button(_)
             | Role::PrimaryButton
@@ -201,6 +205,7 @@ impl Role {
             Role::QuietButton(_)
             | Role::SideButton(_)
             | Role::RowButton(_)
+            | Role::CaptionButton
             | Role::CloseWindow
             | Role::Toggle(_, Latch::Off)
             | Role::Pill(Latch::Off)
