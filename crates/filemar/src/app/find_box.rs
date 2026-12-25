@@ -66,7 +66,7 @@ impl SearchUi {
                 .on_click(cx.listener(move |root, e: &ClickEvent, window, cx| {
                     root.with_part(search_ui::at, window, cx, |s, wcx| s.scope_menu(scope, e, wcx))
                 }))
-                .child(find::chevron(p.text_tertiary))
+                .child(find::chevron(p.text_tertiary, p))
         };
         let field = div().flex_1().min_w_0().px(px(4.0)).child(input);
         // Search the subfolders too (on: highlighted); a toggle like the options in a browser's or editor's find box.

@@ -5,6 +5,7 @@
 //! itself (a pinned one on the rows' ground, which it covers) and answers which action is under the pointer. [`listing_label`] writes the text of a head that the listing
 //! alone names.
 
+use super::header::solid_arrow;
 use super::{Frame, RowsCx};
 use crate::core::ListCore;
 use crate::layout::{GroupIx, HeadPin, PlacedHead};
@@ -13,6 +14,7 @@ use crate::view_host::ItemIcons;
 use filemar_fs::listing::{FileType, GroupLabel, Listing, Rows};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Painter, Size};
+use filemar_ui_base::theme::look::ArrowForm;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::Rgba;
 use std::fmt::Write as _;
@@ -172,7 +174,9 @@ impl GroupHead {
             let color = if over { p.text } else { p.text_secondary };
             match action {
                 GroupAction::InvertSelection => selection_icon(painter, button.center(), color),
-                GroupAction::ToggleCollapsed => fold_icon(painter, button.center(), self.fold, color),
+                GroupAction::ToggleCollapsed => {
+                    fold_icon(painter, button.center(), self.fold, p.look.sizes().arrows, color)
+                }
             }
         }
     }
@@ -187,7 +191,14 @@ fn selection_icon(painter: &mut Painter, center: V2, color: Rgba) {
 
 /// The icon of [`GroupAction::ToggleCollapsed`], centered on `center`: a chevron pointing down over the items of an
 /// open group, pointing right at a collapsed one.
-fn fold_icon(painter: &mut Painter, center: V2, fold: GroupFold, color: Rgba) {
+fn fold_icon(painter: &mut Painter, center: V2, fold: GroupFold, form: ArrowForm, color: Rgba) {
+    if form == ArrowForm::Solid {
+        let along = match fold {
+            GroupFold::Open => v2(0.0, 1.0),
+            GroupFold::Collapsed => v2(1.0, 0.0),
+        };
+        return solid_arrow(painter, center, along, color);
+    }
     let o = center - v2(ICON / 2.0, ICON / 2.0);
     let chevron = match fold {
         GroupFold::Open => [v2(3.5, 5.5), v2(7.0, 9.0), v2(10.5, 5.5)],

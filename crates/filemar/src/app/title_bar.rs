@@ -164,7 +164,11 @@ impl Frame {
         match p.look.sizes().title_bar {
             TitleBarForm::Joined => bar.justify_end().child(tabs).children(start).children(end),
             TitleBarForm::Headed { head, .. } => {
-                bar.child(self.head(head_height(head), start, end, p, wcx.window)).child(tabs)
+                let side = frame::margin(p, wcx.window) - 1.0;
+                // The line the tabs stand on: the upper one around the window's body.
+                let line = div().absolute().bottom_0().left(px(side)).right(px(side)).h(px(1.0));
+                let line = line.bg(p.surface(Part::TabStrip, State::Rest).border);
+                bar.child(self.head(head_height(head), start, end, p, wcx.window)).child(line).child(tabs)
             }
         }
         .into_any_element()
@@ -193,7 +197,6 @@ impl Frame {
             .flex()
             .items_center()
             .gap(px(gap))
-            .border_b_1()
             .dress(&skin)
             .child(beside(start))
             .child(modal::titled(self.shown_name().unwrap_or(filemar_core::APP_NAME).to_owned(), p))
@@ -211,7 +214,7 @@ impl Frame {
         let hovered = self.caption_hovered(caption);
         let form = p.look.sizes().caption;
         let (part, size) = if close { (Part::CaptionClose, form.close) } else { (Part::CaptionButton, form.button) };
-        let glyph_color = p.surface(part, if hovered { State::Hovered } else { State::Rest }).ink_or(p.text);
+        let glyph_color = p.surface(part, if hovered { State::Hovered } else { State::Rest }).mark_or(p.text);
         let (area, tip) = match caption {
             Caption::Minimize => (WindowControlArea::Min, t("window.minimize").to_owned()),
             Caption::Maximize if maximized => (WindowControlArea::Max, t("window.restore_down").to_owned()),

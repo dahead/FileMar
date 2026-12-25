@@ -11,7 +11,7 @@ use super::part::{MenuRequest, OwnTabs, WinCx, WindowRequest};
 use super::workspace;
 use super::workspace::Workspace;
 use crate::app_state::settings_store::SettingsStore;
-use crate::glyphs::{self, Glyph};
+use crate::glyphs::{self, Glyph, Way};
 use crate::tabs::TabId;
 use crate::tabs::bar::Spring;
 use crate::tabs::drag::Pending;
@@ -183,7 +183,7 @@ pub(super) fn render(
         .tooltip(Tooltip::text(crate::commands::Command::get(crate::commands::Cmd::ListAllTabs).tooltip(cx)))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(cx.listener(|root, _, window, cx| root.with_part(workspace::at, window, cx, Workspace::tab_list)))
-        .child(glyphs::glyph(Glyph::Down, 12.0, strip_ink));
+        .child(glyphs::arrow(Way::Down, 12.0, strip_ink, p));
     div()
         .absolute()
         .inset_0()
@@ -324,13 +324,13 @@ fn tab_element(
     let dragging = tabs.bar().drag().is_some();
     let hovered = !dragging && tabs.bar().hovered() == Some(BarItemKey::Tab(id));
     let h = height - m::TAB_TOP_GAP;
-    let drop = p.look.sizes().tab.drop();
+    let form = p.look.sizes().tab;
     let show_close = !tab.pinned() && !dragging && (active || hovered) && (active || item.w >= m::TAB_CLOSE_MIN_WIDTH);
     let end = if show_close { m::TAB_CLOSE_SIZE } else { 0.0 };
     let title = tab.title(cx);
     let title = match tab.shows_full_path(cx) && !tab.pinned() {
         true => {
-            let room = item.w - 2.0 * m::TAB_PAD - m::ICON_SMALL - m::ICON_GAP - end;
+            let room = item.w - 2.0 * (m::TAB_PAD + form.beside()) - m::ICON_SMALL - m::ICON_GAP - end;
             let weight = if active { p.look.sizes().titles.front_tab } else { gpui::FontWeight::NORMAL };
             crate::tabs::title::fit_path(window, look.font, weight, &title, room).map_or(title, Into::into)
         }
@@ -340,7 +340,7 @@ fn tab_element(
         active,
         highlight: paint::TabHighlight::of(tabs.bar().frame().onto == Some(id), active, hovered),
         group: tabs.strip().group_of(i).map(|g| g.color.to_rgba()),
-        separator: !active && !hovered && next_plain,
+        separator: form.parted() && !active && !hovered && next_plain,
         icon,
         title: title.into_owned().into(),
         end,
@@ -351,8 +351,8 @@ fn tab_element(
         paint::close_button(p)
             .id(("tab_close", id.get()))
             .absolute()
-            .right(px(0.0))
-            .top(px((h - m::TAB_CLOSE_SIZE) / 2.0 + drop))
+            .right(px(form.beside()))
+            .top(px((h - m::TAB_CLOSE_SIZE) / 2.0 + form.drop()))
             .hover(|s| s.bg(filemar_ui_base::theme::mix(p.layer, p.text, 0.14)))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(move |root, _, window, cx| {

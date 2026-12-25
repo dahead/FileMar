@@ -85,6 +85,10 @@ impl Surface {
         Surface { engraving: Some(engraving), ..self }
     }
 
+    pub(super) fn beveled(self, light: Rgba, shade: Rgba) -> Surface {
+        Surface { bevel: Some(Bevel { light, shade }), ..self }
+    }
+
     pub(super) fn shaded(mut self, shadows: impl IntoIterator<Item = BoxShadow>) -> Surface {
         self.shadows.extend(shadows);
         self

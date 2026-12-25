@@ -32,6 +32,7 @@ pub fn in_look(colors: &'static Palette, active: bool, cx: &gpui::App) -> &'stat
         InterfaceLook::Flat => colors,
         InterfaceLook::Aqua => look::Aqua::new(appearance.see_through, active).palette(colors),
         InterfaceLook::Windows8 => look::Windows8::new(active).palette(colors),
+        InterfaceLook::MacOs8 => look::MacOs8::new(active).palette(colors),
         InterfaceLook::Windows10 => look::Windows10::new(active).palette(colors),
     }
 }

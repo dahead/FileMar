@@ -17,6 +17,9 @@ const MIN_THUMB: f32 = 24.0;
 const ARROW_DELAY: Duration = Duration::from_millis(300);
 const ARROW_GLIDE: f32 = 8.0;
 
+/// Width of the line a channel shares with what is around the list.
+const SHARED: f32 = 1.0;
+
 /// Thickness of a scroll bar.
 pub fn breadth(p: &Palette) -> f32 {
     p.look.sizes().scroll.breadth()
@@ -250,6 +253,14 @@ impl ScrollState {
                     v2(area.left(), area.bottom() - breadth),
                     v2(area.right() - breadth, area.bottom()),
                 ),
+            };
+            let bounds = match form {
+                ScrollForm::Overlay(_) => bounds,
+                // Its outer lines are those around the list.
+                ScrollForm::Channel { .. } => bounds.shrink2(v2(-SHARED, -SHARED)).translate(match axis {
+                    Axis::Vertical => v2(SHARED, 0.0),
+                    Axis::Horizontal => v2(0.0, SHARED),
+                }),
             };
             let bar = Bar::new(bounds, axis, form);
             let track = bar.track(axis);

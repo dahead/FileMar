@@ -7,7 +7,7 @@ use filemar_ui_base::geom::Rect;
 use filemar_ui_base::scroll_bar::{BarEnd, ChannelBar};
 use filemar_ui_base::theme::look::ScrollForm;
 use filemar_ui_base::theme::{self, Palette, mix};
-use gpui::{App, ElementId, ScrollHandle, Styled as _, Window};
+use gpui::{App, ElementId, ScrollHandle, Styled as _, Window, px};
 use gpui_scroll_area::{BarDrawing, BarParts, ScrollArea, ScrollAxes, ScrollbarStyle, Thumb, scroll_area};
 
 /// How every scroll bar is drawn.
@@ -44,5 +44,12 @@ fn paint_channel(parts: &BarParts, window: &mut Window, cx: &mut App) {
 /// column, or `max_h`). Its children sit directly in the scrolling element, so
 /// [`ScrollHandle::scroll_to_top_of_item`] finds each one by its index.
 pub(crate) fn scroll_y(id: impl Into<ElementId>, handle: &ScrollHandle, p: &Palette) -> ScrollArea {
-    scroll_area(id, handle, ScrollAxes::Vertical, style(p)).flex().flex_col()
+    scroll_area(id, handle, ScrollAxes::Vertical, style(p)).flex().flex_col().pr(px(room(p)))
+}
+
+/// What the content leaves free for the scroll bar, with some space before it (0: the bar lies over the content).
+pub(crate) fn room(p: &Palette) -> f32 {
+    /// The space before the bar, as a share of the bar.
+    const BEFORE: f32 = 0.5;
+    p.look.sizes().scroll.reserved() * (1.0 + BEFORE)
 }

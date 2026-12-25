@@ -10,6 +10,7 @@ use filemar_fs::listing::SortDirection;
 use filemar_i18n::t;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size};
+use filemar_ui_base::theme::look::ArrowForm;
 use filemar_ui_base::theme::look::{Part, SortMark, State, Surface};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::Rgba;
@@ -168,8 +169,14 @@ pub(super) fn paint(h: &mut Header, core: &ListCore, painter: &mut Painter, bar:
                 (false, false, false) => State::Rest,
             };
             let skin = p.surface(Part::ColumnHead, state);
-            if state != State::Rest {
-                pt.surface(rect.shrink2(p.look.sizes().head_inset), &skin, 0.0);
+            let sizes = p.look.sizes();
+            if state != State::Rest || sizes.head_boxes {
+                let mut head = rect.shrink2(sizes.head_inset);
+                if sizes.head_boxes && x == 0.0 {
+                    // The first box begins with the list, not with its column.
+                    head.min.x = bar.left();
+                }
+                pt.surface(head, &skin, 0.0);
             }
             // The label stands over its values. The sort chevron never leaves the cell: a label too long for both ends
             // before it.
@@ -199,7 +206,7 @@ pub(super) fn paint(h: &mut Header, core: &ListCore, painter: &mut Painter, bar:
                 pt.line(&label, label_start.max(start), rect.center().y, Size::Body)
             });
             if let Some(at) = chevron_at {
-                sort_arrow(pt, at, direction, skin.mark_or(p.text_secondary));
+                sort_arrow(pt, at, direction, p.look.sizes().arrows, skin.mark_or(p.text_secondary));
             }
             // The last head ends with the list: nothing follows that a line would set it apart from.
             if last == Some(c) {
@@ -230,8 +237,30 @@ pub(super) fn paint(h: &mut Header, core: &ListCore, painter: &mut Painter, bar:
     });
 }
 
+/// A solid triangle around `center` that points `along` one of the axes: rows of whole pixels, each two shorter than
+/// the one before.
+pub(super) fn solid_arrow(painter: &mut Painter, center: V2, along: V2, color: Rgba) {
+    const ROWS: u8 = 4;
+    let center = v2(center.x.floor() + 0.5, center.y.floor() + 0.5);
+    for row in 0..ROWS {
+        let (row, rows) = (f32::from(row), f32::from(ROWS));
+        let half = rows - row - 0.5;
+        let middle = center + along * (row - (rows / 2.0 - 1.0));
+        let across = v2(along.y.abs(), along.x.abs());
+        let reach = across * half + v2(along.x.abs(), along.y.abs()) * 0.5;
+        painter.rect(Rect::from_min_max(middle - reach, middle + reach), 0.0, color);
+    }
+}
+
 /// Sort indicator: a small chevron centered on `center`, pointing down for descending.
-fn sort_arrow(painter: &mut Painter, center: V2, direction: SortDirection, color: Rgba) {
+fn sort_arrow(painter: &mut Painter, center: V2, direction: SortDirection, form: ArrowForm, color: Rgba) {
+    if form == ArrowForm::Solid {
+        let along = match direction {
+            SortDirection::Ascending => v2(0.0, -1.0),
+            SortDirection::Descending => v2(0.0, 1.0),
+        };
+        return solid_arrow(painter, center, along, color);
+    }
     let half = m::SORT_ARROW_HALF;
     let dy = match direction {
         SortDirection::Ascending => -half / 2.0,

@@ -2,7 +2,7 @@
 //! scale. Every glyph fits a 16 × 16 point box around its center.
 
 use crate::widgets::pen::{self, Pen};
-use filemar_ui_base::theme::look::DropMark;
+use filemar_ui_base::theme::look::{ArrowForm, DropMark};
 use gpui::{Hsla, IntoElement};
 use std::f32::consts::{PI, TAU};
 
@@ -44,6 +44,8 @@ pub(crate) enum Glyph {
     UpDown,
     /// One small triangle (a drop-down in the Windows 8 look).
     DownTriangle,
+    /// Two small triangles of whole pixels (a pop-up button in the Mac OS 8 look).
+    UpDownTriangles,
     /// Arrows up and down (previous / next difference).
     ArrowUp,
     ArrowDown,
@@ -58,6 +60,15 @@ pub(crate) enum Glyph {
     ThumbnailsAhead,
 }
 
+impl From<ArrowForm> for Glyph {
+    fn from(form: ArrowForm) -> Glyph {
+        match form {
+            ArrowForm::Lines => Glyph::Chevron,
+            ArrowForm::Solid => Glyph::DownTriangle,
+        }
+    }
+}
+
 /// The glyph as a 16 × 16 element (`filled`: the "on" state of star and eye).
 impl From<DropMark> for Glyph {
     fn from(mark: DropMark) -> Glyph {
@@ -65,6 +76,7 @@ impl From<DropMark> for Glyph {
             DropMark::Down => Glyph::Chevron,
             DropMark::UpAndDown => Glyph::UpDown,
             DropMark::Triangle => Glyph::DownTriangle,
+            DropMark::Triangles => Glyph::UpDownTriangles,
         }
     }
 }
@@ -223,6 +235,14 @@ pub(crate) fn paint(p: &mut Pen, glyph: Glyph, filled: bool) {
             for row in 0..4u8 {
                 let row = f32::from(row);
                 p.fill_rect(0.0, row - 1.0, 7.0 - 2.0 * row, 1.0);
+            }
+        }
+        Glyph::UpDownTriangles => {
+            p.center_on_pixel();
+            for row in 0..4u8 {
+                let row = f32::from(row);
+                p.fill_rect(0.0, -5.0 + row, 1.0 + 2.0 * row, 1.0);
+                p.fill_rect(0.0, 5.0 - row, 1.0 + 2.0 * row, 1.0);
             }
         }
         Glyph::UpDown => {

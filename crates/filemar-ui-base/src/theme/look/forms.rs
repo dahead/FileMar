@@ -84,6 +84,22 @@ pub enum TabForm {
 }
 
 impl TabForm {
+    /// Whether a line parts two tabs at rest, which have no outline of their own.
+    pub fn parted(self) -> bool {
+        match self {
+            TabForm::Plate => true,
+            TabForm::Rider { .. } => false,
+        }
+    }
+
+    /// What the slanted sides take from the title and the close button at each end.
+    pub fn beside(self) -> f32 {
+        match self {
+            TabForm::Plate => 0.0,
+            TabForm::Rider { slant, .. } => slant / 2.0,
+        }
+    }
+
     /// How far the middle of a tab's title lies below the middle of its place in the row.
     pub fn drop(self) -> f32 {
         match self {
@@ -91,6 +107,15 @@ impl TabForm {
             TabForm::Rider { head, .. } => head / 2.0,
         }
     }
+}
+
+/// How the small arrows are drawn that open a menu, fold a branch or show a sort order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ArrowForm {
+    /// Two thin lines.
+    Lines,
+    /// A solid triangle of whole pixels.
+    Solid,
 }
 
 /// The thumb of a scroll bar.

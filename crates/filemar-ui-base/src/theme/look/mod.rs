@@ -1,11 +1,13 @@
 //! How the interface is drawn: a control names the [`Part`] it is and the [`State`] it is in, and the palette's
 //! [`Look`] gives it the [`Surface`] to wear ([`Dress`]). The looks are [`Flat`] (plain surfaces), [`Aqua`]
-//! (metal and glass in front of a [`Stage`] of real depth), [`Windows8`] (square, in a colored window frame) and
-//! [`Windows10`] (flat blocks below a title bar in the accent color); no control knows which one is on.
+//! (metal and glass in front of a [`Stage`] of real depth), [`Windows8`] (square, in a colored window frame),
+//! [`Windows10`] (flat blocks below a title bar in the accent color) and [`MacOs8`] (gray plates in hard light below a
+//! title bar with pinstripes); no control knows which one is on.
 
 mod aqua;
 mod flat;
 mod forms;
+mod macos8;
 mod made;
 mod shade;
 mod surface;
@@ -16,9 +18,10 @@ mod windows8;
 pub use aqua::Aqua;
 pub use flat::Flat;
 pub use forms::{
-    Bevel, CaptionMarks, CaptionPlace, HeadPlace, KnobShape, ListSheet, Pinstripes, ProgressForm, ScrollForm,
-    ScrollThumb, SliderForm, SwitchForm, TabForm, TitleBarForm,
+    ArrowForm, Bevel, CaptionMarks, CaptionPlace, HeadPlace, KnobShape, ListSheet, Pinstripes, ProgressForm,
+    ScrollForm, ScrollThumb, SliderForm, SwitchForm, TabForm, TitleBarForm,
 };
+pub use macos8::MacOs8;
 pub use surface::{Dress, DressControl, Rounding, Surface};
 pub use windows8::Windows8;
 pub use windows10::Windows10;
@@ -272,6 +275,8 @@ pub enum DropMark {
     UpAndDown,
     /// One small solid triangle.
     Triangle,
+    /// Two small solid triangles of whole pixels.
+    Triangles,
 }
 
 /// Where a column's head shows the sort order.
@@ -496,6 +501,7 @@ pub struct Sizes {
     pub group: GroupForm,
     pub page_list: PageListForm,
     pub switch: SwitchForm,
+    pub arrows: ArrowForm,
     /// Width of the line around a highlighted list item: a field over the item keeps clear of it.
     pub item_line: f32,
     /// The lower line of a text field that has the keyboard.
@@ -518,6 +524,8 @@ pub struct Sizes {
     pub small_button: f32,
     /// Height of the text fields in the content.
     pub field: f32,
+    /// Whether every column's head is a box of its own, not only the one that is pressed, sorted or pointed at.
+    pub head_boxes: bool,
     /// How much smaller than its column a column's head is drawn, at each side.
     pub head_inset: V2,
     /// How much shorter than the list head the line between two columns is, at each end.

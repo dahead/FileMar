@@ -6,11 +6,11 @@ use super::Tooltip;
 use crate::toolbar::{Glyph, glyphs};
 use filemar_core::keys::KeyboardShortcut;
 use filemar_ui_base::keys::{Pressed as _, keyboard};
-use filemar_ui_base::theme::look::{Part, State};
+use filemar_ui_base::theme::look::{ArrowForm, Part, State};
 use filemar_ui_base::theme::{self, metrics as m, mix};
 use filemar_view::registry::ModeIcon;
 use gpui::{AnyView, App, BoxShadow, IntoElement as _, Keystroke, SharedString, Window, px};
-use gpui_popup_menu::{MenuColors, MenuHost, MenuIcon, MenuMetrics};
+use gpui_popup_menu::{MenuColors, MenuHost, MenuIcon, MenuMarks, MenuMetrics};
 
 /// The host of filemar's popup menus.
 pub(crate) struct AppMenus;
@@ -58,6 +58,10 @@ impl MenuHost for AppMenus {
             divider_margin: px(form.divider_margin),
             radius: px(p.overlay_radius()),
             row_radius: px(p.control_radius()),
+            marks: match p.look.sizes().arrows {
+                ArrowForm::Lines => MenuMarks::Light,
+                ArrowForm::Solid => MenuMarks::Solid,
+            },
             icon_size: px(m::MENU_ICON_SIZE),
             text_size: px(m::FONT_BODY),
             small_text_size: px(m::FONT_SMALL),

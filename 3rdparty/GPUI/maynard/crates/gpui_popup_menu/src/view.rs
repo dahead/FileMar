@@ -6,13 +6,13 @@ use super::KEY_CONTEXT;
 use super::entry::{
     Check, Chip, ChoiceFace, Emphasis, MenuChoice, MenuEntry, MenuHint, MenuIcon, MenuItem,
 };
-use super::host::{MenuColors, MenuHost, MenuMetrics, host};
+use super::host::{MenuColors, MenuHost, MenuMarks, MenuMetrics, host};
 use super::popup::{OpenSubmenu, PopupMenu};
 use gpui::{
-    AnyElement, App, BoxShadow, Context, Div, FontWeight, Half as _, Hsla, InteractiveElement as _,
-    IntoElement, MouseButton, ParentElement as _, PathBuilder, Pixels, Render, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, canvas, div, point,
-    prelude::FluentBuilder as _, px,
+    AnyElement, App, Bounds, BoxShadow, Context, Div, FontWeight, Half as _, Hsla,
+    InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, PathBuilder, Pixels,
+    Render, SharedString, StatefulInteractiveElement as _, Styled as _, Window, canvas, div, fill,
+    point, prelude::FluentBuilder as _, px, size,
 };
 use gpui_popup::{Align, Beside, Placement, PopupArea, Side};
 use std::rc::Rc;
@@ -50,6 +50,8 @@ const SUBMENU_ARROW: gpui::Size<Pixels> = gpui::Size {
     height: px(9.),
 };
 const SUBMENU_ARROW_LINE: Pixels = px(1.2);
+/// Width of a submenu's solid arrow.
+const SOLID_ARROW_COLUMNS: Pixels = px(5.);
 
 /// What stands at the end of a row.
 enum RowEnd {
@@ -477,6 +479,9 @@ impl RowLook {
                     div()
                         .flex_none()
                         .w(CHECK_WIDTH)
+                        .when(metrics.marks == MenuMarks::Solid, |d| {
+                            d.font_weight(FontWeight::BLACK)
+                        })
                         .child(check.map_or("", Check::mark)),
                 )
             })
@@ -512,7 +517,12 @@ impl RowLook {
                 let color = on_highlight.unwrap_or(colors.secondary_text);
                 div().pl(HINT_GAP).text_color(color).map(|d| match end {
                     RowEnd::Hint(hint) => d.child(hint),
-                    RowEnd::Arrow => d.child(arrow(color)),
+                    RowEnd::Arrow => d.child(match metrics.marks {
+                        MenuMarks::Light => arrow(color).into_any_element(),
+                        MenuMarks::Solid => {
+                            solid_arrow(on_highlight.unwrap_or(colors.text)).into_any_element()
+                        }
+                    }),
                 })
             }))
     }
@@ -569,6 +579,24 @@ fn arrow(color: Hsla) -> impl IntoElement {
     )
     .w(SUBMENU_ARROW.width)
     .h(SUBMENU_ARROW.height)
+}
+
+/// The solid arrow of a submenu in `color`: columns of whole pixels, each shorter than the one before.
+fn solid_arrow(color: Hsla) -> impl IntoElement {
+    let height = SOLID_ARROW_COLUMNS * 2. - BORDER;
+    canvas(
+        |_, _, _| {},
+        move |bounds, _, window, _| {
+            let mut column = Bounds::new(bounds.origin, size(BORDER, height));
+            while column.size.height > px(0.) {
+                window.paint_quad(fill(column, color));
+                column.origin = column.origin + point(BORDER, BORDER);
+                column.size.height -= BORDER * 2.;
+            }
+        },
+    )
+    .w(SOLID_ARROW_COLUMNS)
+    .h(height)
 }
 
 /// A plus `size` wide in `color`, from two crossing lines.

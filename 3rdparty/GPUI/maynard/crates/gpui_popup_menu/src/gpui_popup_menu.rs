@@ -31,7 +31,7 @@ pub use entry::{
     Check, Chip, ChoiceFace, Emphasis, MenuChoice, MenuEntry, MenuHint, MenuIcon, MenuItem,
     Submenu, SubmenuKey, prune,
 };
-pub use host::{MenuColors, MenuHost, MenuMetrics, set_menu_host};
+pub use host::{MenuColors, MenuHost, MenuMarks, MenuMetrics, set_menu_host};
 pub use popup::{Direction, MenuEvent, MenuSize, PopupMenu};
 
 /// The key context of a focused menu.

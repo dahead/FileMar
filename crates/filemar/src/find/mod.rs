@@ -7,13 +7,15 @@
 pub(crate) mod chips;
 
 use crate::app_state::settings_store::SettingsStore;
+use crate::glyphs::{self, Way};
 use crate::list::{FileList, Scope, ShownList};
 use crate::widgets::pen;
 use crate::widgets::{InputEvent, TextInput};
 use filemar_i18n::t;
 use filemar_ui_base::anim::Anim;
-use filemar_ui_base::theme::metrics as m;
-use gpui::{App, AppContext as _, Context, Entity, Hsla, IntoElement, Subscription, Window};
+use filemar_ui_base::theme::look::ArrowForm;
+use filemar_ui_base::theme::{Palette, metrics as m};
+use gpui::{AnyElement, App, AppContext as _, Context, Entity, Hsla, IntoElement, Rgba, Subscription, Window};
 
 /// Window-level state of the search UI.
 pub(crate) struct FindUi {
@@ -230,12 +232,16 @@ pub(crate) fn subfolders(color: impl Into<Hsla>) -> impl IntoElement {
     })
 }
 
-/// A small "⌄" (10 × 10).
-pub(crate) fn chevron(color: impl Into<Hsla>) -> impl IntoElement {
+/// The small arrow of what opens a menu (10 × 10).
+pub(crate) fn chevron(color: Rgba, p: &Palette) -> AnyElement {
+    if p.look.sizes().arrows == ArrowForm::Solid {
+        return glyphs::arrow(Way::Down, 10.0, color, p);
+    }
     pen::icon(10.0, color, |p| {
         p.set_width(1.2);
         p.polyline(&[(-3.0, -1.5), (0.0, 1.5), (3.0, -1.5)]);
     })
+    .into_any_element()
 }
 
 /// The "×" of the clear and remove buttons (12 × 12).

@@ -26,8 +26,11 @@ pub(super) fn paint(
     if let Some(sheet) = style.sheet {
         painter.rect(frame.clip, 0.0, sheet.ground);
         if let Some(column) = header.column(vcx.core.shown().sort().key) {
-            let left = header.left + column.x;
-            let sorted = Rect::from_min_max(v2(left, frame.clip.top()), v2(left + column.width, frame.clip.bottom()));
+            // The first column begins with the list.
+            let start = header.left + column.x;
+            let left = if column.x == 0.0 { frame.clip.left() } else { start };
+            let right = start + column.width;
+            let sorted = Rect::from_min_max(v2(left, frame.clip.top()), v2(right, frame.clip.bottom()));
             painter.rect(sorted, 0.0, sheet.sorted);
         }
     }

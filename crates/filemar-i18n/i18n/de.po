@@ -4993,7 +4993,10 @@ msgid "prefs.look_flat"
 msgstr "Flach"
 
 msgid "prefs.look_help"
-msgstr "Aqua: Metall und Glas, und Bereiche vor einem Hintergrund, der sich mit dem Mauszeiger verschiebt. Windows 8: eckig und weiß, in einem Fenster mit farbigem Rahmen. Windows 10: flache Bereiche und schlichte Blöcke unter einer Titelleiste in der Akzentfarbe. Die Farben kommen vom Thema."
+msgstr "Aqua: Metall und Glas, und Bereiche vor einem Hintergrund, der sich mit dem Mauszeiger verschiebt. Windows 8: eckig und weiß, in einem Fenster mit farbigem Rahmen. Windows 10: flache Bereiche und schlichte Blöcke unter einer Titelleiste in der Akzentfarbe. Mac OS 8: graue Platten in schwarzen Linien, Nadelstreifen, Reiter wie an Aktenmappen und Rollbalken mit Pfeilen. Die Farben kommen vom Thema."
+
+msgid "prefs.look_macos8"
+msgstr "Mac OS 8"
 
 msgid "prefs.look_windows10"
 msgstr "Windows 10"

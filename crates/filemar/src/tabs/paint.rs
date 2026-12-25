@@ -221,8 +221,8 @@ pub(crate) fn tab(tab: &Tab, look: &TabLook, w: f32, h: f32, p: &Palette, settin
         .flex()
         .items_center()
         .gap(px(m::ICON_GAP))
-        .pl(px(m::TAB_PAD))
-        .pr(px(m::TAB_PAD + look.end))
+        .pl(px(m::TAB_PAD + form.beside()))
+        .pr(px(m::TAB_PAD + form.beside() + look.end))
         .child(icon)
         .when(!tab.pinned(), |d| {
             d.child(

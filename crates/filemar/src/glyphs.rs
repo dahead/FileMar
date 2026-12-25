@@ -3,6 +3,8 @@
 
 use filemar_core::folder_colors::Rgb;
 use filemar_ui_base::color::RgbExt as _;
+use filemar_ui_base::theme::Palette;
+use filemar_ui_base::theme::look::{ArrowForm, Bevel, Part, State};
 use gpui::{
     AnyElement, Bounds, IntoElement, ParentElement as _, PathBuilder, Pixels, Point, Rgba, Styled as _, Window, canvas,
     div, point, px,
@@ -23,6 +25,9 @@ pub(crate) enum Glyph {
     Down,
     /// "›": a closed chevron.
     Right,
+    /// The same two as solid triangles.
+    DownSolid,
+    RightSolid,
     /// A small box in the upper left corner of a button's own box: larger, or back.
     ZoomBox,
     /// Two lines across a button's box: folded away.
@@ -67,13 +72,61 @@ pub(crate) fn glyph(g: Glyph, size: f32, color: Rgba) -> AnyElement {
         .into_any_element()
 }
 
+/// Where a small arrow points.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Way {
+    /// Something opens below, or is unfolded.
+    Down,
+    /// Something is folded, or a path goes on.
+    Right,
+}
+
+/// A small arrow in the form of the look.
+pub(crate) fn arrow(way: Way, size: f32, color: Rgba, p: &Palette) -> AnyElement {
+    let glyph_of = match (p.look.sizes().arrows, way) {
+        (ArrowForm::Lines, Way::Down) => Glyph::Down,
+        (ArrowForm::Lines, Way::Right) => Glyph::Right,
+        (ArrowForm::Solid, Way::Down) => Glyph::DownSolid,
+        (ArrowForm::Solid, Way::Right) => Glyph::RightSolid,
+    };
+    glyph(glyph_of, size, color)
+}
+
+/// The grip in the corner of a window or dialog, `size` wide: cut into it in the looks that cut lines, else drawn.
+pub(crate) fn grip(size: f32, p: &Palette) -> AnyElement {
+    let Some(Bevel { light, shade }) = p.surface(Part::Separator, State::Rest).bevel else {
+        return glyph(Glyph::Grip, size, p.text_tertiary);
+    };
+    canvas(
+        |_, _, _| {},
+        move |bounds, _, window, _| {
+            /// The lines, how many pixels each climbs, and how far the next one lies to the lower right.
+            const LINES: u8 = 3;
+            const CLIMB: u8 = 7;
+            const STEP: f32 = 2.0;
+            let pixel = gpui::size(px(1.0), px(1.0));
+            for line in 0..LINES {
+                for step in 0..CLIMB {
+                    let (line, step) = (f32::from(line) * STEP, f32::from(step));
+                    let at = bounds.origin + point(px(1.0 + line + step), px(1.0 + line + f32::from(CLIMB) - step));
+                    window.paint_quad(gpui::fill(Bounds::new(at, pixel), light));
+                    window.paint_quad(gpui::fill(Bounds::new(at + point(px(1.0), px(0.0)), pixel), shade));
+                }
+            }
+        },
+    )
+    .size(px(size))
+    .flex_none()
+    .into_any_element()
+}
+
 /// The mark in a window button that is a box itself, from edge to edge of it.
 fn boxed(zoom: bool, color: Rgba) -> impl IntoElement {
     let mark = div().absolute().border_color(color);
     div().absolute().inset_0().overflow_hidden().child(if zoom {
-        mark.left(px(-1.0)).top(px(-1.0)).size(px(7.0)).border_1()
+        mark.left(px(1.0)).top(px(1.0)).size(px(7.0)).border_1()
     } else {
-        mark.left_0().right_0().top(px(4.0)).h(px(3.0)).border_t_1().border_b_1()
+        mark.left(px(1.0)).right(px(1.0)).top(px(5.0)).h(px(3.0)).border_t_1().border_b_1()
     })
 }
 
@@ -91,8 +144,29 @@ fn paint(g: Glyph, bounds: Bounds<Pixels>, color: Rgba, window: &mut Window) {
         _ => bounds.center(),
     };
     let at = |x: f32, y: f32| -> Point<Pixels> { point(c.x + px(x), c.y + px(y)) };
+    if matches!(g, Glyph::DownSolid | Glyph::RightSolid) {
+        /// Rows of whole pixels, each two shorter than the one before.
+        const ROWS: u8 = 5;
+        let corner = point((c.x - px(4.0)).round(), (c.y - px(4.0)).round());
+        for row in 0..ROWS {
+            let (row, rows) = (f32::from(row), f32::from(ROWS));
+            let length = px(2.0 * (rows - row) - 1.0);
+            let (offset, extent) = match g {
+                Glyph::RightSolid => (point(px(2.0 + row), px(row)), gpui::size(px(1.0), length)),
+                _ => (point(px(row), px(2.0 + row)), gpui::size(length, px(1.0))),
+            };
+            window.paint_quad(gpui::fill(Bounds::new(corner + offset, extent), color));
+        }
+        return;
+    }
     let width = match g {
-        Glyph::Minimize | Glyph::Maximize | Glyph::Restore | Glyph::ZoomBox | Glyph::FoldBox => return,
+        Glyph::Minimize
+        | Glyph::Maximize
+        | Glyph::Restore
+        | Glyph::ZoomBox
+        | Glyph::FoldBox
+        | Glyph::DownSolid
+        | Glyph::RightSolid => return,
         Glyph::Close => 1.0,
         Glyph::Grip => 1.2,
         _ => 1.4,
@@ -113,7 +187,13 @@ fn paint(g: Glyph, bounds: Bounds<Pixels>, color: Rgba, window: &mut Window) {
             line(&mut b, &[(-6.0, 0.0), (6.0, 0.0)]);
             line(&mut b, &[(0.0, -6.0), (0.0, 6.0)]);
         }
-        Glyph::Minimize | Glyph::Maximize | Glyph::Restore | Glyph::ZoomBox | Glyph::FoldBox => {}
+        Glyph::Minimize
+        | Glyph::Maximize
+        | Glyph::Restore
+        | Glyph::ZoomBox
+        | Glyph::FoldBox
+        | Glyph::DownSolid
+        | Glyph::RightSolid => {}
         Glyph::Back | Glyph::Forward => {
             let d = if g == Glyph::Back { -1.0 } else { 1.0 };
             line(&mut b, &[(-6.0 * d, 0.0), (6.0 * d, 0.0)]);

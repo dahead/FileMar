@@ -190,7 +190,7 @@ fn chip_element(
             ),
         );
     } else {
-        frame = frame.child(tail.child(find::chevron(p.text_secondary)));
+        frame = frame.child(tail.child(find::chevron(p.text_secondary, p)));
     }
     frame.into_any_element()
 }

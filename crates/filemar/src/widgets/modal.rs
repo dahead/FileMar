@@ -98,6 +98,8 @@ pub(crate) fn overlay(
 fn title_bar(p: &Palette) -> impl IntoElement {
     /// The dialog's own border, inside which its children are placed.
     const BORDER: f32 = 1.0;
+    /// Space between the lines and the close box, and the title bar's end.
+    const STRIPE_GAP: f32 = 4.0;
     /// Space before a title at the start.
     const START: f32 = 12.0;
     let form = p.look.sizes().dialog;
@@ -123,7 +125,10 @@ fn title_bar(p: &Palette) -> impl IntoElement {
         .dress(&skin)
         .map(|d| match p.look.pinstripes(p) {
             // The lines leave the corners to the buttons.
-            Some(_) => d.px(px(2.0 * form.inset.x + form.close.x)).child(titled(filemar_core::APP_NAME, p)),
+            Some(_) => d
+                .pl(px(2.0 * form.inset.x + form.close.x + STRIPE_GAP))
+                .pr(px(STRIPE_GAP))
+                .child(titled(filemar_core::APP_NAME, p)),
             None => d.child(filemar_core::APP_NAME),
         })
 }

@@ -63,6 +63,16 @@ impl Default for MenuColors {
     }
 }
 
+/// How check marks and the arrows of submenus are drawn.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MenuMarks {
+    /// Thin lines, the arrows as quiet as a hint.
+    #[default]
+    Light,
+    /// Bold check marks, and arrows as solid as the text.
+    Solid,
+}
+
 /// The sizes of a menu.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MenuMetrics {
@@ -81,6 +91,7 @@ pub struct MenuMetrics {
     pub radius: Pixels,
     /// The corners of a highlighted row and of a word's button.
     pub row_radius: Pixels,
+    pub marks: MenuMarks,
     /// The side of an item's icon.
     pub icon_size: Pixels,
     pub text_size: Pixels,
@@ -100,6 +111,7 @@ impl Default for MenuMetrics {
             divider_margin: px(8.),
             radius: px(8.),
             row_radius: px(4.),
+            marks: MenuMarks::default(),
             icon_size: px(16.),
             text_size: px(14.),
             small_text_size: px(12.),

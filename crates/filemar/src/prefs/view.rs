@@ -39,7 +39,7 @@ impl Render for SettingsDialog {
             .min_h_0()
             // The scroll bar runs in the dialog's padding: the cards end where the footer's button does.
             .mr(px(-m::SETTINGS_SPACE_L))
-            .pr(px(m::SETTINGS_SPACE_L))
+            .pr(px(scroll::room(p).max(m::SETTINGS_SPACE_L)))
             .children(column);
         modal::dialog_frame(width, p)
             .id("settings")

@@ -83,7 +83,12 @@ impl CompareSession {
             .on_click(cx.listener(|root, e: &ClickEvent, window, cx| root.ask(select_duplicates_menu(e), window, cx)))
             .child(div().whitespace_nowrap().child(t("cmd.select_duplicates")))
             .child(
-                div().flex().items_center().justify_center().w(px(22.0)).child(crate::find::chevron(p.text_secondary)),
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .w(px(22.0))
+                    .child(crate::find::chevron(p.text_secondary, p)),
             );
         row = row.child(select).child(checksums).child(copy).child(export);
         let bar = div()

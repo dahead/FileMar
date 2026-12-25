@@ -212,7 +212,7 @@ impl<'a> Rows<'a> {
                 self.column.push(title.pt(px(gap)).pb(px(m::SETTINGS_SPACE_M)).into_any_element());
             }
             HeadPlace::InLine => {
-                self.column.push(div().h(px(gap)).into_any_element());
+                self.column.push(div().flex_none().h(px(gap)).into_any_element());
                 self.head = Some(title);
             }
         }

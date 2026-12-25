@@ -10,7 +10,7 @@ use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
 use super::title_bar::Caption;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
-use crate::glyphs::{self, Glyph};
+use crate::glyphs;
 use crate::tabs::TabId;
 use crate::tabs::group_name::GroupNameDialog;
 use crate::widgets::Tooltip;
@@ -375,7 +375,7 @@ pub(super) fn resize_grip(p: &Palette, window: &Window) -> Option<AnyElement> {
             cx.stop_propagation();
             resize(window, ResizeEdge::BottomRight);
         })
-        .child(glyphs::glyph(Glyph::Grip, m::RESIZE_GRIP, p.text_tertiary));
+        .child(glyphs::grip(m::RESIZE_GRIP, p));
     Some(grip.into_any_element())
 }
 

@@ -183,7 +183,7 @@ pub(crate) fn button(item: Item, p: &Palette) -> Stateful<Div> {
     }
     if item.dropdown {
         el = el.child(
-            engraved(&skin, p.text_secondary, |color| glyphs::icon(Glyph::Chevron, color, false))
+            engraved(&skin, p.text_secondary, |color| glyphs::icon(p.look.sizes().arrows.into(), color, false))
                 .ml(px(-3.0))
                 .mr(px(-4.0)),
         );

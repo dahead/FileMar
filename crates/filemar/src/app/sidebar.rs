@@ -12,7 +12,7 @@ use crate::app_state::discovery::Discovery;
 use crate::app_state::session_store::SessionStore;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
-use crate::glyphs::{self, Glyph};
+use crate::glyphs::{self, Way};
 use crate::network::NetworkMonitor;
 use crate::sidebar::{Entry, NetLink, Row, RowKind, Section, SideAction};
 use crate::widgets::Tooltip;
@@ -245,7 +245,7 @@ fn section_header(
                 wcx.request(WindowRequest::Notify);
             });
         }))
-        .child(glyphs::glyph(if collapsed { Glyph::Right } else { Glyph::Down }, 10.0 * zoom, p.text_secondary))
+        .child(glyphs::arrow(if collapsed { Way::Right } else { Way::Down }, 10.0 * zoom, p.text_secondary, p))
         .child(t(section.title()))
         .on_mouse_down(
             MouseButton::Right,
@@ -443,7 +443,7 @@ fn expander(pane: &NavPane, row: &Row, index: usize, zoom: f32, p: &Palette, cx:
     let (section, path) = (row.section, folder.clone());
     slot.rounded(px(3.0))
         .hover(|s| s.bg(mix(p.layer, p.text, 0.12)))
-        .child(glyphs::glyph(if open { Glyph::Down } else { Glyph::Right }, 9.0 * zoom, p.text_secondary))
+        .child(glyphs::arrow(if open { Way::Down } else { Way::Right }, 9.0 * zoom, p.text_secondary, p))
         .on_click(cx.listener(move |root, _, window, cx| {
             cx.stop_propagation();
             root.with_part(nav_pane::at, window, cx, |pane, wcx| {

@@ -156,7 +156,9 @@ fn mode_chip(p: &'static Palette, cx: &mut Context<Root>) -> impl IntoElement {
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(cx.listener(|root, e: &ClickEvent, window, cx| root.ask(mode_menu(e), window, cx)))
         .child(div().whitespace_nowrap().child(mode))
-        .child(div().flex().items_center().justify_center().w(px(22.0)).child(crate::find::chevron(p.text_secondary)))
+        .child(
+            div().flex().items_center().justify_center().w(px(22.0)).child(crate::find::chevron(p.text_secondary, p)),
+        )
 }
 
 /// The options of View → Compare ▸ as a menu below the pointer.

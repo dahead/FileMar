@@ -8,7 +8,7 @@ use super::navigator::{MenuOpened, Navigator};
 use super::part::{MenuRequest, WinCx, WindowRequest};
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
-use crate::glyphs::{self, Glyph};
+use crate::glyphs::{self, Glyph, Way};
 use crate::nav::NavAction;
 use crate::nav::crumbs::{CRUMB_PAD, OVERFLOW_WIDTH};
 use crate::toolbar;
@@ -256,7 +256,7 @@ impl Navigator {
                 );
                 root.with_part(navigator::at, window, cx, |_, wcx| super::navigator::Navigator::recent_menu(at, wcx));
             }))
-            .child(glyphs::glyph(Glyph::Down, 12.0, p.text_secondary));
+            .child(glyphs::arrow(Way::Down, 12.0, p.text_secondary, p));
         let refresh = div()
             .id("nav_refresh")
             .flex()
@@ -359,7 +359,7 @@ impl Navigator {
                     .into_any_element(),
             );
             let folder = crumb.place.clone();
-            let glyph = if open == Some(i) { Glyph::Down } else { Glyph::Right };
+            let way = if open == Some(i) { Way::Down } else { Way::Right };
             out.push(
                 crumb_box(("crumb_chevron", i), p)
                     .w(px(m::CRUMB_CHEVRON))
@@ -373,7 +373,7 @@ impl Navigator {
                         let folder = folder.clone();
                         root.with_part(navigator::at, window, cx, |n, wcx| n.open_picker(i, folder, at, wcx));
                     }))
-                    .child(glyphs::glyph(glyph, 9.0, p.text_tertiary))
+                    .child(glyphs::arrow(way, 9.0, p.text_tertiary, p))
                     .into_any_element(),
             );
         }
