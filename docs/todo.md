@@ -23,15 +23,6 @@ hidden like the other bars.
 
 - **Later:** choosable in the settings what is in the context menu and what lies in "More".
 
-## 24. Random pick
-
-One random file from the list, e.g. to pick one out of a folder or out of search results (music, pictures, videos).
-Decided on 2026-12-18:
-
-- Command (menu "Selection" and command palette): picks exactly one file at random from the shown items, honoring
-  filter and search, and brings it into view; running it again rolls anew.
-- Folders are never picked. There is no adjustable count and no command that opens the file right away.
-
 ## 26. Command bar: filter that takes less room
 
 Wished for on 2026-12-14, decided on 2026-12-18: build it so the open filter needs less width and the groups have to

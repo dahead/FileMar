@@ -1009,6 +1009,9 @@ msgstr "Select none"
 msgid "cmd.select_pattern"
 msgstr "Select by pattern …"
 
+msgid "cmd.select_random_file"
+msgstr "Select random file"
+
 msgid "cmd.settings"
 msgstr "Settings …"
 

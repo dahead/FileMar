@@ -1009,6 +1009,9 @@ msgstr "Nichts auswählen"
 msgid "cmd.select_pattern"
 msgstr "Nach Muster auswählen …"
 
+msgid "cmd.select_random_file"
+msgstr "Zufällige Datei auswählen"
+
 msgid "cmd.settings"
 msgstr "Einstellungen …"
 

@@ -12,6 +12,7 @@ mod group;
 mod group_ranges;
 mod ix;
 mod natural;
+mod random;
 mod row;
 mod shown;
 mod sort;

@@ -1009,6 +1009,9 @@ msgstr ""
 msgid "cmd.select_pattern"
 msgstr ""
 
+msgid "cmd.select_random_file"
+msgstr ""
+
 msgid "cmd.settings"
 msgstr ""
 

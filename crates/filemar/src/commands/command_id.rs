@@ -86,6 +86,7 @@ impl Cmd {
             Cmd::SelectNone => CommandId::new("SelectNone"),
             Cmd::InvertSelection => CommandId::new("InvertSelection"),
             Cmd::SelectByPattern => CommandId::new("SelectByPattern"),
+            Cmd::SelectRandomFile => CommandId::new("SelectRandomFile"),
             Cmd::SelectDifferences => CommandId::new("SelectDifferences"),
             Cmd::ReplaceWithHardLinks => CommandId::new("ReplaceWithHardLinks"),
             Cmd::CopyPath => CommandId::new("CopyPath"),

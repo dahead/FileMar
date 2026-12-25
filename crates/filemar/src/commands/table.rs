@@ -195,6 +195,7 @@ static FILE_EDIT: &[Command] = &[
     c(Cmd::SelectNone, Edit, 4, tr_mark!("cmd.select_none"), None, true).by(Owner::List).on(Items),
     c(Cmd::InvertSelection, Edit, 4, tr_mark!("cmd.invert_selection"), None, true).by(Owner::List).on(Items),
     c(Cmd::SelectByPattern, Edit, 4, tr_mark!("cmd.select_pattern"), None, true).by(Owner::List).on(Items),
+    c(Cmd::SelectRandomFile, Edit, 4, tr_mark!("cmd.select_random_file"), ctrl_shift(Key::R), true).by(Owner::List).on(Items),
     c(Cmd::SelectDifferences, Edit, 4, tr_mark!("cmd.select_differences"), None, true).by(Owner::List).on(Items),
     sub(Cmd::SelectDuplicates(Keep::FirstInList), Edit, 4, Submenu::SelectDuplicates, tr_mark!("cmd.keep_first_in_list"), true).by(Owner::List).on(Items),
     sub(Cmd::SelectDuplicates(Keep::Oldest), Edit, 4, Submenu::SelectDuplicates, tr_mark!("cmd.keep_oldest"), true).by(Owner::List).on(Items),

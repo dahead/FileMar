@@ -376,6 +376,7 @@ fn list_command_enabled(cmd: Cmd, read: WinRead<'_>, cx: &App) -> Option<bool> {
         Cmd::SizeColumnsToFit => l.shows_columns() && l.has_column_widths(),
         Cmd::CalculateFolderSizes => local && l.shows_folders(),
         Cmd::SelectNone => l.has_selection(),
+        Cmd::SelectRandomFile => l.shows_files(),
         // Groups are drawn by the views that show them; a zoom step at the end of the range changes nothing, nor does
         // the standard size where the view has it.
         Cmd::GroupBy(_) => super::views::registry().group_use(l.mode()) == GroupUse::Shows,
@@ -425,6 +426,7 @@ fn model_command(l: &mut FileList, cmd: Cmd, cx: &mut Context<FileList>) {
         Cmd::SelectAll => l.select_all(cx),
         Cmd::SelectNone => l.select_none(cx),
         Cmd::InvertSelection => l.invert_selection(cx),
+        Cmd::SelectRandomFile => l.select_random_file(cx),
         Cmd::SelectDifferences => l.select_differences(cx),
         Cmd::SelectDuplicates(rule) => l.select_duplicates(rule, cx),
         Cmd::GoToDifference(step) => l.go_to_difference(step, cx),

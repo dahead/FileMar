@@ -82,6 +82,8 @@ pub(crate) enum Cmd {
     InvertSelection,
     /// Select or deselect the items matching a name pattern (`*.jpg`); the dialog chooses which.
     SelectByPattern,
+    /// Select one of the shown files by chance, never a folder; again: another one.
+    SelectRandomFile,
     /// Select what differs from the other list (while comparing).
     SelectDifferences,
     /// In a compare view: every duplicate but the file this rule keeps per group.

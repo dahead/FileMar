@@ -272,6 +272,22 @@ impl FileList {
         cx.notify();
     }
 
+    /// Whether the view shows a file (Select random file has something to pick).
+    pub(crate) fn shows_files(&self) -> bool {
+        self.core.shown().view().iter().any(|&i| !self.core.listing().item(i).is_dir())
+    }
+
+    /// Selects one of the shown files by chance, another one than the selected, and scrolls it into view.
+    pub(crate) fn select_random_file(&mut self, cx: &mut Context<Self>) {
+        let last = self.core.sel().cursor().filter(|&c| self.core.sel().is_selected(c));
+        let Some(item) = self.core.listing().random_file(self.core.shown().view(), last) else { return };
+        self.deep_clear();
+        self.core.select().only(item);
+        self.core.viewport_mut().scroll_mut().to_item = Some(item);
+        self.core.viewport_mut().set_keyboard_focus(true);
+        cx.notify();
+    }
+
     /// How many shown items match `patterns`.
     pub(crate) fn count_pattern(&self, patterns: &filemar_fs::listing::NamePatterns) -> usize {
         self.core.shown().view().iter().filter(|&&i| patterns.matches(self.core.listing().lower(i))).count()
