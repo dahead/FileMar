@@ -104,7 +104,7 @@ pub const TILE_ICON: f32 = 48.0;
 pub const TILE_LINE_GAP: f32 = 2.0;
 /// Icon views: cell = icon + this much width, icon + text lines below.
 pub const ICON_CELL_EXTRA_WIDTH: f32 = 44.0;
-pub const ICON_CELL_TEXT_HEIGHT: f32 = 42.0;
+pub const ICON_CELL_TEXT_HEIGHT: f32 = 52.0;
 /// Gap between cells of the grid views.
 pub const GRID_GAP: f32 = 4.0;
 /// Inner margin around the items of every view.

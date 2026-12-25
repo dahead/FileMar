@@ -18,13 +18,14 @@ use filemar_core::keys::Key;
 use filemar_core::rename_presets::PresetNameProblem;
 use filemar_fs::rename::{NameOrigin, Replacement, SearchMode};
 use filemar_i18n::{t, tf};
+use filemar_ui_base::color::RgbaExt as _;
 use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::notice::Severity;
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
-    AnyElement, AppContext as _, Axis, Context, CursorStyle, Div, FontWeight, HighlightStyle, InteractiveElement as _,
-    IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, ParentElement as _, Render, Rgba, SharedString,
+    AnyElement, AppContext as _, Axis, Context, CursorStyle, Div, HighlightStyle, InteractiveElement as _, IntoElement,
+    KeyDownEvent, MouseButton, MouseDownEvent, ParentElement as _, Render, Rgba, SharedString,
     StatefulInteractiveElement as _, Styled as _, StyledText, Window, div, prelude::FluentBuilder as _, px,
     uniform_list,
 };
@@ -135,7 +136,8 @@ fn save_row(dialog: &BatchRename, p: &Palette, window: &mut Window, cx: &mut Con
                 PresetNameProblem::Empty => t("rename.preset_name_empty"),
                 PresetNameProblem::NotAFileName => t("rename.preset_name_invalid"),
             };
-            let button = controls::disabled_button("preset-save", t("common.save"), p).font_weight(FontWeight::MEDIUM);
+            let button = controls::disabled_button("preset-save", t("common.save"), p)
+                .font_weight(p.look.sizes().titles.default_button);
             (button.into_any_element(), (!matches!(problem, PresetNameProblem::Empty)).then_some(reason))
         }
     };
@@ -443,7 +445,7 @@ fn preview_table(
         .rounded(px(p.control_radius()))
         .bg(p.content)
         .border_1()
-        .border_color(if focused { p.accent } else { p.content })
+        .border_color(if focused { p.accent } else { p.divider_on(p.content) })
         .child(header)
         .child(
             div().relative().flex().flex_col().flex_1().min_h_0().child(bar).child(
@@ -462,6 +464,8 @@ fn preview_table(
         )
 }
 
+/// The least contrast of the names a rename leaves alone.
+const QUIET_CONTRAST: f32 = 4.5;
 /// Room between a cell's text and the column borders.
 const CELL_PAD: f32 = 6.0;
 
@@ -563,6 +567,7 @@ fn preview_rows(
     let focused = dialog.table_focus().is_focused(window);
     let selected_bg = if focused { mix(p.content, p.accent, 0.22) } else { mix(p.content, p.text, 0.10) };
     let hover_bg = mix(p.content, p.text, 0.05);
+    let quiet = p.text_tertiary.legible_on(p.content, QUIET_CONTRAST);
     let old_w = Some(widths.width(SizedColumn::OldName));
     let new_w = Some(widths.width(SizedColumn::NewName));
     let editing = dialog.name_edit().map(|e| (e.index(), e.input().clone()));
@@ -573,7 +578,7 @@ fn preview_rows(
             let left_out = r.origin == NameOrigin::LeftOut;
             let by_hand = r.origin == NameOrigin::ByHand;
             let old = cell(("old", ix), old_w, path(r.old.as_str()))
-                .when(left_out, |c| c.text_color(p.text_tertiary))
+                .when(left_out, |c| c.text_color(quiet))
                 .child(marked(r.old.to_string(), &diff.removed, removed));
             let new = cell(("new", ix), new_w, path(&r.new)).when(by_hand, |c| c.italic()).on_mouse_down(
                 MouseButton::Left,
@@ -589,12 +594,9 @@ fn preview_rows(
                     new.text_color(Tone::Error.color(p)).child(r.new.clone()),
                     Some((problem.message(), Tone::Error.color(p))),
                 ),
-                None if left_out => (
-                    new.text_color(p.text_tertiary).child(r.new.clone()),
-                    Some((t("rename.left_out"), p.text_tertiary)),
-                ),
+                None if left_out => (new.text_color(quiet).child(r.new.clone()), Some((t("rename.left_out"), quiet))),
                 None if r.new == r.old.as_str() => (
-                    new.text_color(p.text_tertiary).child(r.new.clone()),
+                    new.text_color(quiet).child(r.new.clone()),
                     by_hand.then(|| (t("rename.by_hand"), p.text_secondary)),
                 ),
                 None => (
@@ -692,7 +694,7 @@ fn footer(dialog: &BatchRename, p: &Palette, cx: &mut Context<BatchRename>) -> D
         primary_button("rename", label, p).on_click(cx.listener(|this, _, _, cx| this.start(cx))).into_any_element()
     } else {
         crate::widgets::controls::disabled_button("rename", label, p)
-            .font_weight(FontWeight::MEDIUM)
+            .font_weight(p.look.sizes().titles.default_button)
             .tooltip(Tooltip::text(t("rename.no_name_changes_yet")))
             .into_any_element()
     };
