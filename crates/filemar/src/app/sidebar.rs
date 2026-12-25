@@ -23,6 +23,7 @@ use filemar_i18n::t;
 use filemar_ui_base::color::RgbExt;
 use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::place_label::PlaceLabel as _;
+use filemar_ui_base::surface::{Ground, Pick, Role, Surfaced as _};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, Context, CursorStyle, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
@@ -133,9 +134,8 @@ impl NavPane {
             .flex_none()
             .w(px(self.sidebar_width()))
             .h_full()
-            .bg(p.content)
             .border_r_1()
-            .border_color(p.divider)
+            .surface(Role::Panel(Ground::Content), p)
             .text_size(px(m::FONT_BODY * zoom))
             .child(list)
             .child(crate::widgets::wheel_zoom::ctrl_wheel(move |step, _, cx| {
@@ -358,7 +358,7 @@ fn side_row(
         Some(place) => SideAction::GoNewTab(place.clone()),
         None => row.open_action(),
     };
-    let fill = if current { Some(mix(p.content, p.accent, 0.18)) } else { None };
+    let role = Role::Row(Ground::Content, Pick::of(current));
     // A file drag over the entry drops into that folder (not into a virtual folder or an unreachable location).
     let drop_folder = at.filter(|place| !row.state.unreachable && !place.is_virtual());
     let file = row.is_file();
@@ -375,9 +375,7 @@ fn side_row(
         .my(px(1.0))
         .pl(px(2.0 + row.indent as f32 * m::SIDEBAR_INDENT * zoom))
         .pr(px(6.0))
-        .rounded(px(m::RADIUS_CONTROL as f32))
-        .when_some(fill, |d, f| d.bg(f))
-        .when(!current, |d| d.hover(|s| s.bg(mix(p.content, p.text, 0.08))))
+        .map(|d| if current { d.surface(role, p) } else { d.hovering(role, p) })
         .when(focused, |d| d.border_1().border_color(p.accent))
         // No path tooltip over an open context menu.
         .when(!wcx.read.popup_open() && !renaming, |d| d.tooltip(Tooltip::text(tip)))
@@ -426,8 +424,8 @@ fn expander(pane: &NavPane, row: &Row, index: usize, zoom: f32, p: &Palette, cx:
     let Some(folder) = row.local_folder().filter(|_| pane.expandable(row)) else { return slot.into_any_element() };
     let open = pane.sidebar.tree().is_expanded(row.section, folder);
     let (section, path) = (row.section, folder.clone());
-    slot.rounded(px(3.0))
-        .hover(|s| s.bg(mix(p.content, p.text, 0.12)))
+    slot.hovering(Role::RowButton(Ground::Content), p)
+        .rounded(px(3.0))
         .child(glyphs::glyph(if open { Glyph::Down } else { Glyph::Right }, 9.0 * zoom, p.text_secondary))
         .on_click(cx.listener(move |root, _, window, cx| {
             cx.stop_propagation();

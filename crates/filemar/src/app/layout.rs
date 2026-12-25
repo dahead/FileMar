@@ -24,6 +24,7 @@ use filemar_core::keys::Key;
 use filemar_core::toolbar::ToolbarGroup;
 use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::notice::Notice;
+use filemar_ui_base::surface::{Ground, Role, Surfaced as _};
 use filemar_ui_base::theme::{self, metrics as m};
 use gpui::{
     Context, DragMoveEvent, ExternalPaths, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
@@ -115,7 +116,7 @@ impl Render for Root {
             .size_full()
             .flex()
             .flex_col()
-            .bg(p.window)
+            .surface(Role::Window, p)
             .text_color(p.text)
             .text_size(px(m::FONT_BODY))
             .when_some(self.bars.frame().font(), |d, font| d.font_family(font));
@@ -151,7 +152,7 @@ impl Render for Root {
             .flex_1()
             .min_w_0()
             .h_full()
-            .bg(p.content)
+            .surface(Role::Panel(Ground::Content), p)
             .child(content)
             .children(self.workspace.split.edge_preview(p))
             .children(self.with_part(shelf::at, window, cx, |s, wcx| s.drop_zone(p, wcx.window, wcx.cx)))

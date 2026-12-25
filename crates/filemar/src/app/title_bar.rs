@@ -14,10 +14,11 @@ use crate::tabs::geometry::Strip;
 use crate::widgets::Tooltip;
 use filemar_i18n::t;
 use filemar_platform::CaptionButtons;
-use filemar_ui_base::theme::{Palette, metrics as m, mix};
+use filemar_ui_base::surface::{Ground, Role, Surfaced as _};
+use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
-    ParentElement as _, Rgba, StatefulInteractiveElement as _, Styled as _, Window, WindowControlArea, div,
+    ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, WindowControlArea, div,
     prelude::FluentBuilder as _, px,
 };
 
@@ -64,7 +65,7 @@ impl Frame {
             .justify_end()
             .w_full()
             .h(px(m::TITLE_BAR_HEIGHT))
-            .bg(p.window)
+            .surface(Role::Bar(Ground::Window), p)
             .when(caption_area, |d| d.window_control_area(WindowControlArea::Drag))
             .on_mouse_down(
                 MouseButton::Left,
@@ -105,13 +106,7 @@ impl Frame {
     ) -> impl IntoElement {
         let close = caption == Caption::Close;
         let hovered = self.caption_hovered(caption);
-        let red = filemar_ui_base::color::SIGNAL_RED;
-        // Windows 11: neutral overlay on hover, red for close; pressed is a little dimmer.
-        let (hover_fill, press_fill) = if close {
-            (red, Rgba { a: 0.85, ..red })
-        } else {
-            (mix(p.window, p.text, 0.10), mix(p.window, p.text, 0.06))
-        };
+        let role = if close { Role::CloseWindow } else { Role::QuietButton(Ground::Window) };
         let glyph_color = if close && hovered { gpui::white().into() } else { p.text };
         let (glyph, area, tip) = match caption {
             Caption::Minimize => (Glyph::Minimize, WindowControlArea::Min, t("window.minimize").to_owned()),
@@ -134,8 +129,9 @@ impl Frame {
             .w(px(m::CAPTION_BUTTON_WIDTH))
             .h_full()
             .window_control_area(area)
-            .hover(|s| s.bg(hover_fill))
-            .active(|s| s.bg(press_fill))
+            .pressable(role, p)
+            // The buttons fill the bar up to its corner.
+            .rounded_none()
             .tooltip(Tooltip::text(tip))
             .on_hover(cx.listener(move |root, over: &bool, window, cx| {
                 let now = if *over { Some(caption) } else { None };

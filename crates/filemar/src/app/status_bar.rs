@@ -15,6 +15,7 @@ use crate::update::Updater;
 use crate::widgets::Tooltip;
 use filemar_core::settings::ModeId;
 use filemar_i18n::{t, tf};
+use filemar_ui_base::surface::{Ground, Role, Surfaced as _};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, App, Div, Entity, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Stateful,
@@ -67,9 +68,8 @@ impl StatusBar {
             .h(px(m::STATUS_BAR_HEIGHT))
             .px(px(12.0))
             .gap(px(16.0))
-            .bg(p.layer)
             .border_t_1()
-            .border_color(p.divider)
+            .surface(Role::Bar(Ground::Layer), p)
             .text_size(px(m::FONT_SMALL))
             .text_color(p.text_secondary)
             .on_mouse_down(MouseButton::Right, wcx.cx.listener(|_, _, _, _| {}))

@@ -17,7 +17,8 @@ use filemar_core::keys::Key;
 use filemar_core::toolbar::ToolbarGroup;
 use filemar_i18n::t;
 use filemar_ui_base::keys::AsKeystroke;
-use filemar_ui_base::theme::{Palette, metrics as m, mix};
+use filemar_ui_base::surface::{Entry, Ground, Latch, Role, Surfaced as _};
+use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, ClickEvent, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, div, point, prelude::FluentBuilder as _, px,
@@ -39,8 +40,6 @@ impl SearchUi {
         let subfolders_on = scope.subfolders();
         let input = self.search_box_input(&text, scope, saved, cx);
         let focused = input.read(cx).is_focused(window);
-        let hover = mix(p.content, p.text, 0.07);
-        let pressed = mix(p.content, p.text, 0.12);
         let scope_button = div()
             .id("find_scope")
             .flex()
@@ -51,9 +50,7 @@ impl SearchUi {
             .w(px(34.0))
             .h(px(m::CONTROL_HEIGHT - 6.0))
             .ml(px(2.0))
-            .rounded(px(m::RADIUS_CONTROL as f32))
-            .hover(move |s| s.bg(hover))
-            .active(move |s| s.bg(pressed))
+            .pressable(Role::SideButton(Ground::Content), p)
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(find::magnifier(p.text_secondary));
         // In a saved search's view the box only filters: no scopes to choose from.
@@ -78,10 +75,7 @@ impl SearchUi {
             .justify_center()
             .size(px(24.0))
             .mr(px(2.0))
-            .rounded(px(m::RADIUS_CONTROL as f32))
-            .when(subfolders_on, |d| d.bg(mix(p.content, p.accent, 0.25)))
-            .hover(move |s| s.bg(hover))
-            .active(move |s| s.bg(pressed))
+            .pressable(Role::Toggle(Ground::Content, Latch::of(subfolders_on)), p)
             .tooltip(Tooltip::text(if subfolders_on { t("find.subfolders_on") } else { t("find.subfolders_off") }))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(move |_, _, _, cx| {
@@ -97,9 +91,7 @@ impl SearchUi {
                 .justify_center()
                 .size(px(24.0))
                 .mr(px(2.0))
-                .rounded(px(m::RADIUS_CONTROL as f32))
-                .hover(move |s| s.bg(hover))
-                .active(move |s| s.bg(pressed))
+                .pressable(Role::SideButton(Ground::Content), p)
                 .tooltip(Tooltip::text(format!("{}  {}", t("find.clear"), Key::Escape.label())))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(cx.listener(move |_, _, _, cx| {
@@ -113,10 +105,8 @@ impl SearchUi {
             .items_center()
             .w_full()
             .h(px(m::CONTROL_HEIGHT))
-            .rounded(px(m::RADIUS_CONTROL as f32))
-            .bg(p.content)
             .border_1()
-            .border_color(if focused { p.accent } else { p.divider })
+            .surface(Role::BarField(Entry::focused(focused)), p)
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(|root, _, window, cx| {
                 root.with_part(search_ui::at, window, cx, |s, wcx| s.focus_search_box(wcx.window, wcx.cx))

@@ -9,8 +9,9 @@ use filemar_core::settings::ColumnId;
 use filemar_fs::listing::SortDirection;
 use filemar_i18n::t;
 use filemar_ui_base::geom::{Rect, V2, v2};
+use filemar_ui_base::surface::{Role, State};
 use filemar_ui_base::text::{Align, Painter, Size};
-use filemar_ui_base::theme::{Palette, metrics as m, mix};
+use filemar_ui_base::theme::{Palette, metrics as m};
 
 /// A shown column: its description, its offset from the left content edge and its width.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -156,14 +157,14 @@ pub(super) fn paint(h: &mut Header, core: &ListCore, painter: &mut Painter, bar:
     painter.clipped(bar, |pt| {
         for &ShownColumn { column: c, spec, x, width: w } in &h.cols {
             let rect = Rect::from_min_size(v2(left + x, bar.top()), v2(w, m::LIST_HEADER_HEIGHT));
-            let fill = if held == Some(c) {
-                Some(mix(p.content, p.text, 0.10))
+            let state = if held == Some(c) {
+                State::Pressed
             } else if hover == Some(c) {
-                Some(mix(p.content, p.text, 0.05))
+                State::Hovered
             } else {
-                None
+                State::Rest
             };
-            if let Some(fill) = fill {
+            if let Some(fill) = p.surface(Role::ColumnHead, state).fill() {
                 pt.rect(rect.shrink2(v2(1.0, 2.0)), m::RADIUS_CONTROL as f32, fill);
             }
             // The sort chevron stays at the cell's right edge while the column is resized; the label ends before it.

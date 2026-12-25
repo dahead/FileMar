@@ -25,6 +25,7 @@ use crate::window_list::{GroupCmd, OtherWindow, Windows};
 use filemar_ui_base::anim;
 use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::place_label::PlaceLabel as _;
+use filemar_ui_base::surface::{Ground, Role, Surfaced as _};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, App, Context, DragMoveEvent, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
@@ -348,7 +349,7 @@ fn tab_element(
             .absolute()
             .right(px(0.0))
             .top(px((h - m::TAB_CLOSE_SIZE) / 2.0))
-            .hover(|s| s.bg(filemar_ui_base::theme::mix(p.layer, p.text, 0.14)))
+            .hovering(Role::RowButton(Ground::Layer), p)
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(move |root, _, window, cx| {
                 root.with_part(workspace::at, window, cx, |w, wcx| close_by_pointer(w, id, wcx))

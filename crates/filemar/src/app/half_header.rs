@@ -8,6 +8,7 @@ use crate::list::Scope;
 use crate::tabs::Tabs;
 use crate::widgets::Tooltip;
 use filemar_i18n::t;
+use filemar_ui_base::surface::{Ground, Latch, Role, Surfaced as _};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     Context, Div, InteractiveElement as _, MouseButton, ParentElement as _, StatefulInteractiveElement as _,
@@ -48,9 +49,8 @@ pub(super) fn half_header(
         .w_full()
         .h(px(m::HALF_HEADER_HEIGHT))
         .px(px(10.0))
-        .bg(if focused { p.layer } else { p.window })
         .border_b_1()
-        .border_color(p.divider)
+        .surface(Role::Bar(if focused { Ground::Layer } else { Ground::Window }), p)
         .text_size(px(m::FONT_SMALL))
         .text_color(text)
         .child(
@@ -71,8 +71,8 @@ pub(super) fn half_header(
                 .h(px(m::HALF_HEADER_HEIGHT - 6.0))
                 .pl(px(8.0))
                 .pr(px(2.0))
+                .surface(Role::Toggle(Ground::Layer, Latch::On), p)
                 .rounded_full()
-                .bg(tint)
                 .text_color(p.text)
                 .child(div().max_w(px(220.0)).truncate().child(label))
                 .child(

@@ -26,11 +26,11 @@ use filemar_core::settings::ColumnId;
 use filemar_core::step::Step;
 use filemar_platform::MenuBarPlace;
 use filemar_ui_base::keys::Pressed;
-use filemar_ui_base::theme::{Palette, metrics as m, mix};
+use filemar_ui_base::surface::{Ground, Pick, Role, Surfaced as _};
+use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, App, Context, Entity, InteractiveElement as _, IntoElement, KeyDownEvent, Modifiers, MouseButton,
-    ParentElement as _, Pixels, StatefulInteractiveElement as _, Styled as _, Subscription, Window, div,
-    prelude::FluentBuilder as _, px,
+    ParentElement as _, Pixels, StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, px,
 };
 use gpui_popup::Layer;
 use gpui_popup_menu::{Direction, MenuEntry, MenuEvent, PopupMenu};
@@ -108,7 +108,13 @@ impl MenuBarState {
 
     /// The bar with its titles and the open menu under its title.
     fn bar(&self, p: &Palette, window: &Window, cx: &mut Context<Root>) -> impl IntoElement {
-        let mut bar = div().flex().flex_none().items_center().h(px(m::MENU_BAR_HEIGHT)).px(px(4.0)).bg(p.layer);
+        let mut bar = div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .h(px(m::MENU_BAR_HEIGHT))
+            .px(px(4.0))
+            .surface(Role::Bar(Ground::Layer), p);
         for menu in bar_menus() {
             let open = self.menu.as_ref().filter(|(m, _, _)| *m == menu).map(|(_, e, _)| e.clone());
             let is_open = open.is_some() || self.keyboard == Some(menu);
@@ -120,9 +126,7 @@ impl MenuBarState {
                     .items_center()
                     .h(px(m::MENU_BAR_HEIGHT - 4.0))
                     .px(px(10.0))
-                    .rounded(px(m::RADIUS_CONTROL as f32))
-                    .when(is_open, |d| d.bg(mix(p.layer, p.text, 0.08)))
-                    .hover(|s| s.bg(mix(p.layer, p.text, 0.06)))
+                    .hovering(Role::Row(Ground::Layer, Pick::mark(is_open)), p)
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |root, _, window, cx| {

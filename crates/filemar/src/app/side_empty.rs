@@ -6,7 +6,8 @@ use crate::commands::{Cmd, Command};
 use crate::glyphs::{self, Glyph};
 use crate::sidebar::Section;
 use filemar_i18n::t;
-use filemar_ui_base::theme::{Palette, metrics as m, mix};
+use filemar_ui_base::surface::{Ground, Pick, Role, State};
+use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, div, px,
@@ -50,8 +51,9 @@ pub(super) fn empty_section_row(
             _ => row.into_any_element(),
         };
     };
+    let hovered = p.surface(Role::Row(Ground::Content, Pick::Unpicked), State::Hovered);
     row.cursor_pointer()
-        .hover(|s| s.bg(mix(p.content, p.text, 0.08)).text_color(p.text))
+        .hover(|s| hovered.tint(s).text_color(p.text))
         .child(glyphs::glyph(Glyph::Plus, icon_size, p.text_secondary))
         .child(div().truncate().child(text))
         .on_click(cx.listener(move |root, _, window, cx| root.run_command(cmd, window, cx)))

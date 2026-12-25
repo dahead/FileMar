@@ -9,7 +9,8 @@ use crate::widgets::Tooltip;
 use crate::widgets::drag::DragLabel;
 use filemar_core::settings::TerminalPlacement;
 use filemar_i18n::t;
-use filemar_ui_base::theme::{Palette, metrics as m, mix};
+use filemar_ui_base::surface::{Ground, Latch, Role, Surfaced as _};
+use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, App, AppContext as _, Div, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
     ParentElement as _, Pixels, Point, SharedString, Stateful, StatefulInteractiveElement as _, StyleRefinement,
@@ -118,9 +119,7 @@ fn icon_button(id: impl Into<gpui::ElementId>, p: &Palette, size: f32) -> Statef
         .items_center()
         .justify_center()
         .size(px(size))
-        .rounded(px(m::RADIUS_CONTROL as f32))
-        .hover(|s| s.bg(mix(p.layer, p.text, 0.10)))
-        .active(|s| s.bg(mix(p.layer, p.text, 0.05)))
+        .pressable(Role::QuietButton(Ground::Layer), p)
 }
 
 /// The arrangement glyph: a frame split as `placement` places the terminals.
@@ -175,9 +174,7 @@ fn strip_bar(
                 .h(px(h))
                 .pl(px(m::TAB_PAD))
                 .pr(px(4.0))
-                .rounded(px(m::RADIUS_CONTROL as f32))
-                .when(active, |d| d.bg(p.content))
-                .when(!active, |d| d.hover(|s| s.bg(mix(p.layer, p.text, 0.08))))
+                .hovering(Role::Pill(Latch::of(active)), p)
                 .child(
                     div()
                         .max_w(px(m::TERMINAL_PILL_MAX_TEXT))
@@ -243,9 +240,8 @@ fn strip_bar(
         .gap(px(4.0))
         .h(px(m::TERMINAL_STRIP_HEIGHT))
         .px(px(6.0))
-        .bg(p.layer)
         .border_t_1()
-        .border_color(p.divider)
+        .surface(Role::Bar(Ground::Layer), p)
         .when(focused, |d| d.child(div().absolute().top_0().left_0().right_0().h(px(2.0)).bg(p.accent)))
         .child(pills)
         .child(right)

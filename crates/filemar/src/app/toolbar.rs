@@ -33,6 +33,7 @@ use filemar_fs::compare::CompareMode;
 use filemar_fs::listing::GroupBy;
 use filemar_i18n::tr_mark;
 use filemar_i18n::{t, tf};
+use filemar_ui_base::surface::{Ground, Role, Surfaced as _};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use filemar_view::registry::ModeIcon;
 use gpui::{
@@ -462,7 +463,7 @@ impl Menus {
             .h(px(m::COMMAND_BAR_HEIGHT))
             .px(px(6.0))
             .gap(px(8.0))
-            .bg(p.layer)
+            .surface(Role::Bar(Ground::Layer), p)
             .child(left)
             .children(middle)
             .child(right)
@@ -856,8 +857,7 @@ fn group_edge(
         .justify_center()
         .w(px(13.0))
         .h(px(m::TOOL_BUTTON))
-        .rounded(px(m::RADIUS_CONTROL as f32))
-        .hover(|s| s.bg(filemar_ui_base::theme::mix(p.layer, p.text, 0.09)))
+        .hovering(Role::QuietButton(Ground::Layer), p)
         .tooltip(crate::widgets::Tooltip::text(tip))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(cx.listener(move |_, _, _, cx| {
