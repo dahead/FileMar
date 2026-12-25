@@ -14,11 +14,11 @@ use crate::tabs::geometry::Strip;
 use crate::widgets::Tooltip;
 use filemar_i18n::t;
 use filemar_platform::CaptionButtons;
-use filemar_ui_base::theme::look::{Dress as _, Part, State};
-use filemar_ui_base::theme::{Palette, metrics as m, mix};
+use filemar_ui_base::theme::look::{Dress as _, DressControl as _, Part, State};
+use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
-    ParentElement as _, Rgba, StatefulInteractiveElement as _, Styled as _, Window, WindowControlArea, div,
+    ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, WindowControlArea, div,
     prelude::FluentBuilder as _, px,
 };
 
@@ -106,14 +106,9 @@ impl Frame {
     ) -> impl IntoElement {
         let close = caption == Caption::Close;
         let hovered = self.caption_hovered(caption);
-        let red = filemar_ui_base::color::SIGNAL_RED;
-        // Windows 11: neutral overlay on hover, red for close; pressed is a little dimmer.
-        let (hover_fill, press_fill) = if close {
-            (red, Rgba { a: 0.85, ..red })
-        } else {
-            (mix(p.window, p.text, 0.10), mix(p.window, p.text, 0.06))
-        };
-        let glyph_color = if close && hovered { gpui::white().into() } else { p.text };
+        let form = p.look.sizes().caption;
+        let (part, size) = if close { (Part::CaptionClose, form.close) } else { (Part::CaptionButton, form.button) };
+        let glyph_color = p.surface(part, if hovered { State::Hovered } else { State::Rest }).ink_or(p.text);
         let (glyph, area, tip) = match caption {
             Caption::Minimize => (Glyph::Minimize, WindowControlArea::Min, t("window.minimize").to_owned()),
             Caption::Maximize if maximized => {
@@ -132,13 +127,14 @@ impl Frame {
             .flex_none()
             .items_center()
             .justify_center()
-            .w(px(m::CAPTION_BUTTON_WIDTH))
-            .h_full()
-            // On the center line of the tabs, which start below the window's edge.
-            .pt(px(m::TAB_TOP_GAP))
+            .w(px(size.x))
+            .h(px(size.y))
+            // Where the button is as high as the bar, its glyph is on the center line of the tabs, which start below
+            // the window's edge.
+            .pt(px(2.0 * form.drop))
+            .when(close, |d| d.mr(px(form.end)))
             .window_control_area(area)
-            .hover(|s| s.bg(hover_fill))
-            .active(|s| s.bg(press_fill))
+            .dress_as(part, State::Rest, p)
             .tooltip(Tooltip::text(tip))
             .on_hover(cx.listener(move |root, over: &bool, window, cx| {
                 let now = if *over { Some(caption) } else { None };

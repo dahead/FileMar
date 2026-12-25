@@ -194,40 +194,45 @@ impl<T: Clone + 'static> Slider<T> {
     fn paint_track(&self, p: &Palette) -> impl IntoElement {
         let t = self.stops.fraction();
         let track = self.track.clone();
+        /// Height of the row the knob runs in.
+        const ROW: f32 = 20.0;
         let knob = p.surface(Part::Knob, State::Rest);
+        let form = p.look.sizes().slider;
+        let groove_top = (ROW - form.groove) / 2.0;
         div()
             .relative()
             .flex_none()
             .w(px(self.width))
-            .h(px(20.0))
+            .h(px(ROW))
             .child(canvas(move |bounds, _, _| track.set(bounds), |_, _, _, _| {}).absolute().size_full())
             .child(
                 div()
                     .absolute()
                     .left_0()
-                    .top(px(8.0))
+                    .top(px(groove_top))
                     .w_full()
-                    .h(px(4.0))
-                    .rounded(px(2.0))
+                    .h(px(form.groove))
+                    .rounded(px(form.groove / 2.0))
                     .dress(&p.surface(Part::Groove, State::Rest)),
             )
             .child(
                 div()
                     .absolute()
                     .left_0()
-                    .top(px(8.0))
+                    .top(px(groove_top))
                     .w(px(self.width * t))
-                    .h(px(4.0))
-                    .rounded(px(2.0))
+                    .h(px(form.groove))
+                    .rounded(px(form.groove / 2.0))
                     .dress(&p.surface(Part::GrooveFilled, State::Rest)),
             )
             .child(
                 div()
                     .absolute()
-                    .top(px(0.0))
-                    .left(px(self.width * t - 10.0))
-                    .size(px(20.0))
-                    .rounded(px(10.0))
+                    .top(px((ROW - form.knob.y) / 2.0))
+                    .left(px(self.width * t - form.knob.x / 2.0))
+                    .w(px(form.knob.x))
+                    .h(px(form.knob.y))
+                    .rounded(px(form.knob.y / 2.0))
                     .border_1()
                     .dress(&knob)
                     .flex()
@@ -266,7 +271,7 @@ impl<T: Clone + 'static> Render for Slider<T> {
             .gap(px(12.0))
             .h(px(m::CONTROL_HEIGHT))
             .px(px(10.0))
-            .rounded(px(m::RADIUS_CONTROL as f32))
+            .rounded(px(p.control_radius()))
             .border_1()
             .border_color(if focused { mix(p.accent, p.content, 0.4) } else { gpui::transparent_black().into() })
             .child(self.paint_track(p))

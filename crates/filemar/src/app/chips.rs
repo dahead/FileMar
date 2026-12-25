@@ -174,7 +174,7 @@ fn chip_element(
                     .items_center()
                     .justify_center()
                     .size(px(m::CHIP_HEIGHT - 6.0))
-                    .rounded(px(m::RADIUS_CONTROL as f32))
+                    .rounded(px(p.control_radius()))
                     .hover(move |s| s.bg(hover))
                     .tooltip(Tooltip::text(chip.remove_tip()))
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())

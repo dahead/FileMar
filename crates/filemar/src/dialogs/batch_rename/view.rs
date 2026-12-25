@@ -78,7 +78,7 @@ impl Render for BatchRename {
             .items_center()
             .gap(px(12.0))
             .mb(px(10.0))
-            .mr(px(2.0 * m::DIALOG_CLOSE_BUTTON + 8.0))
+            .mr(px(p.look.sizes().dialog.close.x + p.look.sizes().dialog.close.y + 8.0))
             .child(title)
             .child(preset_menu(self, p, cx));
         frame
@@ -439,7 +439,7 @@ fn preview_table(
         .min_h(px(3.0 * m::LIST_ITEM_HEIGHT))
         .mt(px(10.0))
         .p(px(6.0))
-        .rounded(px(m::RADIUS_CONTROL as f32))
+        .rounded(px(p.control_radius()))
         .bg(p.content)
         .border_1()
         .border_color(if focused { p.accent } else { p.content })
@@ -637,7 +637,7 @@ fn preview_rows(
                 .w_full()
                 .items_center()
                 .h(px(m::LIST_ITEM_HEIGHT))
-                .rounded(px(m::RADIUS_CONTROL as f32))
+                .rounded(px(p.control_radius()))
                 .map(|d| if dialog.selected() == Some(ix) { d.bg(selected_bg) } else { d.hover(|s| s.bg(hover_bg)) })
                 .on_mouse_down(
                     MouseButton::Left,
@@ -669,7 +669,7 @@ fn name_field(input: &gpui::Entity<TextInput>, width: Option<f32>, p: &Palette) 
                 .items_center()
                 .h(px(m::LIST_ITEM_HEIGHT - 2.0))
                 .px(px(CELL_PAD - 3.0))
-                .rounded(px(m::RADIUS_CONTROL as f32))
+                .rounded(px(p.control_radius()))
                 .bg(p.content)
                 .border_1()
                 .border_color(p.accent)

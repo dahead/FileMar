@@ -469,7 +469,7 @@ impl Menus {
             .line_height(px(m::LINE_LABEL))
             .px(px(8.0))
             .gap(px(8.0))
-            .dress(&p.surface(Part::Bar, State::Rest))
+            .dress(&p.surface(Part::CommandBar, State::Rest))
             .child(left)
             .children(middle)
             .child(right)
@@ -712,8 +712,7 @@ fn custom_button(
 
 /// `button` with the ring that marks the command bar's button the keys act on.
 fn focus_ring(button: AnyElement, p: &Palette) -> AnyElement {
-    let ring =
-        div().absolute().inset_0().rounded(px(m::RADIUS_CONTROL as f32)).border_2().border_color(p.look.focus_line(p));
+    let ring = div().absolute().inset_0().rounded(px(p.control_radius())).border_2().border_color(p.look.focus_line(p));
     div().relative().flex_none().child(button).child(ring).into_any_element()
 }
 
@@ -870,7 +869,7 @@ fn group_edge(
         .justify_center()
         .w(px(13.0))
         .h(px(m::TOOL_BUTTON))
-        .rounded(px(m::RADIUS_CONTROL as f32))
+        .rounded(px(p.control_radius()))
         .hover(|s| s.bg(filemar_ui_base::theme::mix(p.layer, p.text, 0.09)))
         .tooltip(crate::widgets::Tooltip::text(tip))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())

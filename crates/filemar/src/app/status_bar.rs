@@ -50,7 +50,7 @@ impl StatusBar {
             let row = if inputs.row > 0.0 {
                 inputs.row
             } else {
-                f32::from(wcx.window.viewport_size().width) - inputs.sidebar
+                f32::from(wcx.window.viewport_size().width) - 2.0 * super::frame::margin(p, wcx.window) - inputs.sidebar
             };
             inputs.sidebar + row * tabs.splits().ratio(tabs.strip().tabs(), first).get()
         });
@@ -187,7 +187,7 @@ impl StatusBar {
             .id("update_status")
             .flex_none()
             .px(px(6.0))
-            .rounded(px(m::RADIUS_CONTROL as f32))
+            .rounded(px(p.control_radius()))
             .text_color(p.accent)
             .cursor_pointer()
             .hover(|s| s.underline())

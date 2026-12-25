@@ -196,7 +196,7 @@ impl ShelfView {
                 .items_center()
                 .justify_center()
                 .size(px(22.0))
-                .rounded(px(m::RADIUS_CONTROL as f32))
+                .rounded(px(p.control_radius()))
                 .text_color(p.text_secondary)
                 .opacity(0.0)
                 .group_hover("shelf-row", |s| s.opacity(1.0))
@@ -221,7 +221,7 @@ impl ShelfView {
             .mx(px(4.0))
             .pl(px(m::SHELF_PAD + 2.0))
             .pr(px(4.0))
-            .rounded(px(m::RADIUS_CONTROL as f32))
+            .rounded(px(p.control_radius()))
             .hover(move |s| s.bg(hover))
             .tooltip(Tooltip::text(tip))
             .when(!missing, |d| {

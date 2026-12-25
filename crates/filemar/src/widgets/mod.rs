@@ -47,10 +47,10 @@ pub(crate) fn text_field(input: &Entity<TextInput>, p: &Palette, window: &Window
         .items_center()
         .h(px(m::CONTROL_HEIGHT))
         .px(px(10.0))
-        .rounded(px(m::RADIUS_CONTROL as f32))
+        .rounded(px(p.control_radius()))
         .border_1()
         .dress(&p.surface(Part::Field, if focused { State::Focused } else { State::Rest }))
-        .when(focused, |d| d.border_b_2())
+        .when(focused, |d| d.border_b(px(p.look.sizes().focused_foot)))
         .child(input.clone())
 }
 
@@ -81,7 +81,7 @@ pub(crate) fn primary_button(id: impl Into<ElementId>, label: impl Into<SharedSt
 
 /// The corners of the push button `part`.
 fn push_radius(part: Part, p: &Palette) -> f32 {
-    p.surface(part, State::Rest).radius_in(p.look.sizes().push_button, m::RADIUS_CONTROL as f32)
+    p.surface(part, State::Rest).radius_in(p.look.sizes().push_button, p.control_radius())
 }
 
 /// Shape and frame shared by the push buttons (GPUI allows one hover and one active style per element).
@@ -95,7 +95,7 @@ fn button_base(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Pal
         .h(px(p.look.sizes().push_button))
         .min_w(px(96.0))
         .px(px(12.0))
-        .rounded(px(m::RADIUS_CONTROL as f32))
+        .rounded(px(p.control_radius()))
         .border_1()
         .child(label.into())
 }
@@ -125,7 +125,7 @@ pub(crate) fn check_box(state: CheckState, p: &Palette) -> Div {
         .items_center()
         .justify_center()
         .size(px(18.0))
-        .rounded(px(m::RADIUS_CONTROL as f32))
+        .rounded(px(p.control_radius()))
         .border_1()
         .dress(&skin)
         .when_some(mark, |d, mark| {
@@ -214,7 +214,7 @@ impl Render for Tooltip {
         div()
             .px(px(8.0))
             .py(px(4.0))
-            .rounded(px(m::RADIUS_CONTROL as f32))
+            .rounded(px(p.control_radius()))
             .border_1()
             .dress(&p.surface(Part::Popup, State::Rest))
             .text_color(p.text)

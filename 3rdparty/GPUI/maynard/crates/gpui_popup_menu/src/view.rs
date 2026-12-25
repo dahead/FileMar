@@ -9,7 +9,7 @@ use super::entry::{
 use super::host::{MenuColors, MenuHost, MenuMetrics, host};
 use super::popup::{OpenSubmenu, PopupMenu};
 use gpui::{
-    AnyElement, App, Context, Div, FontWeight, Half as _, Hsla, InteractiveElement as _,
+    AnyElement, App, BoxShadow, Context, Div, FontWeight, Half as _, Hsla, InteractiveElement as _,
     IntoElement, MouseButton, ParentElement as _, Pixels, Render, SharedString,
     StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
@@ -85,7 +85,7 @@ impl Render for PopupMenu {
         let host = host(cx);
         let look = Look {
             colors: host.colors(window, cx),
-            metrics: host.metrics(),
+            metrics: host.metrics(window, cx),
             host: host.as_ref(),
             columns: Columns::of(&self.entries),
         };
@@ -304,7 +304,7 @@ impl PopupMenu {
                         .h_full()
                         .px(px(4.))
                         .rounded(metrics.row_radius)
-                        .when(highlighted, |d| d.bg(colors.highlight))
+                        .when(highlighted, |d| highlight(d, colors))
                         .text_color(color)
                         .text_size(metrics.small_text_size)
                         .whitespace_nowrap()
@@ -436,7 +436,7 @@ impl RowLook {
                         .bg(colors.accent),
                 )
             })
-            .when(highlighted && enabled, |d| d.bg(colors.highlight))
+            .when(highlighted && enabled, |d| highlight(d, colors))
             .text_color(color)
             .when(columns.checks, |d| {
                 d.child(
@@ -480,6 +480,19 @@ impl RowLook {
                     .text_color(on_highlight.unwrap_or(colors.secondary_text))
                     .child(hint)
             }))
+    }
+}
+
+/// `row` highlighted: its ground, and the line around it, which takes no room.
+fn highlight<E: gpui::Styled>(row: E, colors: MenuColors) -> E {
+    let row = row.bg(colors.highlight);
+    match colors.highlight_border {
+        Some(line) => row.shadow(vec![
+            BoxShadow::new(px(0.), px(0.), line)
+                .spread_radius(BORDER)
+                .inset(),
+        ]),
+        None => row,
     }
 }
 

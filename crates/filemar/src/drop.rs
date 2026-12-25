@@ -725,7 +725,7 @@ impl Render for DragBadge {
             div()
                 .px(px(8.0))
                 .py(px(4.0))
-                .rounded(px(m::RADIUS_CONTROL as f32))
+                .rounded(px(p.control_radius()))
                 .border_1()
                 .dress(&p.surface(Part::Popup, State::Rest))
                 .text_size(px(m::FONT_SMALL))

@@ -384,7 +384,7 @@ fn side_row(
         .my(px(1.0))
         .pl(px(6.0 + row.indent as f32 * m::SIDEBAR_INDENT * zoom))
         .pr(px(6.0))
-        .rounded(px(m::RADIUS_CONTROL as f32))
+        .rounded(px(p.control_radius()))
         .dress_as(Part::SideEntry, State::toggle(current, true), p)
         .when(focused, |d| d.border_1().border_color(p.accent))
         // No path tooltip over an open context menu.

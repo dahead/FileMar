@@ -6,8 +6,8 @@
 //! `FocusTrap`). Every dialog has a close button (X) in its top right corner that does what Esc does.
 
 use crate::glyphs::{Glyph, glyph};
-use filemar_ui_base::theme::look::{Dress as _, Part, State};
-use filemar_ui_base::theme::{Palette, metrics as m, mix};
+use filemar_ui_base::theme::look::{Dress as _, DressControl as _, Part, State};
+use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, AnyView, App, Div, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Rgba,
     StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -29,7 +29,7 @@ pub(crate) fn dialog_frame(width: f32, p: &Palette) -> Div {
         .w(px(width))
         .max_w_full()
         .p(px(m::DIALOG_PADDING as f32))
-        .rounded(px(m::RADIUS_OVERLAY as f32))
+        .rounded(px(p.overlay_radius()))
         .border_1()
         .dress(&p.surface(Part::Dialog, State::Rest))
         .text_color(p.text)
@@ -89,22 +89,21 @@ pub(crate) fn overlay(
 /// The X in the dialog's top right corner, wholly inside the frame's padding: clear of the title, the content and a
 /// scroll bar at the content's right edge.
 fn close_button(p: &Palette, on_close: impl Fn(&mut Window, &mut App) + 'static) -> impl IntoElement {
-    let size = m::DIALOG_CLOSE_BUTTON;
-    let hover = mix(p.popup, p.text, 0.08);
-    let pressed = mix(p.popup, p.text, 0.14);
+    let form = p.look.sizes().dialog;
+    let ink = p.surface(Part::DialogClose, State::Rest).ink_or(p.text_secondary);
     div()
         .id("modal-close")
         .absolute()
-        .top(px(m::DIALOG_CLOSE_INSET))
-        .right(px(m::DIALOG_CLOSE_INSET))
-        .size(px(size))
+        .top(px(form.inset.y))
+        .right(px(form.inset.x))
+        .w(px(form.close.x))
+        .h(px(form.close.y))
         .flex()
         .items_center()
         .justify_center()
-        .rounded(px(m::RADIUS_CONTROL as f32))
-        .hover(move |s| s.bg(hover))
-        .active(move |s| s.bg(pressed))
-        .child(glyph(Glyph::Close, size, p.text_secondary))
+        .rounded(px(p.control_radius()))
+        .dress_as(Part::DialogClose, State::Rest, p)
+        .child(glyph(Glyph::Close, form.close.y, ink))
         .tooltip(super::Tooltip::text(format!(
             "{}  {}",
             filemar_i18n::t("common.close"),

@@ -52,7 +52,7 @@ impl Render for DragLabel {
         div()
             .px(px(m::SETTINGS_SPACE_M))
             .py(px(m::SETTINGS_SPACE_S))
-            .rounded(px(m::RADIUS_CONTROL as f32))
+            .rounded(px(p.control_radius()))
             .border_1()
             .dress(&p.surface(Part::Popup, State::Rest))
             .text_color(p.text)

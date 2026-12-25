@@ -112,7 +112,8 @@ pub(crate) fn maximize_button<V: 'static>(
     cx: &mut Context<V>,
     toggle: fn(&mut V, &mut Context<V>),
 ) -> impl IntoElement {
-    let side = m::DIALOG_CLOSE_BUTTON;
+    let corner = p.look.sizes().dialog;
+    let side = corner.close.y;
     let (hover, pressed) = (mix(p.popup, p.text, 0.08), mix(p.popup, p.text, 0.14));
     let (g, tip) = if dialog.maximized() {
         (Glyph::Restore, t("window.restore_down"))
@@ -122,13 +123,13 @@ pub(crate) fn maximize_button<V: 'static>(
     div()
         .id(id)
         .absolute()
-        .top(px(m::DIALOG_CLOSE_INSET))
-        .right(px(m::DIALOG_CLOSE_INSET + side + 4.0))
+        .top(px(corner.inset.y))
+        .right(px(corner.inset.x + corner.close.x + 4.0))
         .size(px(side))
         .flex()
         .items_center()
         .justify_center()
-        .rounded(px(m::RADIUS_CONTROL as f32))
+        .rounded(px(p.control_radius()))
         .hover(move |s| s.bg(hover))
         .active(move |s| s.bg(pressed))
         .child(glyph(g, side, p.text_secondary))

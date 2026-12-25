@@ -176,14 +176,18 @@ pub(super) fn paint(h: &mut Header, core: &ListCore, painter: &mut Painter, bar:
             let label = pt.shape(t(spec.label), Size::Body, skin.ink_or(p.text_secondary));
             let label_width = f32::from(label.width());
             let (start, end) = (rect.left() + m::CELL_PAD, rect.right() - m::CELL_PAD);
+            let middle = rect.center().y;
             let chevron = 2.0 * m::SORT_ARROW_HALF + m::SORT_ARROW_GAP;
             let (label_end, chevron_at) = match (sorted, p.look.sort_mark()) {
                 (false, _) => (end, None),
+                (true, SortMark::Above) => (end, Some(v2(rect.center().x, rect.top() + m::SORT_ARROW_HALF))),
                 (true, SortMark::AtLabel) if spec.align == Align::Left => {
                     let label_end = (start + label_width).min(end - chevron);
-                    (label_end, Some(label_end + m::SORT_ARROW_GAP + m::SORT_ARROW_HALF))
+                    (label_end, Some(v2(label_end + m::SORT_ARROW_GAP + m::SORT_ARROW_HALF, middle)))
                 }
-                (true, SortMark::AtLabel | SortMark::AtEdge) => (end - chevron, Some(end - m::SORT_ARROW_HALF)),
+                (true, SortMark::AtLabel | SortMark::AtEdge) => {
+                    (end - chevron, Some(v2(end - m::SORT_ARROW_HALF, middle)))
+                }
             };
             let label_start = match spec.align {
                 Align::Left => start,
@@ -194,15 +198,16 @@ pub(super) fn paint(h: &mut Header, core: &ListCore, painter: &mut Painter, bar:
             pt.clipped(text_clip.intersect(bar), |pt| {
                 pt.line(&label, label_start.max(start), rect.center().y, Size::Body)
             });
-            if let Some(x) = chevron_at {
-                sort_arrow(pt, v2(x, rect.center().y), direction, skin.mark_or(p.text_secondary));
+            if let Some(at) = chevron_at {
+                sort_arrow(pt, at, direction, skin.mark_or(p.text_secondary));
             }
             // The last head ends with the list: nothing follows that a line would set it apart from.
             if last == Some(c) {
                 continue;
             }
+            let inset = p.look.sizes().head_line_inset;
             let line =
-                Rect::from_min_max(v2(rect.right() - 1.0, rect.top() + 7.0), v2(rect.right(), rect.bottom() - 7.0));
+                Rect::from_min_max(v2(rect.right() - 1.0, rect.top() + inset), v2(rect.right(), rect.bottom() - inset));
             pt.rect(line, 0.0, skin.border);
         }
         pt.rect(Rect::from_min_max(v2(bar.left(), bar.bottom() - 1.0), bar.max), 0.0, rest.border);
@@ -212,8 +217,8 @@ pub(super) fn paint(h: &mut Header, core: &ListCore, painter: &mut Painter, bar:
             let Some(moved) = h.column(c) else { return };
             let w = moved.width;
             let ghost = Rect::from_min_size(v2(pointer.x - grab, bar.top() + 2.0), v2(w, m::LIST_HEADER_HEIGHT - 4.0));
-            pt.rect(ghost, m::RADIUS_CONTROL as f32, filemar_ui_base::text::faded(p.popup, 0.92));
-            pt.stroke(ghost, m::RADIUS_CONTROL as f32, 1.0, p.divider);
+            pt.rect(ghost, p.control_radius(), filemar_ui_base::text::faded(p.popup, 0.92));
+            pt.stroke(ghost, p.control_radius(), 1.0, p.divider);
             pt.text(
                 v2(ghost.left() + m::CELL_PAD, ghost.center().y),
                 Align::Left,

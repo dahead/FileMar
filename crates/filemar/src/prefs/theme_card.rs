@@ -54,7 +54,7 @@ fn preview(pal: &Palette, offset: f32) -> Div {
 
 pub(super) fn theme_card(th: Theme, name: &str, selected: bool, p: &Palette, cx: &gpui::App) -> Stateful<Div> {
     let (w, h) = (m::THEME_CARD_WIDTH, m::THEME_CARD_HEIGHT);
-    let picture = div().relative().w(px(w)).h(px(h)).rounded(px(m::RADIUS_CONTROL as f32)).overflow_hidden();
+    let picture = div().relative().w(px(w)).h(px(h)).rounded(px(p.control_radius())).overflow_hidden();
     let picture = match theme::palettes::of(th, cx) {
         Some(pal) => picture.child(preview(pal, 0.0)),
         None => picture
@@ -88,12 +88,12 @@ pub(super) fn theme_card(th: Theme, name: &str, selected: bool, p: &Palette, cx:
         .gap(px(m::SETTINGS_SPACE_S))
         .child(
             div()
-                .rounded(px(m::RADIUS_CONTROL as f32 + 2.0))
+                .rounded(px(p.control_radius() + 2.0))
                 .border_2()
                 .border_color(if selected { border } else { gpui::transparent_black().into() })
                 .child(
                     div()
-                        .rounded(px(m::RADIUS_CONTROL as f32))
+                        .rounded(px(p.control_radius()))
                         .border_1()
                         .border_color(border)
                         .when(!selected, |d| d.hover(|s| s.border_color(mix(p.divider, p.text, 0.4))))

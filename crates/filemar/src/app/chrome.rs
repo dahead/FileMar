@@ -32,8 +32,8 @@ impl Root {
                 window,
                 cx,
             )
-            .stage()
-            .is_some()
+            .look
+            .shows_activity()
             {
                 window.refresh();
             }

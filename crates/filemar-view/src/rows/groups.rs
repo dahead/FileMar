@@ -167,7 +167,7 @@ impl GroupHead {
         for (action, button) in self.buttons() {
             let over = hovered == Some(action);
             if over {
-                painter.rect(button, m::RADIUS_CONTROL as f32, mix(p.content, p.text, 0.08));
+                painter.rect(button, p.control_radius(), mix(p.content, p.text, 0.08));
             }
             let color = if over { p.text } else { p.text_secondary };
             match action {

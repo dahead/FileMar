@@ -136,7 +136,7 @@ fn theme(p: &Palette) -> ColorDialogTheme {
         on_accent: p.on_accent(),
         font_size: px(m::FONT_BODY),
         title_size: px(m::FONT_HEADING),
-        radius: px(f32::from(m::RADIUS_CONTROL)),
+        radius: px(p.control_radius()),
     }
 }
 

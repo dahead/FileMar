@@ -188,7 +188,7 @@ impl DiskUsage {
             .relative()
             .w_full()
             .h(px(height))
-            .rounded(px(m::RADIUS_CONTROL as f32))
+            .rounded(px(p.control_radius()))
             .bg(p.layer)
             .on_mouse_move(cx.listener(|this, e: &gpui::MouseMoveEvent, _, cx| {
                 this.pointer = Some(e.position);
@@ -258,7 +258,7 @@ fn tooltip_box(tip: MapTip, at: Point<Pixels>, p: &Palette) -> Div {
         .max_w(px(420.0))
         .px(px(8.0))
         .py(px(4.0))
-        .rounded(px(m::RADIUS_CONTROL as f32))
+        .rounded(px(p.control_radius()))
         .border_1()
         .dress(&p.surface(Part::Popup, State::Rest))
         .text_size(px(m::FONT_SMALL))

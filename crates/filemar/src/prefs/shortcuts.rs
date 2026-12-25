@@ -154,7 +154,7 @@ fn keycap(key: &CommandId, label: Option<&str>, recording: bool, p: &Palette) ->
         .justify_center()
         .w(px(m::KEYCAP_WIDTH))
         .h(px(m::MENU_ITEM_HEIGHT - 2.0))
-        .rounded(px(m::RADIUS_CONTROL as f32))
+        .rounded(px(p.control_radius()))
         .bg(mix(p.layer, p.text, 0.04))
         .border_1()
         .border_color(mix(p.divider, p.text, 0.12))

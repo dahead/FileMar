@@ -28,6 +28,7 @@ impl MenuHost for AppMenus {
             disabled_text: p.disabled_on(p.popup).into(),
             accent: p.accent.into(),
             highlight: highlight.solid_or(p.popup),
+            highlight_border: Some(highlight.border).filter(|line| line.a > 0.0).map(Into::into),
             highlight_text: highlight.ink.map(Into::into),
             current: mix(p.popup, p.text, 0.05).into(),
             button: mix(p.popup, p.text, 0.08).into(),
@@ -35,13 +36,14 @@ impl MenuHost for AppMenus {
         }
     }
 
-    fn metrics(&self) -> MenuMetrics {
+    fn metrics(&self, window: &Window, cx: &App) -> MenuMetrics {
+        let p = theme::palette(theme::chosen(cx), window, cx);
         MenuMetrics {
             row_height: px(m::MENU_ITEM_HEIGHT),
             min_width: px(m::MENU_MIN_WIDTH),
             indent: px(m::MENU_INDENT),
-            radius: px(m::RADIUS_OVERLAY as f32),
-            row_radius: px(m::RADIUS_CONTROL as f32),
+            radius: px(p.overlay_radius()),
+            row_radius: px(p.control_radius()),
             icon_size: px(m::MENU_ICON_SIZE),
             text_size: px(m::FONT_BODY),
             small_text_size: px(m::FONT_SMALL),

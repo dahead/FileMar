@@ -10,7 +10,7 @@ use super::key_context::KeyContext;
 use filemar_core::keys::Key;
 use filemar_core::step::Step;
 use filemar_ui_base::keys::Pressed;
-use filemar_ui_base::theme::{Palette, metrics as m};
+use filemar_ui_base::theme::Palette;
 use gpui::{Div, ElementId, InteractiveElement, KeyDownEvent, Stateful, Window, px};
 use gpui_focus::{FocusRing, FocusTrap, TabDirection};
 
@@ -36,7 +36,7 @@ impl Kind {
 
 /// `inner` (with the element id `id`) as a focusable control of `kind`, ringed in the text color.
 pub(crate) fn control(id: ElementId, inner: Stateful<Div>, kind: Kind, p: &Palette) -> Control {
-    rounded_control(id, inner, kind, m::RADIUS_CONTROL as f32, p)
+    rounded_control(id, inner, kind, p.control_radius(), p)
 }
 
 /// [`control`] whose own corners have `radius`: the ring follows them.

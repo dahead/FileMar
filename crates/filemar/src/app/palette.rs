@@ -315,7 +315,7 @@ impl Render for CommandPalette {
                     .items_center()
                     .h(px(m::MENU_ITEM_HEIGHT))
                     .px(px(8.0))
-                    .rounded(px(m::RADIUS_CONTROL as f32))
+                    .rounded(px(p.control_radius()))
                     .when(selected, |d| d.bg(mix(p.popup, p.accent, 0.25)))
                     .when(!selected, |d| d.hover(|s| s.bg(mix(p.popup, p.text, 0.06))))
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -333,7 +333,7 @@ impl Render for CommandPalette {
             .on_mouse_down_out(cx.listener(|_, _, _, cx| cx.emit(PaletteEvent::Closed)))
             .w(px(WIDTH))
             .p(px(8.0))
-            .rounded(px(m::RADIUS_OVERLAY as f32))
+            .rounded(px(p.overlay_radius()))
             .border_1()
             .dress(&p.surface(Part::Popup, State::Rest))
             .text_color(p.text)

@@ -119,7 +119,7 @@ fn icon_button(id: impl Into<gpui::ElementId>, p: &Palette, size: f32) -> Statef
         .items_center()
         .justify_center()
         .size(px(size))
-        .rounded(px(m::RADIUS_CONTROL as f32))
+        .rounded(px(p.control_radius()))
         .hover(|s| s.bg(mix(p.layer, p.text, 0.10)))
         .active(|s| s.bg(mix(p.layer, p.text, 0.05)))
 }
@@ -176,7 +176,7 @@ fn strip_bar(
                 .h(px(h))
                 .pl(px(m::TAB_PAD))
                 .pr(px(4.0))
-                .rounded(px(m::RADIUS_CONTROL as f32))
+                .rounded(px(p.control_radius()))
                 .dress_as(Part::Pill, State::toggle(active, true), p)
                 .child(
                     div()

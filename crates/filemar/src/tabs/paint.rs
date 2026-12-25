@@ -101,14 +101,7 @@ pub(crate) fn tab(tab: &Tab, look: &TabLook, w: f32, h: f32, p: &Palette, settin
         (None, None) => None,
     };
     let inner = |fill: Rgba| {
-        div()
-            .absolute()
-            .top(px(3.0))
-            .bottom(px(3.0))
-            .left(px(2.0))
-            .right(px(2.0))
-            .rounded(px(m::TAB_RADIUS as f32))
-            .bg(fill)
+        div().absolute().top(px(3.0)).bottom(px(3.0)).left(px(2.0)).right(px(2.0)).rounded(px(p.tab_radius())).bg(fill)
     };
     let mut body = div().relative().flex_none().w(px(w)).h(px(h)).overflow_hidden();
     match look.highlight {
@@ -123,12 +116,18 @@ pub(crate) fn tab(tab: &Tab, look: &TabLook, w: f32, h: f32, p: &Palette, settin
         TabHighlight::Hovered => body = body.child(inner(p.window).dress(&p.surface(Part::Tab, State::Hovered))),
         TabHighlight::None => body = body.children(tint.map(inner)),
     }
+    let strip = p.surface(Part::TabStrip, State::Rest);
     if look.separator {
-        body = body.child(div().absolute().right_0().top(px(h * 0.25)).bottom(px(h * 0.25)).w(px(1.0)).bg(p.divider));
+        body =
+            body.child(div().absolute().right_0().top(px(h * 0.25)).bottom(px(h * 0.25)).w(px(1.0)).bg(strip.border));
     }
-    let line_color = if look.active { p.text } else { p.text_secondary };
+    let line_color = if look.active {
+        p.surface(Part::Tab, State::Chosen).ink_or(p.text)
+    } else {
+        p.surface(Part::Tab, State::Rest).ink_or(p.text_secondary)
+    };
     let icon = match &look.icon {
-        TabIcon::Loading => glyphs::glyph(Glyph::Refresh, m::ICON_SMALL, p.text_secondary).into_any_element(),
+        TabIcon::Loading => glyphs::glyph(Glyph::Refresh, m::ICON_SMALL, line_color).into_any_element(),
         TabIcon::Shell => prompt_icon(line_color).into_any_element(),
         TabIcon::Glyph(glyph) => glyph.element(m::ICON_SMALL, line_color).into_any_element(),
         TabIcon::Folder(Some(icon)) => {
@@ -155,7 +154,7 @@ pub(crate) fn tab(tab: &Tab, look: &TabLook, w: f32, h: f32, p: &Palette, settin
                     .overflow_hidden()
                     .whitespace_nowrap()
                     .text_ellipsis()
-                    .text_color(if look.active { p.text } else { p.text_secondary })
+                    .text_color(line_color)
                     .when(look.active, |d| d.font_weight(gpui::FontWeight::SEMIBOLD))
                     .child(look.title.clone()),
             )
@@ -172,7 +171,7 @@ pub(crate) fn close_button(p: &Palette) -> Div {
         .justify_center()
         .size(px(m::TAB_CLOSE_SIZE))
         .mr(px(m::TAB_PAD - 6.0))
-        .rounded(px(m::RADIUS_CONTROL as f32))
+        .rounded(px(p.control_radius()))
         .child(glyphs::glyph(Glyph::Close, 10.0, p.text_secondary))
 }
 
@@ -183,7 +182,7 @@ pub(crate) fn pair_container(w: f32, h: f32, p: &Palette) -> Div {
         .top(px(2.0))
         .h(px((h - 4.0).max(0.0)))
         .w(px(w))
-        .rounded(px(m::TAB_RADIUS as f32 + 1.0))
+        .rounded(px(p.tab_radius() + 1.0))
         .bg(mix(p.window, p.text, p.brightness.dark_or(0.045, 0.08)))
         .border_1()
         .border_color(p.divider)
@@ -192,7 +191,8 @@ pub(crate) fn pair_container(w: f32, h: f32, p: &Palette) -> Div {
 /// The handle of a split view in a slot `w` wide and `h` high: two panes side by side, the focused one filled when
 /// the pair is shown (`focused`).
 pub(crate) fn pair_handle(w: f32, h: f32, focused: Option<Half>, hovered: bool, p: &Palette) -> Div {
-    let color = if hovered { p.text } else { p.text_secondary };
+    let (rest, over) = (p.surface(Part::StripButton, State::Rest), p.surface(Part::StripButton, State::Hovered));
+    let color = if hovered { over.ink_or(p.text) } else { rest.ink_or(p.text_secondary) };
     let fill = focused.map(|half| match half {
         Half::Left => -1.0,
         Half::Right => 1.0,
@@ -224,7 +224,7 @@ pub(crate) fn chip_width(label_width: Option<f32>) -> f32 {
 }
 
 /// A chip in a slot `w` wide (margins included) and `h` high.
-pub(crate) fn chip(group: &Group, count: usize, hovered: bool, w: f32, h: f32) -> Div {
+pub(crate) fn chip(group: &Group, count: usize, hovered: bool, w: f32, h: f32, p: &Palette) -> Div {
     let base = group.color.to_rgba();
     let fill = if hovered { mix(base, gpui::white().into(), 0.15) } else { base };
     let text = base.text_on();
@@ -237,7 +237,7 @@ pub(crate) fn chip(group: &Group, count: usize, hovered: bool, w: f32, h: f32) -
             .justify_center()
             .w(px(pill_w))
             .h(px(m::GROUP_CHIP_HEIGHT))
-            .rounded_full()
+            .rounded(px(p.look.sizes().radii.pill))
             .bg(fill)
             .text_size(px(m::FONT_SMALL))
             .text_color(text)
@@ -271,7 +271,7 @@ pub(crate) fn bar_button(id: impl Into<ElementId>, p: &Palette) -> Stateful<Div>
         .items_center()
         .justify_center()
         .size(px(m::NEW_TAB_BUTTON))
-        .rounded(px(m::RADIUS_CONTROL as f32))
+        .rounded(px(p.control_radius()))
         .dress_as(Part::StripButton, State::Rest, p)
 }
 

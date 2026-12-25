@@ -243,7 +243,7 @@ impl OpsDialogs {
             .flex_col()
             .gap(px(16.0))
             .p(px(m::DIALOG_PADDING as f32))
-            .rounded(px(m::RADIUS_OVERLAY as f32))
+            .rounded(px(p.overlay_radius()))
             .border_1()
             .dress(&p.surface(Part::Dialog, State::Rest))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())

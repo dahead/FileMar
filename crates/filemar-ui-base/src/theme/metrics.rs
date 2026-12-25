@@ -30,11 +30,6 @@ pub const MENU_MIN_WIDTH: f32 = 220.0;
 /// Side of a menu entry's icon (the views' modes).
 pub const MENU_ICON_SIZE: f32 = 16.0;
 
-/// Buttons, text fields, list highlights.
-pub const RADIUS_CONTROL: u8 = 4;
-/// Menus, tooltips, dialogs, palette.
-pub const RADIUS_OVERLAY: u8 = 8;
-
 /// Inner edge of the window where dragging resizes it (undecorated window).
 pub const RESIZE_BORDER: f32 = 6.0;
 
@@ -129,7 +124,6 @@ pub const TAB_MAX_WIDTH: f32 = 240.0;
 pub const TAB_MIN_WIDTH: f32 = 100.0;
 /// Below this width only the active tab shows its close button.
 pub const TAB_CLOSE_MIN_WIDTH: f32 = 96.0;
-pub const TAB_RADIUS: u8 = 8;
 /// Opacity of the group color behind an inactive member tab.
 pub const TAB_GROUP_TINT: f32 = 0.10;
 /// Opacity of the folder color behind an inactive tab outside groups.
@@ -200,11 +194,6 @@ pub const OPS_STATUS_MAX_WIDTH: f32 = 360.0;
 pub const DIALOG_WIDTH: f32 = 400.0;
 /// Space between a dialog's edge and its content (Fluent 2 dialogs: 24).
 pub const DIALOG_PADDING: i8 = 24;
-/// The close button (X) in a dialog's top right corner (and the maximize button beside it) and its distance from the
-/// corner: both lie wholly in the dialog's padding, so they never cover its content or a scroll bar at its edge.
-pub const DIALOG_CLOSE_BUTTON: f32 = 20.0;
-pub const DIALOG_CLOSE_INSET: f32 = 4.0;
-const _: () = assert!(DIALOG_CLOSE_INSET + DIALOG_CLOSE_BUTTON <= DIALOG_PADDING as f32);
 
 // ---- Search, preview, dialogs (phase 9)
 /// Search box at the right end of the navigation bar: share of the bar width and its limits.
@@ -307,10 +296,9 @@ pub const SETTINGS_LABEL_WIDTH: f32 = 240.0;
 pub const SETTINGS_CHOICE_WIDTH: f32 = 260.0;
 /// Size of the page icons in the page list.
 pub const SETTINGS_NAV_ICON: f32 = 16.0;
-/// Fluent toggle switch: track size and knob diameter.
+/// Toggle switch: the size of its track.
 pub const SWITCH_WIDTH: f32 = 40.0;
 pub const SWITCH_HEIGHT: f32 = 20.0;
-pub const SWITCH_KNOB: f32 = 12.0;
 /// Theme preview cards.
 pub const THEME_CARD_WIDTH: f32 = 134.0;
 pub const THEME_CARD_HEIGHT: f32 = 84.0;

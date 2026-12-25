@@ -70,7 +70,7 @@ impl Render for Properties {
                 }
                 cx.stop_propagation();
             }))
-            .child(controls::heading(title, m::FONT_HEADING).mb(px(8.0)).pr(px(m::DIALOG_CLOSE_BUTTON)))
+            .child(controls::heading(title, m::FONT_HEADING).mb(px(8.0)).pr(px(p.look.sizes().dialog.close.x)))
             .child(body)
             .child(footer(self, p, cx))
     }

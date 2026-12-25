@@ -23,6 +23,7 @@ use filemar_core::session::{WindowGeometry, WindowSession};
 use filemar_core::step::Step;
 use filemar_platform::{Handled, WindowDrag};
 use filemar_ui_base::color::RgbExt;
+use filemar_ui_base::theme::look::{Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, App, ClickEvent, Context, CursorStyle, Entity, FocusHandle, InteractiveElement as _, IntoElement,
@@ -269,6 +270,11 @@ fn framed(window: &Window) -> bool {
     !window.is_maximized() && !window.is_fullscreen()
 }
 
+/// The width of the look's colored frame at the left, right and lower edge of `window`.
+pub(super) fn margin(p: &Palette, window: &Window) -> f32 {
+    if framed(window) { p.look.sizes().window_frame } else { 0.0 }
+}
+
 /// Resize handles along the edges and corners, above everything else.
 pub(super) fn resize_edges(window: &Window) -> Option<AnyElement> {
     if !framed(window) {
@@ -317,7 +323,7 @@ impl Frame {
         if !framed(wcx.window) {
             return None;
         }
-        let color = color.map_or(p.divider, RgbExt::to_rgba);
+        let color = color.map_or(p.surface(Part::WindowEdge, State::Rest).border, RgbExt::to_rgba);
         Some(div().absolute().inset_0().border_1().border_color(color).into_any_element())
     }
 }

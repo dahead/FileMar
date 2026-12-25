@@ -126,7 +126,7 @@ impl Render for OpenWith {
                             .items_center()
                             .h(px(m::MENU_ITEM_HEIGHT))
                             .px(px(10.0))
-                            .rounded(px(m::RADIUS_CONTROL as f32))
+                            .rounded(px(p.control_radius()))
                             .when(selected, |d| d.bg(p.accent).text_color(p.on_accent()))
                             .when(!selected, |d| d.hover(|s| s.bg(mix(p.popup, p.text, 0.08))))
                             .child(label)

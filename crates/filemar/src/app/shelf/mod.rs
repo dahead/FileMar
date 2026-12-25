@@ -227,7 +227,7 @@ impl ShelfPart {
             .items_center()
             .justify_center()
             .gap(px(m::ICON_GAP))
-            .rounded(px(m::RADIUS_OVERLAY as f32))
+            .rounded(px(p.overlay_radius()))
             .bg(p.popup)
             .border_2()
             .border_dashed()
@@ -406,7 +406,7 @@ impl ShelfPart {
             .flex()
             .flex_col()
             .overflow_hidden()
-            .rounded(px(m::RADIUS_OVERLAY as f32))
+            .rounded(px(p.overlay_radius()))
             .border_1()
             .dress(&p.surface(Part::Popup, State::Rest))
             .on_mouse_down_out(cx.listener(move |root, e: &MouseDownEvent, window, cx| {

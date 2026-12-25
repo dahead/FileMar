@@ -217,7 +217,7 @@ fn row(
         .gap(px(m::SETTINGS_SPACE_M))
         .h(px(m::CONTROL_HEIGHT + 8.0))
         .px(px(m::SETTINGS_SPACE_M))
-        .rounded(px(m::RADIUS_CONTROL as f32))
+        .rounded(px(p.control_radius()))
         .when(open, |d| d.bg(mix(p.content, p.text, 0.06)))
         .hover(|s| s.bg(mix(p.content, p.text, 0.06)))
         .child(div().text_color(p.text_secondary).child(if open { "▾" } else { "▸" }))

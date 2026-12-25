@@ -227,7 +227,7 @@ impl PopupMenu {
 
     /// Highlights the first entry that can be chosen (a menu opened by keyboard).
     pub fn highlight_first(&mut self, cx: &mut Context<Self>) {
-        self.step(Move::First, cx);
+        self.step(Move::First, 1, cx);
     }
 
     /// The submenu named `key` gets `entries` (pruned like the menu's own), also in its open menu; a menu without
@@ -419,7 +419,7 @@ impl PopupMenu {
             self.hover_task = None;
             return;
         }
-        let delay = host(cx).metrics().hover_delay;
+        let delay = host(cx).metrics(window, cx).hover_delay;
         self.hover_task = Some(cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(delay).await;
             let _ = this.update_in(cx, |this, window, cx| {
@@ -455,15 +455,12 @@ impl PopupMenu {
         }
     }
 
-    /// Moves the highlight over the entries that can be chosen; Up and Down wrap around.
-    fn step(&mut self, mv: Move, cx: &mut Context<Self>) {
+    /// Moves the highlight over the entries that can be chosen; Up and Down wrap around, Page Up and Page
+    /// Down go `page` rows.
+    fn step(&mut self, mv: Move, page: usize, cx: &mut Context<Self>) {
         // The keyboard moves on: a submenu the pointer opened closes.
         self.hover_task = None;
         self.sub = None;
-        let page = page_rows(
-            self.scroll.bounds().size.height,
-            host(cx).metrics().row_height,
-        );
         let rows = Rows::wrapping(self.entries.len(), page);
         if let Some(i) = rows.target(self.hovered, mv, |i| self.entries[i].selectable()) {
             self.highlight(i);
@@ -478,7 +475,11 @@ impl PopupMenu {
         cx: &mut Context<Self>,
     ) {
         if let Some(mv) = Move::of_keystroke(&e.keystroke) {
-            self.step(mv, cx);
+            let page = page_rows(
+                self.scroll.bounds().size.height,
+                host(cx).metrics(window, cx).row_height,
+            );
+            self.step(mv, page, cx);
             cx.stop_propagation();
             return;
         }

@@ -244,7 +244,7 @@ impl SideColumn {
         let body = Rect::from_min_max(column.min, v2(column.right() - tc::DIVIDER, column.bottom()));
         self.body = body;
         if drop == Some(DropAt::Column) {
-            pt.stroke(body.shrink2(v2(1.0, 1.0)), m::RADIUS_CONTROL as f32, 1.0, p.accent);
+            pt.stroke(body.shrink2(v2(1.0, 1.0)), p.control_radius(), 1.0, p.accent);
         }
         pt.rect(body, 0.0, p.content);
         pt.rect(Rect::from_min_max(v2(body.right(), column.top()), column.max), 0.0, p.divider);
@@ -292,7 +292,7 @@ impl SideColumn {
                 } else if let Some(fill) = tc::side_fill(p, self.marked == Some(at), hovered == Some(SideSpot::Row(at)))
                 {
                     under = fill;
-                    pt.rect(row.shrink2(v2(0.0, 1.0)), m::RADIUS_CONTROL as f32, under);
+                    pt.rect(row.shrink2(v2(0.0, 1.0)), p.control_radius(), under);
                 }
                 let faint = it.is_hidden() || cut.contains(listing.name(item));
                 let opacity = if faint { m::HIDDEN_OPACITY } else { 1.0 };

@@ -134,7 +134,7 @@ impl ShelfPart {
             .flex()
             .items_center()
             .justify_center()
-            .rounded(px(m::RADIUS_OVERLAY as f32))
+            .rounded(px(p.overlay_radius()))
             .bg(p.popup)
             .border_1()
             .border_color(mix(p.divider, p.accent, 0.5))

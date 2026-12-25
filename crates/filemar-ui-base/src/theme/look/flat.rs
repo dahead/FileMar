@@ -1,8 +1,12 @@
 //! The flat look: plain surfaces in the Fluent 2 / Windows 11 manner. A part's states differ by a trace of the text
 //! or accent color on the ground it lies on.
 
-use super::{DropMark, ItemForm, ItemSkin, ItemStanding, Look, Part, Rounding, Sizes, SortMark, Stage, State, Surface};
-use crate::color::{RgbaExt as _, hex_alpha};
+use super::shade::{alpha, shadow};
+use super::{
+    Caption, DialogCorner, DropMark, ItemForm, ItemSkin, ItemStanding, Look, Part, Radii, Rounding, Sizes, SliderForm,
+    SortMark, Stage, State, Surface,
+};
+use crate::color::{RgbaExt as _, SIGNAL_RED, hex, hex_alpha};
 use crate::geom::v2;
 use crate::theme::{Palette, metrics as m, mix};
 use gpui::{BoxShadow, Rgba, px};
@@ -15,13 +19,18 @@ const TOOL_BUTTON: f32 = 28.0;
 /// The least contrast of the quiet text on a tinted list item.
 const QUIET_CONTRAST: f32 = 5.5;
 
+/// Corners of buttons, text fields and highlights.
+const CONTROL_RADIUS: f32 = 4.0;
+/// Corners of menus, tooltips and dialogs, and of tabs.
+const OVERLAY_RADIUS: f32 = 8.0;
+/// Corners that make anything fully round.
+const ROUND: f32 = 100.0;
+/// The knob of a switch.
+const SWITCH_KNOB: f32 = 12.0;
+const WHITE: Rgba = hex(0xFFFFFF);
+
 /// No fill.
 const CLEAR: Rgba = hex_alpha(0, 0.0);
-
-/// The soft shadow below something raised, `y` down and `blur` wide.
-fn shadow(y: f32, blur: f32, spread: f32, strength: f32) -> BoxShadow {
-    BoxShadow::new(px(0.0), px(y), hex_alpha(0, strength).into()).blur_radius(px(blur)).spread_radius(px(spread))
-}
 
 /// A trace of the text color on `ground`: `hovered`, `pressed`, else `rest`; `None` paints nothing.
 fn trace(ground: Rgba, state: State, rest: Option<f32>, hovered: f32, pressed: f32, p: &Palette) -> Rgba {
@@ -66,8 +75,36 @@ impl Look for Flat {
     fn surface(&self, part: Part, state: State, p: &Palette) -> Surface {
         let chosen = matches!(state, State::Chosen | State::ChosenHovered);
         match part {
-            Part::TabStrip => Surface::filled(strip(p)),
-            Part::Frame | Part::Bar => Surface::filled(p.layer),
+            Part::TabStrip => Surface::filled(strip(p)).bordered(p.divider),
+            Part::WindowEdge => Surface::filled(CLEAR).bordered(p.divider),
+            Part::CaptionButton => Surface::filled(match state {
+                State::Hovered | State::ChosenHovered => mix(p.window, p.text, 0.10),
+                State::Pressed => mix(p.window, p.text, 0.06),
+                State::Rest | State::Chosen | State::Focused | State::Disabled => CLEAR,
+            })
+            .inked(p.text),
+            Part::CaptionClose => match state {
+                State::Hovered | State::ChosenHovered => Surface::filled(SIGNAL_RED).inked(WHITE),
+                State::Pressed => Surface::filled(alpha(SIGNAL_RED, 0.85)).inked(WHITE),
+                State::Rest | State::Chosen | State::Focused | State::Disabled => Surface::filled(CLEAR).inked(p.text),
+            },
+            Part::MenuTitle => Surface::filled(match state {
+                State::Hovered | State::ChosenHovered | State::Pressed => mix(p.layer, p.text, 0.06),
+                State::Chosen => mix(p.layer, p.text, 0.08),
+                State::Rest | State::Focused | State::Disabled => CLEAR,
+            }),
+            Part::FieldButton => Surface::filled(match state {
+                State::Hovered | State::ChosenHovered => mix(p.content, p.text, 0.09),
+                State::Pressed => mix(p.content, p.text, 0.05),
+                State::Rest | State::Chosen | State::Focused | State::Disabled => CLEAR,
+            }),
+            Part::DialogClose => Surface::filled(match state {
+                State::Hovered | State::ChosenHovered => mix(p.popup, p.text, 0.08),
+                State::Pressed => mix(p.popup, p.text, 0.14),
+                State::Rest | State::Chosen | State::Focused | State::Disabled => CLEAR,
+            })
+            .inked(p.text_secondary),
+            Part::Frame | Part::Bar | Part::CommandBar => Surface::filled(p.layer),
             Part::StatusBar => Surface::filled(p.layer).bordered(p.divider),
             // The navigation pane belongs to the bars; the files and their preview are sheets lying on them.
             Part::Sidebar => Surface::filled(p.layer).bordered(p.divider),
@@ -170,7 +207,7 @@ impl Look for Flat {
                 .shaded([shadow(24.0, 56.0, -12.0, 0.30), shadow(4.0, 12.0, -4.0, 0.12)]),
             Part::ColumnHead => Surface::filled(trace(p.content, state, Some(0.0), 0.05, 0.10, p))
                 .bordered(p.divider)
-                .rounded(m::RADIUS_CONTROL as f32),
+                .rounded(CONTROL_RADIUS),
         }
     }
 
@@ -187,7 +224,7 @@ impl Look for Flat {
         };
         let tint = if standing.pressed { tint.map(|c| mix(c, p.text, 0.05)) } else { tint };
         ItemSkin {
-            ground: tint.map(|tint| Surface::filled(tint).rounded(m::RADIUS_CONTROL as f32)),
+            ground: tint.map(|tint| Surface::filled(tint).rounded(CONTROL_RADIUS)),
             under: tint.unwrap_or(p.content),
             ink: p.text,
             quiet_ink: tint.map_or(p.text_secondary, |tint| p.text_secondary.legible_on(tint, QUIET_CONTRAST)),
@@ -218,16 +255,32 @@ impl Look for Flat {
 
     fn sizes(&self) -> Sizes {
         Sizes {
+            radii: Radii { control: CONTROL_RADIUS, overlay: OVERLAY_RADIUS, tab: OVERLAY_RADIUS, pill: ROUND },
+            window_frame: 0.0,
+            caption: Caption {
+                button: v2(m::CAPTION_BUTTON_WIDTH, m::TITLE_BAR_HEIGHT),
+                close: v2(m::CAPTION_BUTTON_WIDTH, m::TITLE_BAR_HEIGHT),
+                drop: m::TAB_TOP_GAP / 2.0,
+                end: 0.0,
+            },
+            dialog: DialogCorner { close: v2(20.0, 20.0), inset: v2(4.0, 4.0) },
+            slider: SliderForm { knob: v2(20.0, 20.0), groove: 4.0 },
+            focused_foot: 2.0,
             tool_button: TOOL_BUTTON,
             tool_rim: 0.0,
             tool_gap: 2.0,
             nav_gap: 2.0,
             bar_field: m::CONTROL_HEIGHT,
             push_button: m::CONTROL_HEIGHT,
-            switch_knob: m::SWITCH_KNOB,
+            switch_knob: v2(SWITCH_KNOB, SWITCH_KNOB),
             head_inset: v2(1.0, 2.0),
+            head_line_inset: 7.0,
             list_head: Some(Rounding::All(0.0)),
             below_tab: 3.0,
         }
+    }
+
+    fn shows_activity(&self) -> bool {
+        false
     }
 }

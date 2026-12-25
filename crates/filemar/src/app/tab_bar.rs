@@ -25,6 +25,7 @@ use crate::window_list::{GroupCmd, OtherWindow, Windows};
 use filemar_ui_base::anim;
 use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::place_label::PlaceLabel as _;
+use filemar_ui_base::theme::look::{Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, App, Context, DragMoveEvent, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
@@ -129,7 +130,7 @@ pub(super) fn render(
             .is_some_and(|x| matches!(x.kind, Kind::Tab(j) if j != tabs.strip().active() && !in_split(tabs, j)))
             && matches!(item.kind, Kind::Tab(i) if !in_split(tabs, i));
         let el = match item.kind {
-            Kind::Chip(g) => chip_element(tabs, popup_open, item, g, height, cx),
+            Kind::Chip(g) => chip_element(tabs, popup_open, item, g, height, p, cx),
             Kind::Tab(i) => {
                 let look = BarLook { popup_open, font: font.as_ref(), height, p };
                 tab_element(tabs, &look, item, i, next_plain, window, cx)
@@ -154,6 +155,7 @@ pub(super) fn render(
     }
     let new_x = (end + 4.0).min(strip.right - m::NEW_TAB_BUTTON);
     let button_top = area.top + m::TAB_TOP_GAP + (height - m::TAB_TOP_GAP - m::NEW_TAB_BUTTON) / 2.0;
+    let strip_ink = p.surface(Part::StripButton, State::Rest).ink_or(p.text_secondary);
     let new_tab = paint::bar_button("new_tab", p)
         .absolute()
         .left(px(new_x))
@@ -173,7 +175,7 @@ pub(super) fn render(
                 });
             }),
         )
-        .child(glyphs::glyph(Glyph::Plus, 14.0, p.text_secondary));
+        .child(glyphs::glyph(Glyph::Plus, 14.0, strip_ink));
     let list = paint::bar_button("tab_list", p)
         .absolute()
         .left(px(area.right - m::NEW_TAB_BUTTON))
@@ -181,7 +183,7 @@ pub(super) fn render(
         .tooltip(Tooltip::text(crate::commands::Command::get(crate::commands::Cmd::ListAllTabs).tooltip(cx)))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(cx.listener(|root, _, window, cx| root.with_part(workspace::at, window, cx, Workspace::tab_list)))
-        .child(glyphs::glyph(Glyph::Down, 12.0, p.text_secondary));
+        .child(glyphs::glyph(Glyph::Down, 12.0, strip_ink));
     div()
         .absolute()
         .inset_0()
@@ -431,6 +433,7 @@ fn chip_element(
     item: &Item,
     g: usize,
     height: f32,
+    p: &Palette,
     cx: &mut Context<Root>,
 ) -> AnyElement {
     let group = &tabs.strip().groups().all()[g];
@@ -449,7 +452,7 @@ fn chip_element(
         };
     let grab_x = item.x;
     let (toggle_id, menu_id, drag_id) = (gid, gid, gid);
-    let chip = paint::chip(group, count, hovered, item.w, height - m::TAB_TOP_GAP)
+    let chip = paint::chip(group, count, hovered, item.w, height - m::TAB_TOP_GAP, p)
         .id(key)
         // No tooltip over a drag or the chip's open menu.
         .when(!dragging && !popup_open, |d| d.tooltip(Tooltip::text(tip)))

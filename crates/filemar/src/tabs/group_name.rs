@@ -114,7 +114,7 @@ pub(crate) fn dialog_card(p: &Palette) -> gpui::Div {
         .flex()
         .flex_col()
         .p(px(m::DIALOG_PADDING as f32))
-        .rounded(px(m::RADIUS_OVERLAY as f32))
+        .rounded(px(p.overlay_radius()))
         .border_1()
         .dress(&p.surface(Part::Dialog, State::Rest))
         .text_color(p.text)

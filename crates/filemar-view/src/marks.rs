@@ -36,7 +36,7 @@ pub fn mark_color(mark: CompareMark, p: &Palette) -> Option<Rgba> {
 pub fn bar(painter: &mut Painter, rect: Rect, mark: Option<CompareMark>, p: &Palette) {
     let Some(color) = mark.and_then(|k| mark_color(k, p)) else { return };
     let r = Rect::from_min_max(v2(rect.left() + 1.0, rect.top() + 4.0), v2(rect.left() + 4.0, rect.bottom() - 4.0));
-    painter.rect(r, m::RADIUS_CONTROL as f32 / 2.0, color);
+    painter.rect(r, p.control_radius() / 2.0, color);
 }
 
 /// The mark as a symbol at the upper right corner of the icon in `icon`, so it reads without telling colors

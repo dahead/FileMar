@@ -4,7 +4,10 @@
 
 mod aqua;
 mod flat;
+mod made;
+mod shade;
 mod surface;
+mod tint;
 
 pub use aqua::Aqua;
 pub use flat::Flat;
@@ -19,10 +22,20 @@ use gpui::{Rgba, Sky};
 pub enum Part {
     /// The title bar with the tabs.
     TabStrip,
+    /// The line around the window.
+    WindowEdge,
+    /// The buttons that minimize and maximize the window.
+    CaptionButton,
+    /// The button that closes the window.
+    CaptionClose,
     /// What the bars below the title bar lie on, all together.
     Frame,
     /// One bar of the frame.
     Bar,
+    /// The bar of the commands.
+    CommandBar,
+    /// A menu's title in the menu bar.
+    MenuTitle,
     StatusBar,
     /// The navigation pane.
     Sidebar,
@@ -46,6 +59,8 @@ pub enum Part {
     ToolButton(Seat),
     /// A text field or the address in the bars.
     BarField,
+    /// A button inside such a field: a folder of the address, refresh.
+    FieldButton,
     /// The strip of the shells' names above them.
     Strip,
     /// A shell's name in the strip.
@@ -92,6 +107,8 @@ pub enum Part {
     Popup,
     /// A modal dialog.
     Dialog,
+    /// The button in a dialog's corner that closes it.
+    DialogClose,
     /// The head of a column of the list.
     ColumnHead,
 }
@@ -228,11 +245,63 @@ pub enum SortMark {
     AtLabel,
     /// At the head's right end.
     AtEdge,
+    /// Above the label, at the head's upper edge.
+    Above,
+}
+
+/// The corners of what wears no surface with corners of its own.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Radii {
+    /// Buttons, text fields, highlights in lists.
+    pub control: f32,
+    /// Menus, tooltips, dialogs.
+    pub overlay: f32,
+    pub tab: f32,
+    /// What is as round as its height allows: the chips of the tab groups.
+    pub pill: f32,
+}
+
+/// The buttons at the right end of the title bar.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Caption {
+    /// Minimize and maximize.
+    pub button: V2,
+    pub close: V2,
+    /// How far below the button's middle its glyph stands.
+    pub drop: f32,
+    /// Space between the last button and the window's edge.
+    pub end: f32,
+}
+
+/// The close button in a dialog's upper right corner. It lies wholly in the dialog's padding, so it never covers the
+/// content or a scroll bar at its edge.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DialogCorner {
+    pub close: V2,
+    /// Its distance from the dialog's right and upper edge.
+    pub inset: V2,
+}
+
+/// A slider's sizes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SliderForm {
+    pub knob: V2,
+    /// Height of the groove.
+    pub groove: f32,
 }
 
 /// Sizes that differ between the looks.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sizes {
+    pub radii: Radii,
+    /// The colored frame around what lies below the title bar, at the left, right and lower edge of a window that is
+    /// not maximized.
+    pub window_frame: f32,
+    pub caption: Caption,
+    pub dialog: DialogCorner,
+    pub slider: SliderForm,
+    /// The lower line of a text field that has the keyboard.
+    pub focused_foot: f32,
     /// Height of the buttons in the bars, with the rim of their row.
     pub tool_button: f32,
     /// The rim of a row of buttons in the bars around them.
@@ -246,9 +315,11 @@ pub struct Sizes {
     /// Height of the push buttons and drop-downs in the content.
     pub push_button: f32,
     /// The knob of a switch.
-    pub switch_knob: f32,
+    pub switch_knob: V2,
     /// How much smaller than its column a column's head is drawn, at each side.
     pub head_inset: V2,
+    /// How much shorter than the list head the line between two columns is, at each end.
+    pub head_line_inset: f32,
     /// The corners of the whole list head.
     pub list_head: Option<Rounding>,
     /// Space between the front tab and the bars below it.
@@ -278,6 +349,9 @@ pub trait Look: Sync {
     fn sort_mark(&self) -> SortMark;
 
     fn sizes(&self) -> Sizes;
+
+    /// Whether an inactive window is drawn differently.
+    fn shows_activity(&self) -> bool;
 }
 
 impl Palette {
@@ -289,6 +363,20 @@ impl Palette {
     /// The skin of a list item.
     pub fn item(&self, form: ItemForm, standing: ItemStanding) -> ItemSkin {
         self.look.item(form, standing, self)
+    }
+
+    /// The corners of buttons, text fields and highlights.
+    pub fn control_radius(&self) -> f32 {
+        self.look.sizes().radii.control
+    }
+
+    /// The corners of menus, tooltips and dialogs.
+    pub fn overlay_radius(&self) -> f32 {
+        self.look.sizes().radii.overlay
+    }
+
+    pub fn tab_radius(&self) -> f32 {
+        self.look.sizes().radii.tab
     }
 
     /// The room behind the panes, if the look has one.

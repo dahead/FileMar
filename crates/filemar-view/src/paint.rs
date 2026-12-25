@@ -17,7 +17,7 @@ use filemar_ui_base::color::RgbExt;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
 use filemar_ui_base::theme::look::{ItemForm, ItemSkin, ItemStanding};
-use filemar_ui_base::theme::{Palette, metrics as m, mix};
+use filemar_ui_base::theme::{Palette, mix};
 use gpui::Rgba;
 
 /// Error text (Fluent's critical red; the palettes have no error color yet).
@@ -114,9 +114,9 @@ pub fn background(painter: &mut Painter, place: ItemPlace, st: ItemState, p: &Pa
         painter.surface(place.ground(&skin), ground, 0.0);
     }
     if st.drop_target {
-        painter.stroke(place.rect(), m::RADIUS_CONTROL as f32, 1.0, p.accent);
+        painter.stroke(place.rect(), p.control_radius(), 1.0, p.accent);
     } else if let Some(line) = skin.focus_line.filter(|_| st.focused) {
-        painter.stroke(place.rect(), m::RADIUS_CONTROL as f32, 1.0, line);
+        painter.stroke(place.rect(), p.control_radius(), 1.0, line);
     }
     skin
 }

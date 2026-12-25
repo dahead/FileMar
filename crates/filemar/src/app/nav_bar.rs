@@ -47,7 +47,7 @@ impl Navigator {
         p: &'static Palette,
         wcx: &mut WinCx<'_, '_>,
     ) -> AnyElement {
-        let width = f32::from(wcx.window.viewport_size().width);
+        let width = f32::from(wcx.window.viewport_size().width) - 2.0 * super::frame::margin(p, wcx.window);
         let row = div().flex().flex_none().h(px(m::NAV_BAR_HEIGHT)).dress(&p.surface(Part::Bar, State::Rest));
         row.child(self.bar(width, search, font, p, wcx)).into_any_element()
     }
@@ -202,7 +202,7 @@ impl Navigator {
             .flex()
             .items_center()
             .h(px(p.look.sizes().bar_field))
-            .rounded(px(m::RADIUS_CONTROL as f32))
+            .rounded(px(p.control_radius()))
             .border_1()
             .dress(&p.surface(Part::BarField, if editing { State::Focused } else { State::Rest }));
         if editing {
@@ -245,8 +245,8 @@ impl Navigator {
             .justify_center()
             .w(px(RECENT_WIDTH))
             .h(px(p.look.sizes().bar_field - 6.0))
-            .rounded(px(m::RADIUS_CONTROL as f32))
-            .hover(|s| s.bg(mix(p.content, p.text, 0.09)))
+            .rounded(px(p.control_radius()))
+            .dress_as(Part::FieldButton, State::Rest, p)
             .tooltip(Tooltip::text(Command::get(Cmd::RecentFolders).tooltip_as(t("common.recent_folders"), cx)))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(|root, e: &gpui::ClickEvent, window, cx| {
@@ -263,10 +263,9 @@ impl Navigator {
             .w(px(REFRESH_WIDTH))
             .mr(px(2.0))
             .h(px(p.look.sizes().bar_field - 6.0))
-            .rounded(px(m::RADIUS_CONTROL as f32))
+            .rounded(px(p.control_radius()))
             .cursor(CursorStyle::Arrow)
-            .hover(|s| s.bg(mix(p.content, p.text, 0.09)))
-            .active(|s| s.bg(mix(p.content, p.text, 0.05)))
+            .dress_as(Part::FieldButton, State::Rest, p)
             .tooltip(Tooltip::text(Command::get(Cmd::Refresh).tooltip_as(t("common.refresh"), cx)))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(move |root, _, window, cx| Navigator::act(root, NavAction::Refresh, window, cx)))
@@ -293,12 +292,11 @@ impl Navigator {
         let last = crumbs.list().len().saturating_sub(1);
         let open = nav.picker().open().map(|o| o.crumb).filter(|_| menu_open);
         let mut out = Vec::with_capacity(crumbs.list().len() * 2 + 1);
-        let hover = mix(p.content, p.text, 0.09);
         if first > 0 {
             let hidden: Vec<(String, Place)> =
                 crumbs.list()[..first].iter().rev().map(|c| (c.label.clone(), c.place.clone())).collect();
             out.push(
-                crumb_box("crumb_overflow", hover, p)
+                crumb_box("crumb_overflow", p)
                     .w(px(OVERFLOW_WIDTH))
                     .justify_center()
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -335,7 +333,7 @@ impl Navigator {
             let color: Rgba = if i == last { p.text } else { p.text_secondary };
             // A file drag over a crumb drops into that folder.
             let drop_folder = crumb.takes_drops().then(|| crumb.place.clone());
-            let crumb_el = crumb_box(("crumb", i), hover, p);
+            let crumb_el = crumb_box(("crumb", i), p);
             out.push(
                 crate::drop::target(crumb_el, drop_folder, mix(p.content, p.accent, 0.25))
                     .when(squeezed, |d| d.w(px(room)))
@@ -360,7 +358,7 @@ impl Navigator {
             let folder = crumb.place.clone();
             let glyph = if open == Some(i) { Glyph::Down } else { Glyph::Right };
             out.push(
-                crumb_box(("crumb_chevron", i), hover, p)
+                crumb_box(("crumb_chevron", i), p)
                     .w(px(m::CRUMB_CHEVRON))
                     .justify_center()
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -400,16 +398,16 @@ fn address_path(
 }
 
 /// One clickable part of the breadcrumbs.
-fn crumb_box(id: impl Into<gpui::ElementId>, hover: Rgba, p: &Palette) -> gpui::Stateful<gpui::Div> {
+fn crumb_box(id: impl Into<gpui::ElementId>, p: &Palette) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .flex()
         .flex_none()
         .items_center()
         .h(px(p.look.sizes().bar_field - 6.0))
-        .rounded(px(m::RADIUS_CONTROL as f32))
+        .rounded(px(p.control_radius()))
         .cursor(CursorStyle::Arrow)
-        .hover(move |s| s.bg(hover))
+        .dress_as(Part::FieldButton, State::Rest, p)
 }
 
 /// An icon-only button of the bar.
@@ -429,6 +427,6 @@ fn button_frame(id: &'static str, enabled: bool, seat: Seat, p: &Palette) -> gpu
         .justify_center()
         .w(px(m::NAV_BUTTON))
         .h(px(toolbar::button_height(p)))
-        .rounded(px(m::RADIUS_CONTROL as f32))
+        .rounded(px(p.control_radius()))
         .dress_as(Part::ToolButton(seat), State::toggle(false, enabled), p)
 }

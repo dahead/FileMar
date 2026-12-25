@@ -82,7 +82,7 @@ pub(crate) fn icon_toggle(
         .items_center()
         .justify_center()
         .size(px(m::CONTROL_HEIGHT - 4.0))
-        .rounded(px(m::RADIUS_CONTROL as f32))
+        .rounded(px(p.control_radius()))
         .border_1()
         .dress_as(Part::IconButton, state, p)
         .child(face(p.surface(Part::IconButton, state).mark_or(p.text_secondary)));
@@ -100,7 +100,7 @@ pub(crate) fn icon_button(id: impl Into<ElementId>, face: impl FnOnce(Rgba) -> A
         .items_center()
         .justify_center()
         .size(px(m::CONTROL_HEIGHT - 4.0))
-        .rounded(px(m::RADIUS_CONTROL as f32))
+        .rounded(px(p.control_radius()))
         .border_1()
         .dress_as(Part::IconButton, State::Rest, p)
         .child(face(p.surface(Part::IconButton, State::Rest).mark_or(p.text_secondary)));
@@ -129,20 +129,21 @@ pub(crate) fn icon_choices<T: Choice>(
 
 /// A group box: a card (Windows 11 settings) around related setting rows; the rows bring their own padding.
 pub(crate) fn group_box(p: &Palette) -> Div {
-    div().flex().flex_col().rounded(px(m::RADIUS_CONTROL as f32)).border_1().dress(&p.surface(Part::Group, State::Rest))
+    div().flex().flex_col().rounded(px(p.control_radius())).border_1().dress(&p.surface(Part::Group, State::Rest))
 }
 
 /// A Fluent toggle switch with "On" / "Off" left of it; the caller adds `on_click`. A Tab stop that Space toggles.
 /// `enabled: false` dims it and takes no clicks.
 pub(crate) fn switch(id: impl Into<ElementId>, on: bool, enabled: bool, p: &Palette) -> Control {
     let size = p.look.sizes().switch_knob;
-    let knob_inset = (m::SWITCH_HEIGHT - size) / 2.0 - 1.0;
+    let knob_inset = (m::SWITCH_HEIGHT - size.y) / 2.0 - 1.0;
     let state = if enabled { State::toggle(on, true) } else { State::Disabled };
     let knob = div()
         .absolute()
         .top(px(knob_inset))
-        .size(px(size))
-        .rounded(px(size / 2.0))
+        .w(px(size.x))
+        .h(px(size.y))
+        .rounded(px(size.y / 2.0))
         .dress(&p.surface(Part::SwitchKnob, state))
         .when(on, |d| d.right(px(knob_inset)))
         .when(!on, |d| d.left(px(knob_inset)));
@@ -190,7 +191,7 @@ pub(crate) fn nav_item(
         .gap(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S))
         .h(px(m::MENU_ITEM_HEIGHT + 8.0))
         .pl(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S))
-        .rounded(px(m::RADIUS_CONTROL as f32))
+        .rounded(px(p.control_radius()))
         .dress_as(Part::PageEntry, State::toggle(selected, true), p)
         .when(selected, |d| {
             let bar = p.surface(Part::PageEntry, State::Chosen).mark_or(p.accent);
@@ -233,7 +234,7 @@ pub(crate) fn small_button(
         .h(px(24.0))
         .min_w(px(24.0))
         .px(px(6.0))
-        .rounded(px(m::RADIUS_CONTROL as f32))
+        .rounded(px(p.control_radius()))
         .text_size(px(m::FONT_SMALL))
         .when(enabled, |d| d.hover(|s| s.bg(mix(p.layer, p.text, 0.08))).active(|s| s.bg(mix(p.layer, p.text, 0.04))))
         .when(!enabled, |d| d.text_color(p.text_tertiary))

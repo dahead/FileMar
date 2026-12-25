@@ -164,7 +164,7 @@ pub(crate) fn button(item: Item, p: &Palette) -> Stateful<Div> {
         .h(px(button_height(p)))
         .min_w(px(m::TOOL_BUTTON))
         .px(px(m::TOOL_PADDING))
-        .rounded(px(m::RADIUS_CONTROL as f32))
+        .rounded(px(p.control_radius()))
         .dress_as(Part::ToolButton(item.seat), state, p)
         .when(active, |d| d.text_color(p.accent).font_weight(FontWeight::BOLD));
     match item.icon {

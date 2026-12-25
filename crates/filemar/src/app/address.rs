@@ -107,7 +107,7 @@ impl Navigator {
                 .flex()
                 .flex_col()
                 .p(px(4.0))
-                .rounded(px(m::RADIUS_OVERLAY as f32))
+                .rounded(px(p.overlay_radius()))
                 .border_1()
                 .dress(&p.surface(Part::Popup, State::Rest));
             let line = |text: String, color| {
@@ -135,7 +135,7 @@ impl Navigator {
                         .items_center()
                         .h(px(m::MENU_ITEM_HEIGHT))
                         .px(px(8.0))
-                        .rounded(px(m::RADIUS_CONTROL as f32))
+                        .rounded(px(p.control_radius()))
                         .when(selected, |d| d.bg(mix(p.popup, p.text, 0.08)))
                         .hover(|s| s.bg(mix(p.popup, p.text, 0.08)))
                         .on_mouse_down(

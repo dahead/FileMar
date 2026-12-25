@@ -124,7 +124,7 @@ impl Render for ListPane {
                     .top(px(rect.bottom() - origin.y + 2.0))
                     .px(px(6.0))
                     .py(px(3.0))
-                    .rounded(px(m::RADIUS_CONTROL as f32))
+                    .rounded(px(p.control_radius()))
                     .border_1()
                     .dress(&p.surface(Part::Popup, State::Rest))
                     .text_size(px(m::FONT_SMALL))

@@ -26,12 +26,11 @@ use filemar_core::settings::ColumnId;
 use filemar_core::step::Step;
 use filemar_platform::MenuBarPlace;
 use filemar_ui_base::keys::Pressed;
-use filemar_ui_base::theme::look::{Dress as _, Part, State};
-use filemar_ui_base::theme::{Palette, metrics as m, mix};
+use filemar_ui_base::theme::look::{Dress as _, DressControl as _, Part, State};
+use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, App, Context, Entity, InteractiveElement as _, IntoElement, KeyDownEvent, Modifiers, MouseButton,
-    ParentElement as _, Pixels, StatefulInteractiveElement as _, Styled as _, Subscription, Window, div,
-    prelude::FluentBuilder as _, px,
+    ParentElement as _, Pixels, StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, px,
 };
 use gpui_popup::Layer;
 use gpui_popup_menu::{Direction, MenuEntry, MenuEvent, PopupMenu};
@@ -127,9 +126,8 @@ impl MenuBarState {
                     .items_center()
                     .h(px(m::MENU_BAR_HEIGHT - 4.0))
                     .px(px(10.0))
-                    .rounded(px(m::RADIUS_CONTROL as f32))
-                    .when(is_open, |d| d.bg(mix(p.layer, p.text, 0.08)))
-                    .hover(|s| s.bg(mix(p.layer, p.text, 0.06)))
+                    .rounded(px(p.control_radius()))
+                    .dress_as(Part::MenuTitle, State::toggle(is_open, true), p)
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |root, _, window, cx| {

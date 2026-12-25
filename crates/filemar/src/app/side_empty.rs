@@ -39,7 +39,7 @@ pub(super) fn empty_section_row(
         .my(px(1.0))
         .pl(px(6.0))
         .pr(px(6.0))
-        .rounded(px(m::RADIUS_CONTROL as f32))
+        .rounded(px(p.control_radius()))
         .text_color(p.text_secondary)
         .child(div().flex_none().size(px(12.0 * zoom)));
     let Some(cmd) = cmd else {

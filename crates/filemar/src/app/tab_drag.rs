@@ -155,7 +155,7 @@ pub(super) fn ghost(tabs: &Tabs, p: &'static Palette, window: &Window, cx: &App)
             }
             Kind::Chip(i) => {
                 line = Some(tabs.strip().groups().all()[i].color.to_rgba());
-                paint::chip(&tabs.strip().groups().all()[i], drag.ids().len(), true, g.w, height)
+                paint::chip(&tabs.strip().groups().all()[i], drag.ids().len(), true, g.w, height, p)
             }
             Kind::Tab(i) => {
                 let group = target.unwrap_or_else(|| tabs.strip().group_of(i).map(|g| g.color.to_rgba()));
@@ -202,7 +202,8 @@ impl Root {
         }
         let pos = gpui::point(f32::from(e.position.x), f32::from(e.position.y));
         if self.panes.pane().sidebar.resizing() {
-            let gap = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window, cx).pane_gap();
+            let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window, cx);
+            let gap = p.pane_gap() + super::frame::margin(p, window);
             self.with_part(super::nav_pane::at, window, cx, |p, wcx| p.resize_sidebar(pos.x - gap, wcx.window));
             cx.notify();
             return;

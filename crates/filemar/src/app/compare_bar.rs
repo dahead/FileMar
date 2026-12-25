@@ -211,7 +211,7 @@ fn close_button(p: &'static Palette, cx: &mut Context<Root>) -> impl IntoElement
         .items_center()
         .justify_center()
         .size(px(m::CHIP_HEIGHT))
-        .rounded(px(m::RADIUS_CONTROL as f32))
+        .rounded(px(p.control_radius()))
         .hover(move |s| s.bg(hover))
         .active(move |s| s.bg(pressed))
         .tooltip(Tooltip::text(t("list.compare_end")))

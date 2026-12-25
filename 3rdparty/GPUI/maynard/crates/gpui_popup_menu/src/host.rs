@@ -27,6 +27,8 @@ pub struct MenuColors {
     pub accent: Hsla,
     /// Behind the highlighted entry.
     pub highlight: Hsla,
+    /// The line around the highlighted entry; `None`: it has none.
+    pub highlight_border: Option<Hsla>,
     /// Text, hint and icon of the highlighted entry; `None`: as in the others.
     pub highlight_text: Option<Hsla>,
     /// Behind the current item of a list.
@@ -49,6 +51,7 @@ impl Default for MenuColors {
             disabled_text: gray(0.45),
             accent: hsla(0.58, 0.7, 0.55, 1.),
             highlight: gray(0.22),
+            highlight_border: None,
             highlight_text: None,
             current: gray(0.19),
             button: gray(0.22),
@@ -100,8 +103,8 @@ pub trait MenuHost: 'static {
     /// The colors in `window` now.
     fn colors(&self, window: &Window, cx: &App) -> MenuColors;
 
-    /// The sizes of a menu.
-    fn metrics(&self) -> MenuMetrics;
+    /// The sizes of a menu in `window` now.
+    fn metrics(&self, window: &Window, cx: &App) -> MenuMetrics;
 
     /// The words for `keystroke` in a row's hint column, in the application's language.
     fn shortcut(&self, keystroke: &Keystroke, cx: &App) -> SharedString;
@@ -135,7 +138,7 @@ impl MenuHost for PlainMenus {
         MenuColors::default()
     }
 
-    fn metrics(&self) -> MenuMetrics {
+    fn metrics(&self, _: &Window, _: &App) -> MenuMetrics {
         MenuMetrics::default()
     }
 

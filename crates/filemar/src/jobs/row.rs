@@ -82,7 +82,7 @@ fn frame(id: JobId, ctx: &RowCtx) -> Stateful<Div> {
         .gap(px(6.0))
         .px(px(12.0))
         .py(px(8.0))
-        .rounded(px(m::RADIUS_CONTROL as f32))
+        .rounded(px(p.control_radius()))
         .when_some(fill, |d, fill| d.bg(fill))
         .when(fill.is_none(), |d| d.hover(move |s| s.bg(hover)))
         .on_mouse_down(MouseButton::Left, move |_, window, cx| select(id, window, cx))
