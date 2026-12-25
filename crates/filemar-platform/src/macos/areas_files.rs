@@ -137,10 +137,6 @@ impl Places for MacPlatform {
         CloudSources::new(self.path_case(), cloud_clients::ConfigFile::sources().collect())
     }
 
-    fn cloud_stamp(&self) -> u64 {
-        cloud_clients::stamp()
-    }
-
     fn system_pinned_folders(&self) -> Vec<PathBuf> {
         Vec::new()
     }

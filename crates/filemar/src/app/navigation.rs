@@ -76,7 +76,7 @@ impl NavPane {
             SideAction::Disconnect(Place::Folder(path)) => NetworkMonitor::get(wcx.cx).disconnect(path),
             SideAction::Disconnect(_) => {}
             SideAction::HideCloud(id) => settings(wcx.cx, &|s| s.tools.cloud.set_account_hidden(&id, true)),
-            SideAction::RefreshCloud => NetworkMonitor::get(wcx.cx).refresh_cloud(),
+            SideAction::RefreshCloud => NetworkMonitor::get(wcx.cx).check_now(),
             // A volume that is not mounted is mounted, then shown.
             SideAction::Mount(device) => super::volumes::volume_op(super::volumes::VolumeOp::Mount(device), wcx),
             // A remembered server that is not connected: "Connect to server" with its address and user.

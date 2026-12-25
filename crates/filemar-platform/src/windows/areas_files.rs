@@ -154,10 +154,6 @@ impl Places for WindowsPlatform {
         CloudSources::new(PathCase::Insensitive, sources)
     }
 
-    fn cloud_stamp(&self) -> u64 {
-        crate::common::cloud_clients::stamp() ^ sync_roots::stamp().rotate_left(1)
-    }
-
     fn drive_locations(&self) -> Vec<Location> {
         drives::drives()
     }

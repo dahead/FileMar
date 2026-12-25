@@ -25,11 +25,9 @@ pub trait Places: Send + Sync {
         crate::common::virtual_folders::list_drives(&self.drive_locations())
     }
     /// Where the cloud folders of [`Places::locations`] come from (sync clients: OneDrive, Nextcloud, Dropbox, the
-    /// Cloud Files API's sync roots, …): the network monitor reads them anew when [`Places::cloud_stamp`] changed.
+    /// Cloud Files API's sync roots, …): the network monitor reads them anew every
+    /// round.
     fn cloud_sources(&self) -> CloudSources;
-    /// A number that changes when the sync clients' configuration changed; cheap (one `stat` per configuration
-    /// file, on Windows the sync root registry key's last-write time).
-    fn cloud_stamp(&self) -> u64;
     /// Folders pinned in the system's file manager (Explorer's Quick access; GTK bookmarks on Linux), for
     /// "Import from the system" in Settings → Favorites. Blocking: call it from a worker.
     fn system_pinned_folders(&self) -> Vec<PathBuf>;

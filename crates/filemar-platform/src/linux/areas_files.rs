@@ -144,10 +144,6 @@ impl Places for LinuxPlatform {
         CloudSources::new(self.path_case(), crate::common::cloud_clients::ConfigFile::sources().collect())
     }
 
-    fn cloud_stamp(&self) -> u64 {
-        crate::common::cloud_clients::stamp()
-    }
-
     fn drive_locations(&self) -> Vec<Location> {
         locations::mounts()
     }

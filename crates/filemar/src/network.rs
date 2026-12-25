@@ -4,7 +4,7 @@
 //! on request (after mapping, disconnecting, mounting or ejecting); remembered drives whose server answers again
 //! are reconnected. The sidebar and This PC show unreachable entries grayed out with a red mark. Each round also
 //! re-reads the local drives and the volumes that can be mounted, so plugged-in sticks appear in the sidebar, and
-//! the cloud folders when the sync clients' configuration changed (`Places::cloud_stamp`).
+//! the cloud folders, so those of a client set up, changed or removed follow.
 
 use crate::action_error::{Action, ActionError};
 use filemar_fs::path::LocalPath;
@@ -94,7 +94,7 @@ pub(crate) struct NetSnapshot {
     pub(crate) drives: Vec<Location>,
     /// Volumes that are present but not mounted (Linux).
     pub(crate) volumes: Vec<filemar_platform::Volume>,
-    /// The sync clients' folders, as last read (read again only when their configuration changed).
+    /// The sync clients' folders, as last read.
     pub(crate) cloud: Vec<Location>,
     /// Counts the rounds that found other cloud folders.
     pub(crate) cloud_version: u64,
@@ -112,8 +112,6 @@ pub(crate) struct NetworkMonitor {
     repaint: filemar_ui_base::worker::Repaint,
     /// An error of a reconnect / disconnect for the status bar.
     failure: Arc<Mutex<Option<ActionError>>>,
-    /// The next round reads the cloud folders even when their configuration did not change.
-    cloud_wanted: Arc<std::sync::atomic::AtomicBool>,
     /// The rsync pairs' local folders, looked at each round.
     pair_folders: Arc<Mutex<Vec<PathBuf>>>,
 }
@@ -141,15 +139,13 @@ impl NetworkMonitor {
             let _ = volumes.send(());
         }));
         let (shared, ctxs) = (snapshot.clone(), repaint.clone());
-        let cloud_wanted: Arc<std::sync::atomic::AtomicBool> = Arc::default();
         let pair_folders: Arc<Mutex<Vec<PathBuf>>> = Arc::default();
-        let (wanted, folders) = (cloud_wanted.clone(), pair_folders.clone());
-        let monitor =
-            filemar_ui_base::worker::service("network-monitor", move || run(&shared, &ctxs, (&wanted, &folders), &rx));
+        let folders = pair_folders.clone();
+        let monitor = filemar_ui_base::worker::service("network-monitor", move || run(&shared, &ctxs, &folders, &rx));
         if let Err(e) = monitor {
             filemar_ui_base::trace::log(&format!("filemar: cannot start the network-monitor thread: {e}"));
         }
-        Self { snapshot, wake, repaint, failure: Arc::default(), cloud_wanted, pair_folders }
+        Self { snapshot, wake, repaint, failure: Arc::default(), pair_folders }
     }
 
     /// What the menu of the network location at `path` offers: to connect a remembered drive again, else to
@@ -232,13 +228,7 @@ impl NetworkMonitor {
         }
     }
 
-    /// Reads the cloud folders again now (the Cloud section's "Refresh").
-    pub(crate) fn refresh_cloud(&self) {
-        self.cloud_wanted.store(true, std::sync::atomic::Ordering::Relaxed);
-        self.check_now();
-    }
-
-    /// Checks again now (after mapping, reconnecting or disconnecting a drive).
+    /// Checks again now (after mapping, reconnecting or disconnecting a drive, and on the Cloud section's "Refresh").
     pub(crate) fn check_now(&self) {
         let _ = self.wake.send(());
     }
@@ -266,18 +256,14 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 fn run(
     snapshot: &Mutex<Arc<NetSnapshot>>,
     repaint: &filemar_ui_base::worker::Repaint,
-    (cloud_wanted, pair_folders): (&std::sync::atomic::AtomicBool, &Mutex<Vec<PathBuf>>),
+    pair_folders: &Mutex<Vec<PathBuf>>,
     wake: &Receiver<()>,
 ) {
     let platform = filemar_platform::current();
     // Probes that did not answer in time keep running; a location is not probed again until its probe returns.
     let in_flight: Arc<Mutex<HashSet<LocalPath>>> = Arc::default();
-    let mut cloud_stamp = None;
     loop {
-        let stamp = platform.places().cloud_stamp();
-        let forced = cloud_wanted.swap(false, std::sync::atomic::Ordering::Relaxed);
-        let cloud = (forced || cloud_stamp != Some(stamp)).then(|| platform.places().cloud_sources().folders());
-        cloud_stamp = Some(stamp);
+        let cloud = platform.places().cloud_sources().folders();
         let (locations, drives): (Vec<Location>, Vec<Location>) = platform
             .places()
             .drive_locations()
@@ -291,7 +277,6 @@ fn run(
         let changed = {
             let mut current = lock(snapshot);
             let other_drives = current.locations != locations || current.drives != drives;
-            let cloud = cloud.unwrap_or_else(|| current.cloud.clone());
             let other_cloud = !current.ready || current.cloud != cloud;
             let changed = other_drives
                 || other_cloud

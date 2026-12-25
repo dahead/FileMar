@@ -11,7 +11,6 @@ use crate::common::cloud_sources::CloudSource;
 use crate::types::{CloudEntry, CloudId, CloudProvider, Location};
 use filemar_fs::path::LocalPath;
 use std::path::Path;
-use windows::Win32::Foundation::FILETIME;
 use windows::Win32::Storage::FileSystem::{GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW};
 use windows::Win32::UI::Shell::SHLoadIndirectString;
 
@@ -99,12 +98,4 @@ fn google_drive() -> Vec<Location> {
         }
     }
     result
-}
-
-/// Changes when a sync root was registered, changed or removed (the manager key's last write).
-pub(super) fn stamp() -> u64 {
-    Key::open_machine(SYNC_ROOT_MANAGER)
-        .ok()
-        .and_then(|k| k.last_write())
-        .map_or(0, |t: FILETIME| (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime))
 }
