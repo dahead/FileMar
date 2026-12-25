@@ -315,7 +315,8 @@ PreparedBackground prepare_background(Background background) {
     output.tag = background.tag;
     output.color1 = float4(0.0, 0.0, 0.0, 0.0);
 
-    if (background.tag == 1) {
+    // maynard: layered light brings two colors as well.
+    if (background.tag == 1u || background.tag >= 4u) {
         output.color0 = hsla_to_rgba(background.colors[0].color);
         output.color1 = hsla_to_rgba(background.colors[1].color);
         // Interpolating in Oklab means converting the endpoints once rather
@@ -340,6 +341,68 @@ float dither_offset(float2 position) {
         | (z & 2u)
         | ((cell.y & 2u) >> 1);
     return (float(threshold) + 0.5) * (1.0 / 8.0) - 1.0;
+}
+
+// maynard: sheets of light one behind the other. `deep` is the color between them, `lit` that of
+// the light; `camera` shifts near sheets further than far ones; `pixels` is the length of one unit.
+// The three renderers have the same function and have to show the same picture.
+float light_noise(float2 p) {
+    return frac(sin(dot(p, float2(12.98, 78.23))) * 43758.5);
+}
+
+float3 layered_light(float3 deep, float3 lit, float night, float2 camera, float pixels,
+    Bounds bounds, float2 position) {
+    float2 local = position - bounds.origin;
+    // Up is positive, and the camera's way is the opposite of that of the sheets.
+    float2 u = float2(local.x - 0.5 * bounds.size.x, 0.5 * bounds.size.y - local.y) / pixels;
+    float2 c = float2(-camera.x, camera.y);
+
+    float2 glow = u + c * 0.012 - float2(0.28, 0.22);
+    float3 color = lerp(deep * lerp(0.82, 1.0, night), lit,
+        exp(-dot(glow, glow * float2(1.0, 2.2)) * 3.2) * lerp(0.75, 0.42, night));
+
+    if (night > 0.5) {
+        // Stars at two depths.
+        for (int j = 0; j < 2; j++) {
+            float v = float(j);
+            float2 y = (u + c * (0.008 + 0.010 * v)) * (58.0 - 20.0 * v) + v * 17.0;
+            float2 cell = floor(y);
+            float seed = light_noise(cell);
+            float2 star = frac(y) - 0.25
+                - 0.5 * float2(light_noise(cell + 3.0), light_noise(cell + 7.0));
+            color += float3(0.75, 0.86, 1.0) * step(0.955, seed)
+                * exp(-dot(star, star) * lerp(260.0, 150.0, v))
+                * (0.25 + 0.75 * light_noise(cell + 11.0));
+        }
+    }
+
+    // From the farthest sheet to the nearest.
+    for (int i = 0; i < 6; i++) {
+        float f = float(i);
+        float depth = 5.6 - f * 0.86;
+        float2 q = (u + c * 0.115 / depth) * (0.62 + depth * 0.17);
+        float w = q.x * 2.1 + f * 1.93;
+        float height = 0.26 - f * 0.115 + 0.115 * sin(w) + 0.045 * sin(w * 2.3 + f * 2.7)
+            + q.x * (0.20 - 0.07 * f);
+        float slope = 0.2415 * cos(w) + 0.21735 * cos(w * 2.3 + f * 2.7) + 0.2 - 0.07 * f;
+        float steepness = sqrt(1.0 + slope * slope);
+        float distance = (height - q.y) / steepness;
+        float edge = 1.6 / (pixels * (1.7 - f * 0.12));
+        // Its shadow on what lies behind it.
+        color *= 1.0 - lerp(0.20, 0.55, night) * exp(-max(-distance, 0.0) * (17.0 - f * 1.4))
+            * step(distance, 0.0) * (0.5 + 0.1 * f);
+        // Light from the upper left.
+        float inside = max(distance, 0.0);
+        float light = 0.5 + 0.5 * clamp((0.55 - slope * 0.75) / steepness, -1.0, 1.0);
+        float3 sheet = lerp(deep, lit, light * lerp(0.95, 0.50, night)
+            * (0.35 + 0.65 * exp(-inside * 3.6)) + 0.03 * night * f);
+        // What lies behind shines through, far away more than near.
+        sheet = lerp(sheet, color, 0.20 + 0.05 * (5.0 - f));
+        sheet += lit * light * (exp(-inside * 150.0) * lerp(0.22, 0.75, night)
+            + exp(-inside * 26.0) * lerp(0.07, 0.24, night));
+        color = lerp(color, sheet, smoothstep(-edge, edge, distance));
+    }
+    return pow(max(color, float3(0.0, 0.0, 0.0)), float3(0.96, 0.96, 0.96));
 }
 
 float4 background_color(PreparedBackground prepared, Background background, Bounds bounds,
@@ -418,6 +481,16 @@ float4 background_color(PreparedBackground prepared, Background background, Boun
             float x_index = floor(relative_position.x / cell_size);
             float y_index = floor(relative_position.y / cell_size);
             color.a *= saturate((x_index + y_index) % 2.0);
+            break;
+        }
+        case 4:
+        case 5: {
+            // maynard: sheets of light, by day or by night
+            float2 camera = float2(background.colors[0].percentage, background.colors[1].percentage);
+            float3 light = layered_light(prepared.color0.rgb, prepared.color1.rgb,
+                float(prepared.tag - 4u), camera, background.gradient_angle_or_pattern_height, bounds,
+                position);
+            color = float4(light + dither_offset(position) / 255.0, prepared.color0.a);
             break;
         }
     }

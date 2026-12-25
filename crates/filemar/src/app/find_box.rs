@@ -17,6 +17,7 @@ use filemar_core::keys::Key;
 use filemar_core::toolbar::ToolbarGroup;
 use filemar_i18n::t;
 use filemar_ui_base::keys::AsKeystroke;
+use filemar_ui_base::theme::look::{Dress as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, ClickEvent, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
@@ -114,9 +115,8 @@ impl SearchUi {
             .w_full()
             .h(px(m::CONTROL_HEIGHT))
             .rounded(px(m::RADIUS_CONTROL as f32))
-            .bg(p.content)
             .border_1()
-            .border_color(if focused { p.accent } else { p.divider })
+            .dress(&p.surface(Part::BarField, if focused { State::Focused } else { State::Rest }))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(|root, _, window, cx| {
                 root.with_part(search_ui::at, window, cx, |s, wcx| s.focus_search_box(wcx.window, wcx.cx))

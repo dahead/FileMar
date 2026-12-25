@@ -77,7 +77,7 @@ impl Render for Part {
                 Kind::StatusBar => {
                     // The status part's bar with what other parts show in it, the window's move handle and grip.
                     let sidebar = if SettingsStore::read(cx).layout.show_sidebar {
-                        root.panes.pane().sidebar_width()
+                        root.panes.pane().sidebar_width() + 2.0 * p.pane_gap()
                     } else {
                         0.0
                     };

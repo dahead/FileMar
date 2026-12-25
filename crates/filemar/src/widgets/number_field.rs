@@ -6,6 +6,7 @@
 use super::bounded::Bounded;
 use super::{ForwardedKey, InputEvent, TextInput};
 use filemar_ui_base::theme::Tone;
+use filemar_ui_base::theme::look::{Dress as _, Part, State};
 use filemar_ui_base::theme::{metrics as m, mix};
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
@@ -129,10 +130,10 @@ impl<T: Bounded> Render for NumberField<T> {
             .pr(px(2.0))
             .py(px(2.0))
             .rounded(px(m::RADIUS_CONTROL as f32))
-            .bg(p.content)
             .border_1()
-            .border_color(if self.invalid { Tone::Error.color(p) } else { mix(p.divider, p.text, 0.15) })
-            .when(focused && !self.invalid, |d| d.border_b_2().border_color(p.accent))
+            .dress(&p.surface(Part::Field, if focused && !self.invalid { State::Focused } else { State::Rest }))
+            .when(self.invalid, |d| d.border_color(Tone::Error.color(p)))
+            .when(focused && !self.invalid, |d| d.border_b_2())
             .child(div().flex_1().min_w_0().child(self.input.clone()))
             .child(stepper("minus", "−", -1, self.value.number() > T::MIN))
             .child(stepper("plus", "+", 1, self.value.number() < T::MAX))

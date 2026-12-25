@@ -26,6 +26,17 @@ impl Root {
         });
         let activation = cx.observe_window_activation(window, |root, window, cx| {
             root.with_part(super::menus::at, window, cx, |m, wcx| m.bar_mut().alt_reset(wcx.window));
+            // A look may draw an inactive window differently.
+            if filemar_ui_base::theme::palette(
+                crate::app_state::settings_store::SettingsStore::read(cx).appearance.theme,
+                window,
+                cx,
+            )
+            .stage()
+            .is_some()
+            {
+                window.refresh();
+            }
             if window.is_window_active() {
                 window_list::activated(&root.id, cx);
                 // Another filemar process may have changed the settings or the projects meanwhile.

@@ -33,6 +33,9 @@ pub struct PaintCx<'p, 'a> {
     pub clip: Rect,
     /// The color under the row (for fading icons and tag dots).
     pub under: Rgba,
+    /// The colors of the name and of everything else written in the row.
+    pub ink: Rgba,
+    pub quiet_ink: Rgba,
     /// How far the item is faded (cut, hidden).
     pub fade: f32,
     pub state: ItemState,

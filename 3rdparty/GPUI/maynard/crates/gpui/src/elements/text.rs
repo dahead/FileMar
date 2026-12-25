@@ -952,6 +952,12 @@ impl TextLayout {
                     .log_err();
             }
             if matches!(pass, TextPaintPass::All | TextPaintPass::Foreground) {
+                if let Some(shadow) = window.text_style().text_shadow
+                    && !shadow.color.is_transparent()
+                {
+                    line.paint_shadow(shadow, line_origin, line_height, align, bounds, window)
+                        .log_err();
+                }
                 line.paint(line_origin, line_height, align, Some(bounds), window, cx)
                     .log_err();
             }

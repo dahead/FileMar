@@ -27,6 +27,8 @@ pub struct MenuColors {
     pub accent: Hsla,
     /// Behind the highlighted entry.
     pub highlight: Hsla,
+    /// Text, hint and icon of the highlighted entry; `None`: as in the others.
+    pub highlight_text: Option<Hsla>,
     /// Behind the current item of a list.
     pub current: Hsla,
     /// A word's button in a row of choices.
@@ -47,6 +49,7 @@ impl Default for MenuColors {
             disabled_text: gray(0.45),
             accent: hsla(0.58, 0.7, 0.55, 1.),
             highlight: gray(0.22),
+            highlight_text: None,
             current: gray(0.19),
             button: gray(0.22),
             button_highlight: gray(0.32),

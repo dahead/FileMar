@@ -6,6 +6,7 @@ use super::Root;
 use super::side_panes::column_at;
 use crate::app_state::settings_store::SettingsStore;
 use filemar_core::settings::PaneSize;
+use filemar_ui_base::theme::look::{Dress as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, Context, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _, Pixels,
@@ -182,8 +183,14 @@ impl super::side_panes::SidePanes {
         }
         let both = preview.is_some() && pinned;
         let dragging = self.column().dragging();
-        let mut column =
-            div().relative().flex_none().w(px(self.column().column_width(cx))).h_full().flex().flex_col().bg(p.content);
+        let mut column = div()
+            .relative()
+            .flex_none()
+            .w(px(self.column().column_width(cx)))
+            .h_full()
+            .flex()
+            .flex_col()
+            .dress(&p.surface(Part::SideColumn, State::Rest));
         if let Some(preview) = preview {
             column = column.child(div().flex_1().min_h_0().child(preview));
         }

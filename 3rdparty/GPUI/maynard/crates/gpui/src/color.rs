@@ -1,3 +1,4 @@
+use crate::Point;
 use anyhow::{Context as _, bail};
 use gpui_util::canonical_float_bits;
 use schemars::{JsonSchema, json_schema};
@@ -750,6 +751,9 @@ pub(crate) enum BackgroundTag {
     LinearGradient = 1,
     PatternSlash = 2,
     Checkerboard = 3,
+    // maynard: sheets of light one behind the other, by day and by night.
+    LayeredLightByDay = 4,
+    LayeredLightByNight = 5,
 }
 
 /// A color space for color interpolation.
@@ -807,6 +811,11 @@ impl std::fmt::Debug for Background {
                 f,
                 "Checkerboard({:?}, {})",
                 self.solid, self.gradient_angle_or_pattern_height
+            ),
+            BackgroundTag::LayeredLightByDay | BackgroundTag::LayeredLightByNight => write!(
+                f,
+                "LayeredLight({:?}, {:?}, {:?}, {})",
+                self.tag, self.colors[0], self.colors[1], self.gradient_angle_or_pattern_height
             ),
         }
     }
@@ -867,6 +876,51 @@ pub fn checkerboard(color: impl Into<Hsla>, size: f32) -> Background {
         solid: color.into(),
         gradient_angle_or_pattern_height: size,
         ..Default::default()
+    }
+}
+
+/// maynard: whether [`LayeredLight`] is a bright haze or a dark sky with stars.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sky {
+    /// A bright haze; the sheets throw soft shadows.
+    Day,
+    /// Nearly black with stars; the edges of the sheets glow.
+    Night,
+}
+
+/// maynard: a background of real depth: curved sheets of light one behind the other. A camera that
+/// moves shifts near sheets further than far ones. It is opaque and lies behind other things.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LayeredLight {
+    /// Bright haze or dark sky.
+    pub sky: Sky,
+    /// The color of the depth between the sheets.
+    pub deep: Hsla,
+    /// The color of the light on the sheets.
+    pub lit: Hsla,
+    /// Where the camera stands, each axis from -1 to 1 with 0 in the middle: right and down.
+    pub camera: Point<f32>,
+    /// How many device pixels one logical pixel has, so that the sheets have the same size on
+    /// every screen.
+    pub scale_factor: f32,
+}
+
+impl From<LayeredLight> for Background {
+    fn from(light: LayeredLight) -> Self {
+        /// How many logical pixels the unit has that the shader measures the sheets in.
+        const UNIT: f32 = 700.;
+        Background {
+            tag: match light.sky {
+                Sky::Day => BackgroundTag::LayeredLightByDay,
+                Sky::Night => BackgroundTag::LayeredLightByNight,
+            },
+            gradient_angle_or_pattern_height: UNIT * light.scale_factor,
+            colors: [
+                linear_color_stop(light.deep, light.camera.x),
+                linear_color_stop(light.lit, light.camera.y),
+            ],
+            ..Default::default()
+        }
     }
 }
 
@@ -971,7 +1025,11 @@ impl Background {
     pub fn is_transparent(&self) -> bool {
         match self.tag {
             BackgroundTag::Solid => self.solid.is_transparent(),
-            BackgroundTag::LinearGradient => self.colors.iter().all(|c| c.color.is_transparent()),
+            BackgroundTag::LinearGradient
+            | BackgroundTag::LayeredLightByDay
+            | BackgroundTag::LayeredLightByNight => {
+                self.colors.iter().all(|c| c.color.is_transparent())
+            }
             BackgroundTag::PatternSlash => self.solid.is_transparent(),
             BackgroundTag::Checkerboard => self.solid.is_transparent(),
         }

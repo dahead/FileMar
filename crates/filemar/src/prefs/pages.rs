@@ -3,6 +3,7 @@
 //! use the same words.
 
 use super::dialog::SettingsDialog;
+use super::parts::fields::LookSliders;
 use super::parts::os_switch::OsSetting;
 use super::rows::Rows;
 use super::setting_id::{AppSetting, SettingId};
@@ -11,11 +12,15 @@ use crate::app_state::discovery::Discovery;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
 use crate::widgets::controls::switch;
-use filemar_core::settings::{AddressBar, ContextMenuStyle, NewTabPosition, ReduceMotion, Settings, Theme};
+use crate::widgets::slider::{Slider, SliderEvent};
+use filemar_core::settings::{
+    AddressBar, ContextMenuStyle, InterfaceLook, NewTabPosition, Parallax, ReduceMotion, SeeThrough, Settings, Theme,
+};
 use filemar_i18n::{Choice, Language, LanguageChoice, t, tf};
 use filemar_ui_base::theme::metrics as m;
 use gpui::{
-    Context, ParentElement as _, StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
+    AppContext as _, Context, ParentElement as _, StatefulInteractiveElement as _, Styled as _, div,
+    prelude::FluentBuilder as _, px,
 };
 
 pub(crate) fn general(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
@@ -39,7 +44,54 @@ pub(crate) fn general(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &m
     r.choice_among(AppSetting::Language, label, "", choice, &options, |s, choice| s.appearance.language = choice, cx);
 }
 
-pub(crate) fn appearance(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
+/// The look, with the sliders of a look that has a room behind its panes.
+fn look(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
+    r.section(t("prefs.look"));
+    r.choice(
+        AppSetting::InterfaceLook,
+        t("prefs.look_controls"),
+        t("prefs.look_help"),
+        s.appearance.look,
+        |s, v: InterfaceLook| s.appearance.look = v,
+        cx,
+    );
+    if r.p().stage().is_none() {
+        return;
+    }
+    let sliders = d.parts_mut().fields.look_sliders.get_or_insert_with(|| look_sliders(s, cx));
+    let (parallax, see_through) = (sliders.parallax.clone(), sliders.see_through.clone());
+    parallax.update(cx, |slider, cx| slider.set_value(s.appearance.parallax, cx));
+    see_through.update(cx, |slider, cx| slider.set_value(s.appearance.see_through, cx));
+    let (label, help) = (t("prefs.parallax"), t("prefs.parallax_help"));
+    if r.visible(&[label, help]) {
+        r.setting(label, help, parallax);
+    }
+    let (label, help) = (t("prefs.see_through"), t("prefs.see_through_help"));
+    if r.visible(&[label, help]) {
+        r.setting(label, help, see_through);
+    }
+}
+
+fn look_sliders(s: &Settings, cx: &mut Context<SettingsDialog>) -> LookSliders {
+    let parallax = cx.new(|cx| Slider::new(s.appearance.parallax, cx));
+    let see_through = cx.new(|cx| Slider::new(s.appearance.see_through, cx));
+    let subs = [
+        cx.subscribe(&parallax, |_, _, e: &SliderEvent<Parallax>, cx| {
+            if let SliderEvent::Committed(parallax) = *e {
+                SettingsStore::update(cx, |s| s.appearance.parallax = parallax);
+            }
+        }),
+        cx.subscribe(&see_through, |_, _, e: &SliderEvent<SeeThrough>, cx| {
+            if let SliderEvent::Committed(see_through) = *e {
+                SettingsStore::update(cx, |s| s.appearance.see_through = see_through);
+            }
+        }),
+    ];
+    LookSliders::new(parallax, see_through, subs)
+}
+
+pub(crate) fn appearance(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
+    look(r, s, d, cx);
     r.section(t("common.theme"));
     let names: Vec<&str> = Theme::ALL.iter().map(|&th| t(th.label())).collect();
     let mut texts = names.clone();

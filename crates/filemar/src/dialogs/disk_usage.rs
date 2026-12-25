@@ -15,6 +15,7 @@ use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_ui_base::format;
 use filemar_ui_base::keys::Pressed;
+use filemar_ui_base::theme::look::{Dress as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     App, Context, Div, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement, KeyDownEvent,
@@ -258,10 +259,8 @@ fn tooltip_box(tip: MapTip, at: Point<Pixels>, p: &Palette) -> Div {
         .px(px(8.0))
         .py(px(4.0))
         .rounded(px(m::RADIUS_CONTROL as f32))
-        .bg(p.popup)
         .border_1()
-        .border_color(p.divider)
-        .shadow_md()
+        .dress(&p.surface(Part::Popup, State::Rest))
         .text_size(px(m::FONT_SMALL))
         .child(div().child(tip.name))
         .child(div().text_color(p.text_secondary).child(tip.size))

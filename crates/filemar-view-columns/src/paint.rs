@@ -19,7 +19,7 @@ use filemar_ui_base::text::{Align, Painter, Size, faded};
 use filemar_ui_base::theme::metrics as m;
 use filemar_view::layout::Layout;
 use filemar_view::marks;
-use filemar_view::paint::{self, IconCtx, ItemState, ListedItem};
+use filemar_view::paint::{self, IconCtx, ItemPlace, ItemState, ListedItem};
 use filemar_view::rows::{GroupAction, HeadText, listing_label};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_host::{IconGeneration, PlacesIn, with_icons};
@@ -279,14 +279,16 @@ impl SideColumn {
                 let (at, item) = (row.as_usize(), self.rows.items()[row.as_usize()]);
                 let it = listing.item(item);
                 let row = self.layout.item_rect(row).translate(origin);
-                let mut under = p.content;
+                let (mut under, mut ink) = (p.content, ink);
                 if drop == Some(DropAt::Row(at)) {
                     let state = ItemState { drop_target: true, ..Default::default() };
-                    under = paint::background(pt, row.shrink2(v2(0.0, 1.0)), state, p);
+                    let skin = paint::background(pt, ItemPlace::Row(row.shrink2(v2(0.0, 1.0))), state, p);
+                    (under, ink) = (skin.under, skin.ink);
                 } else if self.picked_row() == Some(at) {
                     let hovered = hovered == Some(SideSpot::Row(at));
                     let state = ItemState { selected: true, hovered, inactive, ..Default::default() };
-                    under = paint::background(pt, row.shrink2(v2(0.0, 1.0)), state, p);
+                    let skin = paint::background(pt, ItemPlace::Row(row.shrink2(v2(0.0, 1.0))), state, p);
+                    (under, ink) = (skin.under, skin.ink);
                 } else if let Some(fill) = tc::side_fill(p, self.marked == Some(at), hovered == Some(SideSpot::Row(at)))
                 {
                     under = fill;

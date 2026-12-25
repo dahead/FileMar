@@ -149,9 +149,10 @@ pub use assets::{
 };
 pub use atlas::{AtlasTextureId, AtlasTextureKind, AtlasTile, TileId};
 pub use color::{
-    Background, ColorSpace, Hsla, LinearColorStop, Rgba, black, blue, checkerboard, green, hsla,
-    linear_color_stop, linear_gradient, opaque_grey, pattern_slash, red, rgb, rgba,
-    solid_background, swap_rgba_pa_to_bgra, transparent_black, transparent_white, white, yellow,
+    Background, ColorSpace, Hsla, LayeredLight, LinearColorStop, Rgba, Sky, black, blue,
+    checkerboard, green, hsla, linear_color_stop, linear_gradient, opaque_grey, pattern_slash, red,
+    rgb, rgba, solid_background, swap_rgba_pa_to_bgra, transparent_black, transparent_white, white,
+    yellow,
 };
 pub use easing::{
     bounce, ease_in_out, ease_out_quint, heartbeat, linear, pulsating_between, quadratic,
@@ -293,10 +294,10 @@ pub use spring::{
     SpringTarget, sampled_easing,
 };
 pub use style::{
-    AlignContent, AlignItems, AlignSelf, BoxShadow, Display, Fill, FlexDirection, FlexWrap,
+    AlignContent, AlignItems, AlignSelf, Bands, BoxShadow, Display, Fill, FlexDirection, FlexWrap,
     GridTemplate, GridTemplateMinSize, GridTemplateRefinement, HighlightStyle, JustifyContent,
     JustifyItems, JustifySelf, ObjectFit, Overflow, Position, Style, StyleRefinement, TextOverflow,
-    TextStyle, TextStyleRefinement, Visibility, WhiteSpace, combine_highlights,
+    TextShadow, TextStyle, TextStyleRefinement, Visibility, WhiteSpace, combine_highlights,
 };
 #[cfg(all(any(feature = "inspector", debug_assertions), not(rust_analyzer)))]
 pub use styled::styled_reflection;

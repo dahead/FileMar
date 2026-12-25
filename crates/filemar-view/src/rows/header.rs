@@ -10,7 +10,9 @@ use filemar_fs::listing::SortDirection;
 use filemar_i18n::t;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size};
-use filemar_ui_base::theme::{Palette, metrics as m, mix};
+use filemar_ui_base::theme::look::{Part, State, Surface};
+use filemar_ui_base::theme::{Palette, metrics as m};
+use gpui::Rgba;
 
 /// A shown column: its description, its offset from the left content edge and its width.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -144,8 +146,8 @@ pub(super) fn paint(h: &mut Header, core: &ListCore, painter: &mut Painter, bar:
     let p: &Palette = core.palette();
     h.bar = bar;
     h.left = left;
-    painter.rect(bar, 0.0, p.content);
-    painter.rect(Rect::from_min_max(v2(bar.left(), bar.bottom() - 1.0), bar.max), 0.0, p.divider);
+    let rest = p.surface(Part::ColumnHead, State::Rest);
+    painter.surface(bar, &Surface { corners: p.look.sizes().list_head, ..rest.clone() }, 0.0);
     let (sort, direction) = (core.shown().sort().key, core.shown().sort().direction);
     let hovering = match h.gesture {
         HeaderGesture::Idle | HeaderGesture::Pressed { .. } => bar.contains(pointer),
@@ -156,19 +158,20 @@ pub(super) fn paint(h: &mut Header, core: &ListCore, painter: &mut Painter, bar:
     painter.clipped(bar, |pt| {
         for &ShownColumn { column: c, spec, x, width: w } in &h.cols {
             let rect = Rect::from_min_size(v2(left + x, bar.top()), v2(w, m::LIST_HEADER_HEIGHT));
-            let fill = if held == Some(c) {
-                Some(mix(p.content, p.text, 0.10))
-            } else if hover == Some(c) {
-                Some(mix(p.content, p.text, 0.05))
-            } else {
-                None
+            let sorted = c == sort;
+            let state = match (held == Some(c), hover == Some(c), sorted) {
+                (true, ..) => State::Pressed,
+                (false, true, true) => State::ChosenHovered,
+                (false, true, false) => State::Hovered,
+                (false, false, true) => State::Chosen,
+                (false, false, false) => State::Rest,
             };
-            if let Some(fill) = fill {
-                pt.rect(rect.shrink2(v2(1.0, 2.0)), m::RADIUS_CONTROL as f32, fill);
+            let skin = p.surface(Part::ColumnHead, state);
+            if state != State::Rest {
+                pt.surface(rect.shrink2(p.look.sizes().head_inset), &skin, 0.0);
             }
             // The sort chevron stays at the cell's right edge while the column is resized; the label ends before it.
             let arrow_x = rect.right() - m::CELL_PAD - m::SORT_ARROW_HALF;
-            let sorted = c == sort;
             let mut text_clip = rect.shrink2(v2(2.0, 0.0));
             if sorted {
                 let end = arrow_x - m::SORT_ARROW_HALF - m::SORT_ARROW_GAP;
@@ -181,16 +184,17 @@ pub(super) fn paint(h: &mut Header, core: &ListCore, painter: &mut Painter, bar:
                     Align::Left,
                     t(spec.label),
                     Size::Body,
-                    p.text_secondary,
+                    skin.ink_or(p.text_secondary),
                 )
             });
             if sorted {
-                sort_arrow(pt, v2(arrow_x, rect.center().y), direction, p);
+                sort_arrow(pt, v2(arrow_x, rect.center().y), direction, skin.mark_or(p.text_tertiary));
             }
             let line =
                 Rect::from_min_max(v2(rect.right() - 1.0, rect.top() + 7.0), v2(rect.right(), rect.bottom() - 7.0));
-            pt.rect(line, 0.0, p.divider);
+            pt.rect(line, 0.0, skin.border);
         }
+        pt.rect(Rect::from_min_max(v2(bar.left(), bar.bottom() - 1.0), bar.max), 0.0, rest.border);
         if let HeaderGesture::Moving { column: c, grab } = h.gesture {
             let marker = h.cols.get(h.slot_at(pointer.x)).map_or(left + h.total_width(), |c| left + c.x);
             pt.rect(Rect::from_min_max(v2(marker - 1.0, bar.top()), v2(marker + 1.0, bar.bottom())), 0.0, p.accent);
@@ -211,12 +215,12 @@ pub(super) fn paint(h: &mut Header, core: &ListCore, painter: &mut Painter, bar:
 }
 
 /// Sort indicator: a small chevron centered on `center`, pointing down for descending.
-fn sort_arrow(painter: &mut Painter, center: V2, direction: SortDirection, p: &Palette) {
+fn sort_arrow(painter: &mut Painter, center: V2, direction: SortDirection, color: Rgba) {
     let half = m::SORT_ARROW_HALF;
     let dy = match direction {
         SortDirection::Ascending => -half / 2.0,
         SortDirection::Descending => half / 2.0,
     };
     let points = [center + v2(-half, -dy), center + v2(0.0, dy), center + v2(half, -dy)];
-    painter.polyline(&points, 1.2, p.text_tertiary);
+    painter.polyline(&points, 1.2, color);
 }

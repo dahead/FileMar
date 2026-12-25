@@ -6,6 +6,7 @@
 //! `FocusTrap`). Every dialog has a close button (X) in its top right corner that does what Esc does.
 
 use crate::glyphs::{Glyph, glyph};
+use filemar_ui_base::theme::look::{Dress as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, AnyView, App, Div, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Rgba,
@@ -29,10 +30,8 @@ pub(crate) fn dialog_frame(width: f32, p: &Palette) -> Div {
         .max_w_full()
         .p(px(m::DIALOG_PADDING as f32))
         .rounded(px(m::RADIUS_OVERLAY as f32))
-        .bg(p.popup)
         .border_1()
-        .border_color(mix(p.divider, p.text, 0.2))
-        .shadow_lg()
+        .dress(&p.surface(Part::Dialog, State::Rest))
         .text_color(p.text)
         .text_size(px(m::FONT_BODY))
 }

@@ -19,6 +19,7 @@ use crate::widgets::Tooltip;
 use filemar_fs::listing::{ExtCount, QuickFilter};
 use filemar_i18n::t;
 use filemar_ui_base::color::RgbExt as _;
+use filemar_ui_base::theme::look::{Dress as _, DressControl as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, App, ClickEvent, Context, Div, Entity, InteractiveElement as _, IntoElement, MouseButton,
@@ -68,7 +69,7 @@ impl SearchUi {
             .flex_none()
             .h(px(m::CHIPS_BAR_HEIGHT * shown))
             .overflow_hidden()
-            .bg(p.layer)
+            .dress(&p.surface(Part::Bar, State::Rest))
             .on_hover(cx.listener(|root, hovered: &bool, window, cx| {
                 root.with_part(search_ui::at, window, cx, |s, wcx| s.bar_hovered(*hovered, wcx))
             }))
@@ -252,8 +253,6 @@ fn chip_menu(chip: Chip, list: &Entity<FileList>, e: &ClickEvent, wcx: &mut WinC
 
 /// The rounded frame of a chip (and of the Stop button).
 pub(super) fn chip_frame(id: impl Into<gpui::ElementId>, active: bool, p: &Palette) -> gpui::Stateful<gpui::Div> {
-    let base = if active { mix(p.layer, p.accent, 0.14) } else { p.layer };
-    let (hover, pressed) = (mix(base, p.text, 0.06), mix(base, p.text, 0.12));
     div()
         .id(id)
         .flex()
@@ -261,9 +260,6 @@ pub(super) fn chip_frame(id: impl Into<gpui::ElementId>, active: bool, p: &Palet
         .items_center()
         .h(px(m::CHIP_HEIGHT))
         .rounded(px(m::CHIP_HEIGHT / 2.0))
-        .bg(base)
         .border_1()
-        .border_color(if active { mix(p.layer, p.accent, 0.6) } else { p.divider })
-        .hover(move |s| s.bg(hover))
-        .active(move |s| s.bg(pressed))
+        .dress_as(Part::Chip, State::toggle(active, true), p)
 }

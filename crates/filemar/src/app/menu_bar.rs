@@ -26,6 +26,7 @@ use filemar_core::settings::ColumnId;
 use filemar_core::step::Step;
 use filemar_platform::MenuBarPlace;
 use filemar_ui_base::keys::Pressed;
+use filemar_ui_base::theme::look::{Dress as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, App, Context, Entity, InteractiveElement as _, IntoElement, KeyDownEvent, Modifiers, MouseButton,
@@ -108,7 +109,13 @@ impl MenuBarState {
 
     /// The bar with its titles and the open menu under its title.
     fn bar(&self, p: &Palette, window: &Window, cx: &mut Context<Root>) -> impl IntoElement {
-        let mut bar = div().flex().flex_none().items_center().h(px(m::MENU_BAR_HEIGHT)).px(px(4.0)).bg(p.layer);
+        let mut bar = div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .h(px(m::MENU_BAR_HEIGHT))
+            .px(px(4.0))
+            .dress(&p.surface(Part::Bar, State::Rest));
         for menu in bar_menus() {
             let open = self.menu.as_ref().filter(|(m, _, _)| *m == menu).map(|(_, e, _)| e.clone());
             let is_open = open.is_some() || self.keyboard == Some(menu);

@@ -5,8 +5,8 @@ use crate::prefs::setting_id::ViewSetting;
 use crate::widgets::TextInput;
 use crate::widgets::bounded::Bounded;
 use crate::widgets::slider::Slider;
-use filemar_core::settings::ScrollLines;
-use filemar_i18n::tn;
+use filemar_core::settings::{Parallax, ScrollLines, SeeThrough};
+use filemar_i18n::{tf, tn};
 use filemar_view::settings_rows::SetChoice;
 use gpui::{Entity, Subscription};
 
@@ -50,6 +50,59 @@ impl Bounded for ScrollLines {
 
     fn text(self) -> String {
         tn!("prefs.rows", self.get())
+    }
+}
+
+impl Bounded for Parallax {
+    const MIN: i64 = 0;
+    const MAX: i64 = Parallax::MAX as i64;
+    const STEP: i64 = Parallax::STEP as i64;
+
+    fn from_number(n: i64) -> Self {
+        Parallax::new(n as u32)
+    }
+
+    fn number(self) -> i64 {
+        i64::from(self.percent())
+    }
+
+    fn text(self) -> String {
+        tf!("prefs.percent", self.percent())
+    }
+}
+
+impl Bounded for SeeThrough {
+    const MIN: i64 = 0;
+    const MAX: i64 = SeeThrough::MAX as i64;
+    const STEP: i64 = SeeThrough::STEP as i64;
+
+    fn from_number(n: i64) -> Self {
+        SeeThrough::new(n as u32)
+    }
+
+    fn number(self) -> i64 {
+        i64::from(self.percent())
+    }
+
+    fn text(self) -> String {
+        tf!("prefs.percent", self.percent())
+    }
+}
+
+/// The sliders of the Aqua look on the Appearance page; they save when released.
+pub(crate) struct LookSliders {
+    pub(crate) parallax: Entity<Slider<Parallax>>,
+    pub(crate) see_through: Entity<Slider<SeeThrough>>,
+    _subs: [Subscription; 2],
+}
+
+impl LookSliders {
+    pub(crate) fn new(
+        parallax: Entity<Slider<Parallax>>,
+        see_through: Entity<Slider<SeeThrough>>,
+        subs: [Subscription; 2],
+    ) -> Self {
+        LookSliders { parallax, see_through, _subs: subs }
     }
 }
 
@@ -104,5 +157,6 @@ pub(crate) struct Fields {
     pub(crate) date_pattern: Option<Field>,
     pub(crate) update_url: Option<Field>,
     pub(crate) sliders: Option<Sliders>,
+    pub(crate) look_sliders: Option<LookSliders>,
     pub(crate) view_sliders: ViewSliders,
 }

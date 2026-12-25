@@ -26,6 +26,7 @@ use filemar_fs::tags::TagId;
 use filemar_i18n::tr_mark;
 use filemar_i18n::{Language, t};
 use filemar_ui_base::place_label::PlaceLabel as _;
+use filemar_ui_base::theme::look::{Dress as _, Part, State};
 use filemar_ui_base::theme::{self, metrics as m, mix};
 use gpui::{
     AppContext as _, Context, Entity, EventEmitter, InteractiveElement as _, IntoElement, ParentElement as _, Render,
@@ -333,10 +334,8 @@ impl Render for CommandPalette {
             .w(px(WIDTH))
             .p(px(8.0))
             .rounded(px(m::RADIUS_OVERLAY as f32))
-            .bg(p.popup)
             .border_1()
-            .border_color(mix(p.divider, p.text, 0.2))
-            .shadow_lg()
+            .dress(&p.surface(Part::Popup, State::Rest))
             .text_color(p.text)
             .child(text_field(&self.input, p, window, cx))
             .child(list)

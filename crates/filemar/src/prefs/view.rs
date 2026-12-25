@@ -18,6 +18,7 @@ use filemar_core::keys::Key;
 use filemar_core::settings::Settings;
 use filemar_i18n::t;
 use filemar_ui_base::keys::Pressed;
+use filemar_ui_base::theme::look::{Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, Context, Div, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _,
@@ -99,7 +100,7 @@ fn nav(
         .child(text_field(d.search(), p, window, cx).mb(px(m::SETTINGS_SPACE_M)));
     for page in Page::ALL.into_iter() {
         let selected = !searching && page == d.page();
-        let color = if selected { p.text } else { p.text_secondary };
+        let color = p.surface(Part::PageEntry, State::toggle(selected, true)).ink_or(p.text);
         let found = hits.map(|h| h.on(page));
         let badge = found.filter(|&n| n > 0).map(|n| SharedString::from(n.to_string()));
         let item = nav_item(("page", page as usize), icons::page_icon(page, color), page.title(), badge, selected, p)
@@ -218,7 +219,7 @@ fn page_rows(
     match page {
         Page::General => pages::general(r, s, d, cx),
         Page::Appearance => {
-            pages::appearance(r, s, cx);
+            pages::appearance(r, s, d, cx);
             files::panes(r, s);
         }
         Page::Files => {

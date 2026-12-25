@@ -13,7 +13,7 @@ use filemar_i18n::t;
 use filemar_ui_base::format::{size_human, thousands};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size};
-use filemar_view::paint::{ItemState, background};
+use filemar_view::paint::{ItemPlace, ItemState, background};
 use filemar_view::view_cx::ViewRead;
 
 /// The day list's part of the view and how far its rows are scrolled.
@@ -131,7 +131,8 @@ impl Calendar {
                     hovered: matches!(self.hover.hovered(), Some(Spot::Row(h) | Spot::Folder(h)) if h == k),
                     ..ItemState::default()
                 };
-                background(pt, row.shrink2(v2(2.0, 1.0)), st, vcx.core.palette());
+                let skin = background(pt, ItemPlace::Row(row.shrink2(v2(2.0, 1.0))), st, vcx.core.palette());
+                let quiet = if skin.ground.is_some() { skin.quiet_ink } else { colors.text_dim };
                 let f = table.file(file);
                 let (top, bottom) = (row.top() + ts::LIST_ROW * 0.32, row.top() + ts::LIST_ROW * 0.7);
                 let left = row.left() + ts::TEXT_PAD;
@@ -140,12 +141,16 @@ impl Calendar {
                 pt.rect(swatch, 2.0, filemar_view::class_color::class_color(class, vcx.core.palette().brightness));
                 let (left, right) = (swatch.right() + ts::TEXT_PAD, row.right() - ts::TEXT_PAD);
                 format.write(f.date(self.kind), now, &mut buf);
-                let date_w = pt.text(v2(right, top), Align::Right, &buf, Size::Small, colors.text_dim);
+                let date_w = pt.text(v2(right, top), Align::Right, &buf, Size::Small, quiet);
                 size_human(f.size(), &mut buf);
-                let size_w = pt.text(v2(right, bottom), Align::Right, &buf, Size::Small, colors.text_dim);
+                let size_w = pt.text(v2(right, bottom), Align::Right, &buf, Size::Small, quiet);
                 let room = right - left - date_w - ts::TEXT_PAD;
                 if room >= ts::TEXT_MIN {
-                    let (line, _) = pt.name_line(table.name(file), colors.text, room);
+                    let (line, _) = pt.name_line(
+                        table.name(file),
+                        if skin.ground.is_some() { skin.ink } else { colors.text },
+                        room,
+                    );
                     pt.line(&line, left, top, Size::Body);
                 }
                 table.folder_below_root(f.folder(), &mut folder);
@@ -153,7 +158,7 @@ impl Calendar {
                 let on = link && self.hover.is_hovered(Spot::Folder(k));
                 let room = right - left - size_w - ts::TEXT_PAD;
                 if room >= ts::TEXT_MIN {
-                    let color = if on { vcx.core.palette().accent } else { colors.text_dim };
+                    let color = if on { vcx.core.palette().accent } else { quiet };
                     let (line, _) = pt.name_line_in(name, Size::Small, color, room);
                     pt.line(&line, left, bottom, Size::Small);
                 }

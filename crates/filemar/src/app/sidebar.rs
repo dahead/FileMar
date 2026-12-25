@@ -23,6 +23,7 @@ use filemar_i18n::t;
 use filemar_ui_base::color::RgbExt;
 use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::place_label::PlaceLabel as _;
+use filemar_ui_base::theme::look::{Dress as _, DressControl as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, Context, CursorStyle, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
@@ -133,9 +134,8 @@ impl NavPane {
             .flex_none()
             .w(px(self.sidebar_width()))
             .h_full()
-            .bg(p.content)
             .border_r_1()
-            .border_color(p.divider)
+            .dress(&p.surface(Part::Sidebar, State::Rest))
             .text_size(px(m::FONT_BODY * zoom))
             .child(list)
             .child(crate::widgets::wheel_zoom::ctrl_wheel(move |step, _, cx| {
@@ -333,6 +333,7 @@ fn side_row(
         .child(icon)
         .when(row.state.unreachable, |d| d.child(super::side_marks::unreachable()))
         .children(super::side_marks::pair_mark(row, p));
+    let ink = p.surface(Part::SideEntry, State::toggle(current, true)).ink_or(p.text);
     let expander = expander(pane, row, index, zoom, p, cx);
     // Virtual folders have no path worth showing: their name says it.
     let mut tip = match (&row.kind, &at) {
@@ -358,12 +359,11 @@ fn side_row(
         Some(place) => SideAction::GoNewTab(place.clone()),
         None => row.open_action(),
     };
-    let fill = if current { Some(mix(p.content, p.accent, 0.18)) } else { None };
     // A file drag over the entry drops into that folder (not into a virtual folder or an unreachable location).
     let drop_folder = at.filter(|place| !row.state.unreachable && !place.is_virtual());
     let file = row.is_file();
     let renaming = pane.renaming(row);
-    let label = pane.row_label(row, zoom, p, window, cx);
+    let label = pane.row_label(row, zoom, ink, p, window, cx);
     let el = div()
         .id(("side_row", index))
         .flex()
@@ -376,8 +376,7 @@ fn side_row(
         .pl(px(2.0 + row.indent as f32 * m::SIDEBAR_INDENT * zoom))
         .pr(px(6.0))
         .rounded(px(m::RADIUS_CONTROL as f32))
-        .when_some(fill, |d, f| d.bg(f))
-        .when(!current, |d| d.hover(|s| s.bg(mix(p.content, p.text, 0.08))))
+        .dress_as(Part::SideEntry, State::toggle(current, true), p)
         .when(focused, |d| d.border_1().border_color(p.accent))
         // No path tooltip over an open context menu.
         .when(!wcx.read.popup_open() && !renaming, |d| d.tooltip(Tooltip::text(tip)))

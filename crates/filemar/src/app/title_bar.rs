@@ -14,6 +14,7 @@ use crate::tabs::geometry::Strip;
 use crate::widgets::Tooltip;
 use filemar_i18n::t;
 use filemar_platform::CaptionButtons;
+use filemar_ui_base::theme::look::{Dress as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
@@ -64,7 +65,7 @@ impl Frame {
             .justify_end()
             .w_full()
             .h(px(m::TITLE_BAR_HEIGHT))
-            .bg(p.window)
+            .dress(&p.surface(Part::TabStrip, State::Rest))
             .when(caption_area, |d| d.window_control_area(WindowControlArea::Drag))
             .on_mouse_down(
                 MouseButton::Left,

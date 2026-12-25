@@ -2,14 +2,14 @@
 
 use super::{Frame, RowsCx};
 use crate::marks;
-use crate::paint::{self, IconCtx, ItemState};
+use crate::paint::{self, IconCtx, ItemPlace, ItemState};
 use filemar_core::settings::ClassicMode;
 use filemar_fs::listing::Rows;
 use filemar_ui_base::format;
-use filemar_ui_base::geom::{Rect, v2};
+use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
 use filemar_ui_base::theme::metrics as m;
-use gpui::{Rgba, px};
+use gpui::{Rgba, ShapedLine, px};
 
 /// Paints the visible cells; returns their rows.
 pub(super) fn paint(
@@ -31,11 +31,18 @@ pub(super) fn paint(
             continue;
         }
         let st = ItemState::of(&*list.core, item, row);
-        let under = paint::background(painter, rect, st, p);
+        let place = match mode {
+            ClassicMode::MediumIcons | ClassicMode::LargeIcons => {
+                ItemPlace::Cell { cell: rect, icon: cell_icon(rect, icon_size) }
+            }
+            ClassicMode::List | ClassicMode::Details | ClassicMode::Tiles => ItemPlace::Row(rect),
+        };
+        let skin = paint::background(painter, place, st, p);
+        let under = skin.under;
         marks::bar(painter, rect, list.compare_marks().and_then(|m| m.get(item).copied()), p);
         let it = *list.core.listing().item(item);
         let fade = list.fade(item, &it);
-        let text = faded(p.text, fade);
+        let text = faded(skin.ink, fade);
         let cy = rect.center().y;
         match mode {
             ClassicMode::List | ClassicMode::Details => {
@@ -92,7 +99,7 @@ pub(super) fn paint(
                     Some(t) => buf.push_str(t),
                     None => crate::columns::type_fallback(&ty, &mut buf),
                 }
-                let secondary = faded(p.text_secondary, fade);
+                let secondary = faded(skin.quiet_ink, fade);
                 let clip = rect.intersect(frame.clip);
                 painter.clipped(clip, |pt| pt.text(v2(x0, y), Align::Left, &buf, Size::Small, secondary));
                 if !it.is_dir() {
@@ -103,10 +110,7 @@ pub(super) fn paint(
                 list.core.viewport_mut().put_scratch(buf);
             }
             ClassicMode::MediumIcons | ClassicMode::LargeIcons => {
-                let icon = Rect::from_min_size(
-                    v2(rect.center().x - icon_size / 2.0, rect.top() + 6.0),
-                    v2(icon_size, icon_size),
-                );
+                let icon = cell_icon(rect, icon_size);
                 paint::icon(&list.read(), painter, ic, icon, item, icon_size, under);
                 let tags = list.tag_set(item);
                 if !tags.is_empty() {
@@ -117,7 +121,8 @@ pub(super) fn paint(
                     marks::paint_dots(painter, left, top, tags, list.status().tag_colors, under);
                 }
                 let name = list.display_name(item);
-                let elided = two_lines(painter, name, text, rect.width() - 8.0, rect.center().x, icon.bottom() + 4.0);
+                let look = NameLook { color: text, plate: skin.plate };
+                let elided = two_lines(painter, name, look, rect.width() - 8.0, rect.center().x, icon.bottom() + 4.0);
                 if elided && st.hovered {
                     let at = list.core.content().item_ref(item);
                     list.core.pointer_mut().tip = Some((rect, at));
@@ -128,34 +133,62 @@ pub(super) fn paint(
     rows
 }
 
+/// Where the icon of the icon views lies in its cell.
+fn cell_icon(cell: Rect, size: f32) -> Rect {
+    Rect::from_min_size(v2(cell.center().x - size / 2.0, cell.top() + 6.0), v2(size, size))
+}
+
+/// The colors of a name under an icon.
+#[derive(Clone, Copy)]
+struct NameLook {
+    color: Rgba,
+    /// Behind each line.
+    plate: Option<Rgba>,
+}
+
+impl NameLook {
+    /// How far the plate reaches beyond the text at each side.
+    const PLATE_PAD: f32 = 6.0;
+
+    /// Paints `line`, centered on `center`, with its plate.
+    fn line(self, painter: &mut Painter, line: &ShapedLine, center: V2) {
+        let width = f32::from(line.width());
+        if let Some(plate) = self.plate {
+            let height = painter.line_height(Size::Body);
+            let around = Rect::from_center_size(center, v2(width + 2.0 * Self::PLATE_PAD, height));
+            painter.rect(around, height / 2.0, plate);
+        }
+        painter.line(line, center.x - width / 2.0, center.y, Size::Body);
+    }
+}
+
 /// Paints `name` centered under an icon in at most two lines (broken anywhere, the rest elided with "…");
 /// returns whether it was shortened.
-fn two_lines(painter: &mut Painter, name: &str, color: Rgba, max: f32, center: f32, top: f32) -> bool {
+fn two_lines(painter: &mut Painter, name: &str, look: NameLook, max: f32, center: f32, top: f32) -> bool {
+    let color = look.color;
     let lh = painter.line_height(Size::Body);
     let full = painter.shape(name, Size::Body, color);
     let width = f32::from(full.width());
     if width <= max {
-        painter.line(&full, center - width / 2.0, top + lh / 2.0, Size::Body);
+        look.line(painter, &full, v2(center, top + lh / 2.0));
         return false;
     }
     let split = full.index_for_x(px(max)).filter(|&i| i > 0).unwrap_or(name.len().min(1));
     let split = (0..=split).rev().find(|&i| name.is_char_boundary(i)).unwrap_or(0).max(first_char_len(name));
     let (first, rest) = name.split_at(split.min(name.len()));
     let line = painter.shape(first, Size::Body, color);
-    let w = f32::from(line.width());
-    painter.line(&line, center - w / 2.0, top + lh / 2.0, Size::Body);
+    look.line(painter, &line, v2(center, top + lh / 2.0));
     let second = painter.shape(rest, Size::Body, color);
     let w2 = f32::from(second.width());
     if w2 <= max {
-        painter.line(&second, center - w2 / 2.0, top + lh * 1.5, Size::Body);
+        look.line(painter, &second, v2(center, top + lh * 1.5));
         return false;
     }
     let ellipsis = painter.glyph_width('…', Size::Body);
     let cut = second.index_for_x(px((max - ellipsis).max(0.0))).unwrap_or(0);
     let cut = (0..=cut).rev().find(|&i| rest.is_char_boundary(i)).unwrap_or(0);
     let line = painter.shape_with_ellipsis(&rest[..cut], Size::Body, color);
-    let w3 = f32::from(line.width());
-    painter.line(&line, center - w3 / 2.0, top + lh * 1.5, Size::Body);
+    look.line(painter, &line, v2(center, top + lh * 1.5));
     true
 }
 

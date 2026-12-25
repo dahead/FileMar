@@ -719,19 +719,18 @@ impl Render for DragBadge {
         let Some(label) = label else { return div() };
         let text = if n == 1 { label } else { filemar_i18n::tn!("ops.items", n, label, n) };
         let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window, cx);
+        use filemar_ui_base::theme::look::{Dress as _, Part, State};
         use filemar_ui_base::theme::metrics as m;
         div().pl(self.offset.x + px(16.0)).pt(self.offset.y + px(20.0)).child(
             div()
                 .px(px(8.0))
                 .py(px(4.0))
                 .rounded(px(m::RADIUS_CONTROL as f32))
-                .bg(p.popup)
                 .border_1()
-                .border_color(p.divider)
+                .dress(&p.surface(Part::Popup, State::Rest))
                 .text_size(px(m::FONT_SMALL))
                 .text_color(p.text)
                 .whitespace_nowrap()
-                .shadow_md()
                 .when_some(self.font.clone(), |d, font| d.font_family(font))
                 .child(text),
         )

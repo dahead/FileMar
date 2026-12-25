@@ -1,0 +1,221 @@
+//! How the interface is drawn: a control names the [`Part`] it is and the [`State`] it is in, and the palette's
+//! [`Look`] gives it the [`Surface`] to wear ([`Dress`]). The looks are [`Flat`] (plain surfaces) and [`Aqua`] (metal
+//! and glass in front of a [`Stage`] of real depth); no control knows which one is on.
+
+mod aqua;
+mod flat;
+mod surface;
+
+pub use aqua::Aqua;
+pub use flat::Flat;
+pub use surface::{Dress, DressControl, Rounding, Surface};
+
+use super::Palette;
+use crate::geom::V2;
+use gpui::{Rgba, Sky};
+
+/// What a piece of the interface is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Part {
+    /// The title bar with the tabs.
+    TabStrip,
+    /// What the bars below the title bar lie on, all together.
+    Frame,
+    /// One bar of the frame.
+    Bar,
+    StatusBar,
+    /// The navigation pane.
+    Sidebar,
+    /// The pane of the file list.
+    Files,
+    /// The pane of the preview and the shelf.
+    SideColumn,
+    /// What the floor mirrors of a pane, below it.
+    Reflection,
+    /// The shelf's area in the side column.
+    Shelf,
+    /// The front tab, or one under the pointer.
+    Tab,
+    /// A round button of the tab strip.
+    StripButton,
+    /// A button of the bars.
+    ToolButton,
+    /// A text field or the address in the bars.
+    BarField,
+    /// The strip of the shells' names above them.
+    Strip,
+    /// A shell's name in the strip.
+    Pill,
+    /// The entry of a popup menu under the pointer.
+    MenuEntry,
+    /// A filter chip.
+    Chip,
+    /// A push button in the content.
+    Button,
+    /// The dialog's default button.
+    PrimaryButton,
+    /// A small framed button or toggle that shows only an icon.
+    IconButton,
+    /// A drop-down's closed box.
+    DropDown,
+    /// The box of a check box, the ring of a radio button.
+    CheckMark,
+    /// The track of a switch.
+    Switch,
+    /// The knob of a switch or slider.
+    Knob,
+    /// The groove a slider's knob runs in.
+    Groove,
+    /// The part of the groove up to the knob.
+    GrooveFilled,
+    /// The whole of a progress bar.
+    ProgressTrack,
+    /// Its done part.
+    ProgressDone,
+    /// A text field in the content.
+    Field,
+    /// A box around related rows.
+    Group,
+    /// An entry of the navigation pane.
+    SideEntry,
+    /// A page in the settings' list.
+    PageEntry,
+    /// A drop-down list, tooltip or card over the window.
+    Popup,
+    /// A modal dialog.
+    Dialog,
+    /// The head of a column of the list.
+    ColumnHead,
+}
+
+/// How a part is right now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum State {
+    Rest,
+    Hovered,
+    Pressed,
+    /// Switched on, in front, or selected.
+    Chosen,
+    /// [`State::Chosen`] with the pointer over it.
+    ChosenHovered,
+    /// It has the keyboard.
+    Focused,
+    Disabled,
+}
+
+impl State {
+    /// A toggle's state without the pointer.
+    pub fn toggle(on: bool, enabled: bool) -> State {
+        match (enabled, on) {
+            (false, _) => State::Disabled,
+            (true, true) => State::Chosen,
+            (true, false) => State::Rest,
+        }
+    }
+}
+
+/// The form of a list item.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ItemForm {
+    /// A line of the details, list and tiles views.
+    Row,
+    /// An icon with its name below.
+    Cell,
+}
+
+/// How a list item is right now.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ItemStanding {
+    /// Selected, or a drag would drop into it.
+    pub chosen: bool,
+    /// Under the pointer, or a drag is over it.
+    pub touched: bool,
+    pub pressed: bool,
+    /// The list does not have the focus of the split view: its selection is gray.
+    pub idle: bool,
+}
+
+/// How a list item is drawn.
+#[derive(Clone)]
+pub struct ItemSkin {
+    /// Behind the item; `None`: nothing.
+    pub ground: Option<Surface>,
+    /// The color under the item, for what fades into it.
+    pub under: Rgba,
+    /// The name.
+    pub ink: Rgba,
+    /// Everything else that is written.
+    pub quiet_ink: Rgba,
+    /// Behind the name alone (cells).
+    pub plate: Option<Rgba>,
+    /// The line around the item that has the keyboard; `None`: its ground says it already.
+    pub focus_line: Option<Rgba>,
+}
+
+/// The room the panes stand in.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Stage {
+    pub sky: Sky,
+    /// The color between the sheets of light.
+    pub deep: Rgba,
+    /// The color of the light.
+    pub lit: Rgba,
+    /// Space around and between the panes.
+    pub gap: f32,
+}
+
+/// Sizes that differ between the looks.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sizes {
+    /// Height of the buttons in the bars.
+    pub tool_button: f32,
+    /// How much smaller than its column a column's head is drawn, at each side.
+    pub head_inset: V2,
+    /// The corners of the whole list head.
+    pub list_head: Option<Rounding>,
+    /// Space between the front tab and the bars below it.
+    pub below_tab: f32,
+}
+
+/// A way to draw the interface.
+pub trait Look: Sync {
+    fn surface(&self, part: Part, state: State, p: &Palette) -> Surface;
+
+    /// The skin of a list item.
+    fn item(&self, form: ItemForm, standing: ItemStanding, p: &Palette) -> ItemSkin;
+
+    /// The room behind the panes; `None`: they lie edge to edge.
+    fn stage(&self, p: &Palette) -> Option<Stage>;
+
+    /// What a pane's content paints below itself (transparent where the pane shows).
+    fn pane_ground(&self, p: &Palette) -> Rgba;
+
+    fn sizes(&self) -> Sizes;
+}
+
+impl Palette {
+    /// The skin of `part` in `state`.
+    pub fn surface(&self, part: Part, state: State) -> Surface {
+        self.look.surface(part, state, self)
+    }
+
+    /// The skin of a list item.
+    pub fn item(&self, form: ItemForm, standing: ItemStanding) -> ItemSkin {
+        self.look.item(form, standing, self)
+    }
+
+    /// The room behind the panes, if the look has one.
+    pub fn stage(&self) -> Option<Stage> {
+        self.look.stage(self)
+    }
+
+    /// Space around and between the panes (0: they lie edge to edge).
+    pub fn pane_gap(&self) -> f32 {
+        self.stage().map_or(0.0, |stage| stage.gap)
+    }
+
+    /// What a pane's content paints below itself.
+    pub fn pane_ground(&self) -> Rgba {
+        self.look.pane_ground(self)
+    }
+}

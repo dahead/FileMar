@@ -3,6 +3,7 @@
 //! window and hands them to the owner. [`DragLabel`] is the name under the pointer while an entry of a list is
 //! dragged to a new place (settings lists, the navigation pane).
 
+use filemar_ui_base::theme::look::{Dress as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, App, Context, IntoElement, MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Point, Render,
@@ -52,9 +53,8 @@ impl Render for DragLabel {
             .px(px(m::SETTINGS_SPACE_M))
             .py(px(m::SETTINGS_SPACE_S))
             .rounded(px(m::RADIUS_CONTROL as f32))
-            .bg(p.popup)
             .border_1()
-            .border_color(p.divider)
+            .dress(&p.surface(Part::Popup, State::Rest))
             .text_color(p.text)
             .child(self.name.clone())
     }

@@ -9,6 +9,7 @@ use crate::widgets::Tooltip;
 use crate::widgets::drag::DragLabel;
 use filemar_core::settings::TerminalPlacement;
 use filemar_i18n::t;
+use filemar_ui_base::theme::look::{Dress as _, DressControl as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, App, AppContext as _, Div, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
@@ -176,8 +177,7 @@ fn strip_bar(
                 .pl(px(m::TAB_PAD))
                 .pr(px(4.0))
                 .rounded(px(m::RADIUS_CONTROL as f32))
-                .when(active, |d| d.bg(p.content))
-                .when(!active, |d| d.hover(|s| s.bg(mix(p.layer, p.text, 0.08))))
+                .dress_as(Part::Pill, State::toggle(active, true), p)
                 .child(
                     div()
                         .max_w(px(m::TERMINAL_PILL_MAX_TEXT))
@@ -243,9 +243,8 @@ fn strip_bar(
         .gap(px(4.0))
         .h(px(m::TERMINAL_STRIP_HEIGHT))
         .px(px(6.0))
-        .bg(p.layer)
         .border_t_1()
-        .border_color(p.divider)
+        .dress(&p.surface(Part::Strip, State::Rest))
         .when(focused, |d| d.child(div().absolute().top_0().left_0().right_0().h(px(2.0)).bg(p.accent)))
         .child(pills)
         .child(right)

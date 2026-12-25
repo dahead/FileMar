@@ -16,6 +16,7 @@ use filemar_ui_base::anim;
 use filemar_ui_base::color::RgbExt;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
+use filemar_ui_base::theme::look::{ItemForm, ItemSkin, ItemStanding};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::Rgba;
 
@@ -55,27 +56,69 @@ pub fn stripe(p: &Palette) -> Rgba {
     mix(p.content, p.text, 0.035)
 }
 
-/// Fill and focus ring of an item (Explorer: subtle hover, accent-tinted selection, darker while pressed); returns
-/// the color under the item (for fading its icon).
-pub fn background(painter: &mut Painter, rect: Rect, st: ItemState, p: &Palette) -> Rgba {
-    let radius = m::RADIUS_CONTROL as f32;
-    // The selection of the unfocused half of a split view is gray, like Explorer's inactive selection.
-    let base = if st.inactive && !st.drop_target { p.text } else { p.accent };
-    let share = if st.inactive && !st.drop_target { 0.6 } else { 1.0 };
-    let tint = match (st.selected || st.drop_target, st.hovered || st.pressed || st.drop_target) {
-        (true, false) => Some(mix(p.content, base, 0.20 * share)),
-        (true, true) => Some(mix(p.content, base, 0.28 * share)),
-        (false, true) => Some(mix(p.content, p.text, 0.06)),
-        (false, false) => None,
-    };
-    let tint = if st.pressed { tint.map(|c| mix(c, p.text, 0.05)) } else { tint };
-    if let Some(fill) = tint {
-        painter.rect(rect, radius, fill);
+impl ItemState {
+    /// As the look's skins tell items apart.
+    fn standing(self) -> ItemStanding {
+        ItemStanding {
+            chosen: self.selected || self.drop_target,
+            touched: self.hovered || self.pressed || self.drop_target,
+            pressed: self.pressed,
+            idle: self.inactive && !self.drop_target,
+        }
     }
-    if st.focused || st.drop_target {
-        painter.stroke(rect, radius, 1.0, p.accent);
+}
+
+/// Where a list item is painted.
+#[derive(Clone, Copy, Debug)]
+pub enum ItemPlace {
+    Row(Rect),
+    /// A cell with its icon above the name.
+    Cell {
+        cell: Rect,
+        icon: Rect,
+    },
+}
+
+/// How far the ground of a selected cell reaches beyond its icon.
+const ICON_GROUND: f32 = 5.0;
+
+impl ItemPlace {
+    fn form(self) -> ItemForm {
+        match self {
+            ItemPlace::Row(_) => ItemForm::Row,
+            ItemPlace::Cell { .. } => ItemForm::Cell,
+        }
     }
-    tint.unwrap_or(p.content)
+
+    /// The whole item.
+    fn rect(self) -> Rect {
+        match self {
+            ItemPlace::Row(rect) | ItemPlace::Cell { cell: rect, .. } => rect,
+        }
+    }
+
+    /// Where the ground of `skin` goes: around the icon alone when the name has a plate of its own.
+    fn ground(self, skin: &ItemSkin) -> Rect {
+        match self {
+            ItemPlace::Cell { icon, .. } if skin.plate.is_some() => icon.shrink2(v2(-ICON_GROUND, -ICON_GROUND)),
+            ItemPlace::Row(rect) | ItemPlace::Cell { cell: rect, .. } => rect,
+        }
+    }
+}
+
+/// Ground and focus ring of the item at `place` (subtle hover, selection in the accent color, darker while pressed);
+/// returns its skin for what is painted on it.
+pub fn background(painter: &mut Painter, place: ItemPlace, st: ItemState, p: &Palette) -> ItemSkin {
+    let skin = p.item(place.form(), st.standing());
+    if let Some(ground) = &skin.ground {
+        painter.surface(place.ground(&skin), ground, 0.0);
+    }
+    if st.drop_target {
+        painter.stroke(place.rect(), m::RADIUS_CONTROL as f32, 1.0, p.accent);
+    } else if let Some(line) = skin.focus_line.filter(|_| st.focused) {
+        painter.stroke(place.rect(), m::RADIUS_CONTROL as f32, 1.0, line);
+    }
+    skin
 }
 
 /// What [`icon`] needs besides the item, and what a paint's icons were like ([`icons_painted`]).

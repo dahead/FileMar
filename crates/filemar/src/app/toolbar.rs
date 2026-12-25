@@ -33,6 +33,7 @@ use filemar_fs::compare::CompareMode;
 use filemar_fs::listing::GroupBy;
 use filemar_i18n::tr_mark;
 use filemar_i18n::{t, tf};
+use filemar_ui_base::theme::look::{Dress as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use filemar_view::registry::ModeIcon;
 use gpui::{
@@ -462,7 +463,7 @@ impl Menus {
             .h(px(m::COMMAND_BAR_HEIGHT))
             .px(px(6.0))
             .gap(px(8.0))
-            .bg(p.layer)
+            .dress(&p.surface(Part::Bar, State::Rest))
             .child(left)
             .children(middle)
             .child(right)

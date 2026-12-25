@@ -202,7 +202,8 @@ impl Root {
         }
         let pos = gpui::point(f32::from(e.position.x), f32::from(e.position.y));
         if self.panes.pane().sidebar.resizing() {
-            self.with_part(super::nav_pane::at, window, cx, |p, wcx| p.resize_sidebar(pos.x, wcx.window));
+            let gap = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window, cx).pane_gap();
+            self.with_part(super::nav_pane::at, window, cx, |p, wcx| p.resize_sidebar(pos.x - gap, wcx.window));
             cx.notify();
             return;
         }

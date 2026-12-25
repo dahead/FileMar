@@ -7,6 +7,7 @@ use super::focus::{Control, Kind, control};
 use filemar_core::folder_colors::{PaletteColor, Rgb};
 use filemar_i18n::{Choice, t};
 use filemar_ui_base::color::RgbExt as _;
+use filemar_ui_base::theme::look::{Dress as _, DressControl as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, App, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Rgba,
@@ -18,16 +19,18 @@ use std::sync::Arc;
 
 /// A radio button with its label; the caller adds `on_click`. A Tab stop that Space chooses.
 pub(crate) fn radio(id: impl Into<ElementId>, selected: bool, label: impl Into<SharedString>, p: &Palette) -> Control {
+    let skin = p.surface(Part::CheckMark, State::toggle(selected, true));
+    let dot = skin.mark_or(p.text);
     let ring = div()
         .flex()
         .flex_none()
         .items_center()
         .justify_center()
         .size(px(18.0))
-        .rounded(px(9.0))
         .border_1()
-        .border_color(if selected { p.accent } else { mix(p.divider, p.text, 0.35) })
-        .when(selected, |d| d.bg(p.accent).child(div().size(px(8.0)).rounded(px(4.0)).bg(p.on_accent())));
+        .dress(&skin)
+        .rounded(px(9.0))
+        .when(selected, |d| d.child(div().size(px(8.0)).rounded(px(4.0)).bg(dot)));
     let id = id.into();
     let inner = div()
         .id(id.clone())
@@ -71,6 +74,7 @@ pub(crate) fn icon_toggle(
     p: &Palette,
 ) -> Control {
     let id = id.into();
+    let state = State::toggle(on, true);
     let inner = div()
         .id(id.clone())
         .flex()
@@ -80,10 +84,8 @@ pub(crate) fn icon_toggle(
         .size(px(m::CONTROL_HEIGHT - 4.0))
         .rounded(px(m::RADIUS_CONTROL as f32))
         .border_1()
-        .border_color(if on { p.accent } else { mix(p.divider, p.text, 0.12) })
-        .when(on, |d| d.bg(mix(p.content, p.accent, 0.18)))
-        .when(!on, |d| d.hover(|s| s.bg(mix(p.layer, p.text, 0.06))))
-        .child(face(if on { p.accent } else { p.text_secondary }));
+        .dress_as(Part::IconButton, state, p)
+        .child(face(p.surface(Part::IconButton, state).mark_or(p.text_secondary)));
     control(id, inner, Kind::Toggle, p)
 }
 
@@ -100,10 +102,8 @@ pub(crate) fn icon_button(id: impl Into<ElementId>, face: impl FnOnce(Rgba) -> A
         .size(px(m::CONTROL_HEIGHT - 4.0))
         .rounded(px(m::RADIUS_CONTROL as f32))
         .border_1()
-        .border_color(mix(p.divider, p.text, 0.12))
-        .hover(|s| s.bg(mix(p.layer, p.text, 0.06)))
-        .active(|s| s.bg(mix(p.layer, p.text, 0.12)))
-        .child(face(p.text_secondary));
+        .dress_as(Part::IconButton, State::Rest, p)
+        .child(face(p.surface(Part::IconButton, State::Rest).mark_or(p.text_secondary)));
     control(id, inner, Kind::Button, p)
 }
 
@@ -129,26 +129,20 @@ pub(crate) fn icon_choices<T: Choice>(
 
 /// A group box: a card (Windows 11 settings) around related setting rows; the rows bring their own padding.
 pub(crate) fn group_box(p: &Palette) -> Div {
-    div().flex().flex_col().rounded(px(m::RADIUS_CONTROL as f32)).bg(p.content).border_1().border_color(p.divider)
+    div().flex().flex_col().rounded(px(m::RADIUS_CONTROL as f32)).border_1().dress(&p.surface(Part::Group, State::Rest))
 }
 
 /// A Fluent toggle switch with "On" / "Off" left of it; the caller adds `on_click`. A Tab stop that Space toggles.
 /// `enabled: false` dims it and takes no clicks.
 pub(crate) fn switch(id: impl Into<ElementId>, on: bool, enabled: bool, p: &Palette) -> Control {
     let knob_inset = (m::SWITCH_HEIGHT - m::SWITCH_KNOB) / 2.0 - 1.0;
-    let off_line = mix(p.divider, p.text, 0.55);
-    let (track, knob) = match (on, enabled) {
-        (true, true) => (p.accent, p.on_accent()),
-        (true, false) => (mix(p.layer, p.text, 0.25), p.layer),
-        (false, true) => (gpui::transparent_black().into(), p.text_secondary),
-        (false, false) => (gpui::transparent_black().into(), p.text_tertiary),
-    };
+    let skin = p.surface(Part::Switch, if enabled { State::toggle(on, true) } else { State::Disabled });
     let knob = div()
         .absolute()
         .top(px(knob_inset))
         .size(px(m::SWITCH_KNOB))
         .rounded(px(m::SWITCH_KNOB / 2.0))
-        .bg(knob)
+        .bg(skin.mark_or(p.text))
         .when(on, |d| d.right(px(knob_inset)))
         .when(!on, |d| d.left(px(knob_inset)));
     let switch = div()
@@ -157,15 +151,8 @@ pub(crate) fn switch(id: impl Into<ElementId>, on: bool, enabled: bool, p: &Pale
         .w(px(m::SWITCH_WIDTH))
         .h(px(m::SWITCH_HEIGHT))
         .rounded(px(m::SWITCH_HEIGHT / 2.0))
-        .bg(track)
         .border_1()
-        .border_color(if on && enabled {
-            p.accent
-        } else if enabled {
-            off_line
-        } else {
-            p.text_tertiary
-        })
+        .dress(&skin)
         .child(knob);
     let id = id.into();
     let state = if on { filemar_i18n::t("common.on") } else { filemar_i18n::t("common.off") };
@@ -203,14 +190,11 @@ pub(crate) fn nav_item(
         .h(px(m::MENU_ITEM_HEIGHT + 8.0))
         .pl(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S))
         .rounded(px(m::RADIUS_CONTROL as f32))
-        .text_color(if selected { p.text } else { p.text_secondary })
+        .dress_as(Part::PageEntry, State::toggle(selected, true), p)
         .when(selected, |d| {
-            d.bg(mix(p.layer, p.text, 0.07)).child(
-                div().absolute().left(px(0.0)).top(px(10.0)).w(px(3.0)).h(px(16.0)).rounded(px(2.0)).bg(p.accent),
-            )
+            let bar = p.surface(Part::PageEntry, State::Chosen).mark_or(p.accent);
+            d.child(div().absolute().left(px(0.0)).top(px(10.0)).w(px(3.0)).h(px(16.0)).rounded(px(2.0)).bg(bar))
         })
-        .when(!selected, |d| d.hover(|s| s.bg(mix(p.layer, p.text, 0.04))))
-        .active(|s| s.bg(mix(p.layer, p.text, 0.02)))
         .child(icon)
         .child(div().flex_1().min_w_0().child(label.into()))
         // A count at the right end (the settings' search: matches on the page).
@@ -301,14 +285,19 @@ pub(crate) fn progress_bar(fraction: f32, width: f32, p: &Palette) -> Div {
         .w(px(width))
         .h(px(4.0))
         .rounded(px(2.0))
-        .bg(mix(p.layer, p.text, 0.15))
-        .child(div().h_full().rounded(px(2.0)).bg(p.accent).w(relative(fraction.clamp(0.0, 1.0))))
+        .dress(&p.surface(Part::ProgressTrack, State::Rest))
+        .child(
+            div()
+                .h_full()
+                .rounded(px(2.0))
+                .dress(&p.surface(Part::ProgressDone, State::Rest))
+                .w(relative(fraction.clamp(0.0, 1.0))),
+        )
 }
 
 /// A calm indeterminate indicator (work of unknown length): a short segment sliding along a track. It only asks
 /// for frames while it is shown.
 pub(crate) fn busy_indicator(width: f32, p: &Palette) -> AnyElement {
-    let accent = p.accent;
     let segment = width * 0.3;
     div()
         .flex_none()
@@ -317,9 +306,15 @@ pub(crate) fn busy_indicator(width: f32, p: &Palette) -> AnyElement {
         .h(px(4.0))
         .rounded(px(2.0))
         .overflow_hidden()
-        .bg(mix(p.layer, p.text, 0.15))
+        .dress(&p.surface(Part::ProgressTrack, State::Rest))
         .child(filemar_ui_base::anim::looping(
-            div().absolute().top_0().h_full().w(px(segment)).rounded(px(2.0)).bg(accent),
+            div()
+                .absolute()
+                .top_0()
+                .h_full()
+                .w(px(segment))
+                .rounded(px(2.0))
+                .dress(&p.surface(Part::ProgressDone, State::Rest)),
             m::BUSY_PERIOD,
             move |d, t| d.left(px(-segment + (width + segment) * t)),
         ))
@@ -372,6 +367,6 @@ pub(crate) fn separator(p: &Palette) -> Div {
 /// reason where one helps (Fluent: disable only together with the reason).
 pub(crate) fn disabled_button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Control {
     let id = id.into();
-    let inner = super::button_base(id.clone(), label, p).bg(mix(p.layer, p.text, 0.02)).text_color(p.text_tertiary);
+    let inner = super::button_base(id.clone(), label).dress(&p.surface(Part::Button, State::Disabled));
     control(id, inner, Kind::Button, p).passive()
 }

@@ -7,6 +7,7 @@
 use super::bounded::Bounded;
 use filemar_core::keys::Key;
 use filemar_ui_base::keys::Pressed;
+use filemar_ui_base::theme::look::{Dress as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     App, Bounds, Context, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement, KeyDownEvent,
@@ -193,6 +194,7 @@ impl<T: Clone + 'static> Slider<T> {
     fn paint_track(&self, p: &Palette) -> impl IntoElement {
         let t = self.stops.fraction();
         let track = self.track.clone();
+        let knob = p.surface(Part::Knob, State::Rest);
         div()
             .relative()
             .flex_none()
@@ -207,10 +209,17 @@ impl<T: Clone + 'static> Slider<T> {
                     .w_full()
                     .h(px(4.0))
                     .rounded(px(2.0))
-                    .bg(mix(p.layer, p.text, 0.25)),
+                    .dress(&p.surface(Part::Groove, State::Rest)),
             )
             .child(
-                div().absolute().left_0().top(px(8.0)).w(px(self.width * t)).h(px(4.0)).rounded(px(2.0)).bg(p.accent),
+                div()
+                    .absolute()
+                    .left_0()
+                    .top(px(8.0))
+                    .w(px(self.width * t))
+                    .h(px(4.0))
+                    .rounded(px(2.0))
+                    .dress(&p.surface(Part::GrooveFilled, State::Rest)),
             )
             .child(
                 div()
@@ -219,13 +228,17 @@ impl<T: Clone + 'static> Slider<T> {
                     .left(px(self.width * t - 10.0))
                     .size(px(20.0))
                     .rounded(px(10.0))
-                    .bg(p.content)
                     .border_1()
-                    .border_color(mix(p.divider, p.text, 0.2))
+                    .dress(&knob)
                     .flex()
                     .items_center()
                     .justify_center()
-                    .child(div().size(px(if self.dragging { 10.0 } else { 12.0 })).rounded(px(6.0)).bg(p.accent)),
+                    .child(
+                        div()
+                            .size(px(if self.dragging { 10.0 } else { 12.0 }))
+                            .rounded(px(6.0))
+                            .bg(knob.mark_or(p.accent)),
+                    ),
             )
     }
 }

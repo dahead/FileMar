@@ -1,11 +1,15 @@
 //! Color palettes of all themes. Light/Dark follow Windows 11 (Fluent); the named schemes are filemar's own.
 
+use super::look::{Flat, Look};
 use crate::color::Brightness::{self, Dark, Light};
 use crate::color::hex;
 use filemar_core::settings::Theme;
 use gpui::{App, Rgba};
 
+#[derive(Clone, Copy)]
 pub struct Palette {
+    /// How the parts of the interface are drawn in these colors.
+    pub look: &'static dyn Look,
     pub brightness: Brightness,
     /// Title bar / tab strip.
     pub window: Rgba,
@@ -44,6 +48,7 @@ impl Palette {
 const fn p(brightness: Brightness, window: u32, layer: u32, content: u32, popup: u32, text: u32, text2: u32, text3: u32,
            divider: u32, accent: u32, success: u32, caution: u32) -> Palette {
     Palette {
+        look: &Flat,
         brightness,
         window: hex(window), layer: hex(layer), content: hex(content), popup: hex(popup), text: hex(text),
         text_secondary: hex(text2), text_tertiary: hex(text3), divider: hex(divider), accent: hex(accent),

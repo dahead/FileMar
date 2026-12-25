@@ -13,7 +13,7 @@ use filemar_fs::usage::{UsageId, UsageTree};
 use filemar_ui_base::format::size_human;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Painter, Size};
-use filemar_view::paint::{ItemState, background};
+use filemar_view::paint::{ItemPlace, ItemState, background};
 use filemar_view::view_cx::ViewRead;
 
 /// A row of the side list: its node, and which part of the list it is.
@@ -177,7 +177,7 @@ impl Space {
             drop_target: self.drops.is_drop(node),
             ..ItemState::default()
         };
-        background(pt, row.shrink2(v2(2.0, 1.0)), st, p);
+        let skin = background(pt, ItemPlace::Row(row.shrink2(v2(2.0, 1.0))), st, p);
         let cy = row.center().y - if share.is_some() { ts::SIZE_BAR / 2.0 } else { 0.0 };
         let left = row.left() + ts::TEXT_PAD;
         let swatch = Rect::from_center_size(v2(left + ts::SWATCH / 2.0, cy), v2(ts::SWATCH, ts::SWATCH));
@@ -186,12 +186,12 @@ impl Space {
         let (left, right) = (swatch.right() + ts::TEXT_PAD, row.right() - ts::TEXT_PAD);
         size.clear();
         size_human(tree[node].size, size);
-        let size_line = pt.shape(size, Size::Small, p.text_secondary);
+        let size_line = pt.shape(size, Size::Small, skin.quiet_ink);
         let size_w = f32::from(size_line.width());
         let room = right - left - size_w - ts::TEXT_PAD;
         if room >= ts::TEXT_MIN {
             let name = super::pick::node_name(tree, node);
-            let (line, _) = pt.name_line(&name, p.text, room);
+            let (line, _) = pt.name_line(&name, skin.ink, room);
             pt.line(&line, left, cy, Size::Body);
         }
         pt.line(&size_line, right - size_w, cy, Size::Small);

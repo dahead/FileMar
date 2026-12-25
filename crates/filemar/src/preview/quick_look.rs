@@ -11,6 +11,7 @@ use crate::commands::{Cmd, Command};
 use crate::widgets::Tooltip;
 use filemar_fs::path::Item;
 use filemar_i18n::t;
+use filemar_ui_base::theme::look::{Dress as _, Part, State};
 use filemar_ui_base::theme::{self, metrics as m, mix};
 use gpui::{
     AnyElement, Context, EventEmitter, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Render,
@@ -178,10 +179,8 @@ impl Render for QuickLook {
             .w(panel_size.width)
             .h(panel_size.height)
             .rounded(px(m::RADIUS_OVERLAY as f32))
-            .bg(p.popup)
             .border_1()
-            .border_color(p.divider)
-            .shadow_lg()
+            .dress(&p.surface(Part::Dialog, State::Rest))
             .opacity(k)
             .text_color(p.text)
             .occlude()

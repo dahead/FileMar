@@ -10,7 +10,8 @@ pub(crate) use glyphs::Glyph;
 use crate::widgets::Tooltip;
 use filemar_core::toolbar::GroupFold;
 use filemar_ui_base::pen;
-use filemar_ui_base::theme::{Palette, metrics as m, mix};
+use filemar_ui_base::theme::look::{DressControl as _, Part, State};
+use filemar_ui_base::theme::{Palette, metrics as m};
 use filemar_view::registry::ModeIcon;
 use gpui::{
     AnyElement, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
@@ -111,11 +112,11 @@ impl Item {
 
 /// The button for `item`; the caller adds `on_click` (only fire it while `item.enabled`).
 pub(crate) fn button(item: Item, p: &Palette) -> Stateful<Div> {
-    let color = if item.enabled { p.text } else { p.text_tertiary };
+    let state = State::toggle(item.checked, item.enabled);
+    let skin = p.surface(Part::ToolButton, state);
+    let mark = skin.mark_or(p.text);
     let accent = item.checked && item.enabled;
     let active = item.active && item.enabled;
-    let base = if item.checked { Some(mix(p.layer, p.accent, 0.18)) } else { None };
-    let hover = if item.checked { mix(p.layer, p.accent, 0.26) } else { mix(p.layer, p.text, 0.09) };
     let mut el = div()
         .id(item.id)
         .flex()
@@ -123,19 +124,17 @@ pub(crate) fn button(item: Item, p: &Palette) -> Stateful<Div> {
         .items_center()
         .justify_center()
         .gap(px(m::ICON_GAP))
-        .h(px(m::TOOL_BUTTON))
+        .h(px(p.look.sizes().tool_button))
         .min_w(px(m::TOOL_BUTTON))
         .px(px(m::TOOL_PADDING))
         .rounded(px(m::RADIUS_CONTROL as f32))
-        .text_color(if active { p.accent } else { color })
-        .when(active, |d| d.font_weight(FontWeight::BOLD))
-        .when_some(base, |d, fill| d.bg(fill))
-        .when(item.enabled, |d| d.hover(move |s| s.bg(hover)).active(|s| s.bg(mix(p.layer, p.text, 0.05))));
+        .dress_as(Part::ToolButton, state, p)
+        .when(active, |d| d.text_color(p.accent).font_weight(FontWeight::BOLD));
     match item.icon {
         Some(ToolIcon::Glyph(glyph)) => {
-            el = el.child(glyphs::icon(glyph, if accent || active { p.accent } else { color }, accent));
+            el = el.child(glyphs::icon(glyph, if active && !accent { p.accent } else { mark }, accent));
         }
-        Some(ToolIcon::Mode(icon)) => el = el.child(pen::icon(16.0, color, move |p| icon.paint(p))),
+        Some(ToolIcon::Mode(icon)) => el = el.child(pen::icon(16.0, mark, move |p| icon.paint(p))),
         Some(ToolIcon::Image(image)) => el = el.child(image),
         None => {}
     }

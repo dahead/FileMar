@@ -126,7 +126,7 @@ impl Render for PreviewPane {
             .size_full()
             .flex()
             .flex_col()
-            .bg(p.content)
+            .bg(p.pane_ground())
             .text_color(p.text)
             .child(
                 div()

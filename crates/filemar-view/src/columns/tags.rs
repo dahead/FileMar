@@ -33,7 +33,7 @@ impl ColumnCell for TagsCell {
         cx.facts.tag_names_into(cx.view.tag_set(cx.item), out);
     }
 
-    fn paint(&self, cx: &mut PaintCx<'_, '_>, painter: &mut Painter, ic: &mut IconCtx) -> bool {
+    fn paint(&self, cx: &mut PaintCx<'_, '_>, painter: &mut Painter, _: &mut IconCtx) -> bool {
         let tags = cx.vcx.tag_set(cx.item);
         if tags.is_empty() {
             return true;
@@ -44,7 +44,7 @@ impl ColumnCell for TagsCell {
         let w = painter.clipped(clip, |pt| marks::paint_dots(pt, left, cy, tags, colors, under));
         let mut text = cx.vcx.core.viewport_mut().take_scratch();
         cx.facts.tag_names_into(tags, &mut text);
-        let color = faded(ic.palette.text_secondary, cx.fade);
+        let color = faded(cx.quiet_ink, cx.fade);
         let pos = v2(left + w + m::TAG_GAP, cy);
         painter.clipped(clip, |pt| pt.text(pos, Align::Left, &text, Size::Body, color));
         cx.vcx.core.viewport_mut().put_scratch(text);

@@ -17,6 +17,10 @@ use std::path::Path;
 #[serde(default)]
 pub struct Appearance {
     pub theme: Theme,
+    #[serde(rename = "interface_look")]
+    pub look: InterfaceLook,
+    pub parallax: Parallax,
+    pub see_through: SeeThrough,
     #[serde(with = "language_choice")]
     pub language: filemar_i18n::LanguageChoice,
     pub reduce_motion: ReduceMotion,
@@ -34,6 +38,9 @@ impl Default for Appearance {
     fn default() -> Self {
         Self {
             theme: Theme::System,
+            look: InterfaceLook::Flat,
+            parallax: Parallax::default(),
+            see_through: SeeThrough::default(),
             language: filemar_i18n::LanguageChoice::System,
             reduce_motion: ReduceMotion::Automatic,
             dates: Default::default(),

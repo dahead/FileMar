@@ -9,10 +9,11 @@ use filemar_core::folder_colors::Rgb;
 use filemar_core::settings::Settings;
 use filemar_ui_base::color::RgbExt;
 use filemar_ui_base::color::RgbaExt as _;
+use filemar_ui_base::theme::look::{Dress as _, DressControl as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
-    Div, ElementId, InteractiveElement as _, IntoElement as _, ParentElement as _, Rgba, Stateful,
-    StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
+    Div, ElementId, InteractiveElement as _, IntoElement as _, ParentElement as _, Rgba, Stateful, Styled as _, div,
+    prelude::FluentBuilder as _, px,
 };
 
 pub(crate) struct TabLook {
@@ -115,8 +116,11 @@ pub(crate) fn tab(tab: &Tab, look: &TabLook, w: f32, h: f32, p: &Palette, settin
             body = body.child(inner(mix(p.window, p.accent, 0.25)).border_1().border_color(p.accent));
         }
         // A lighter rounded fill with a thin edge, like Firefox; group membership shows by the chip and the line.
-        TabHighlight::Active => body = body.child(inner(p.layer).border_1().border_color(p.divider).shadow_sm()),
-        TabHighlight::Hovered => body = body.child(inner(mix(p.window, p.text, 0.07))),
+        TabHighlight::Active => {
+            let front = inner(p.layer).border_1().dress(&p.surface(Part::Tab, State::Chosen));
+            body = body.child(front.bottom(px(p.look.sizes().below_tab)));
+        }
+        TabHighlight::Hovered => body = body.child(inner(p.window).dress(&p.surface(Part::Tab, State::Hovered))),
         TabHighlight::None => body = body.children(tint.map(inner)),
     }
     if look.separator {
@@ -263,8 +267,7 @@ pub(crate) fn bar_button(id: impl Into<ElementId>, p: &Palette) -> Stateful<Div>
         .justify_center()
         .size(px(m::NEW_TAB_BUTTON))
         .rounded(px(m::RADIUS_CONTROL as f32))
-        .hover(|s| s.bg(mix(p.window, p.text, 0.09)))
-        .active(|s| s.bg(mix(p.window, p.text, 0.05)))
+        .dress_as(Part::StripButton, State::Rest, p)
 }
 
 /// Icon of a shell tab: a prompt (`>_`) in a rounded frame.

@@ -2,7 +2,7 @@ use crate::{
     AbsoluteLength, AlignContent, AlignItems, AlignSelf, BorderStyle, CursorStyle, DefiniteLength,
     Display, Fill, FlexDirection, FlexWrap, Font, FontFeatures, FontStyle, FontWeight,
     GridPlacement, GridTemplate, GridTemplateMinSize, Hsla, JustifyContent, Length, SharedString,
-    StrikethroughStyle, StyleRefinement, TextAlign, TextOverflow, TextStyleRefinement,
+    StrikethroughStyle, StyleRefinement, TextAlign, TextOverflow, TextShadow, TextStyleRefinement,
     UnderlineStyle, WhiteSpace, px, relative, rems,
 };
 pub use gpui_macros::{
@@ -519,6 +519,14 @@ pub trait Styled: Sized {
     /// This value cascades to its child elements.
     fn text_color(mut self, color: impl Into<Hsla>) -> Self {
         self.text_style().color = Some(color.into());
+        self
+    }
+
+    /// maynard: sets a sharp shadow of the text, which makes it look engraved or raised.
+    ///
+    /// This value cascades to its child elements; a shadow without color ends it for them.
+    fn text_shadow(mut self, shadow: TextShadow) -> Self {
+        self.text_style().text_shadow = Some(shadow);
         self
     }
 

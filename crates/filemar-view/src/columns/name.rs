@@ -45,7 +45,7 @@ impl ColumnCell for NameCell {
         let tags = vcx.tag_set(item);
         let dots = if tags.is_empty() { 0.0 } else { marks::dots_width(tags) + m::TAG_GAP };
         let name = vcx.display_name(item);
-        let (line, short) = painter.name_line(name, faded(ic.palette.text, cx.fade), (max - dots).max(0.0));
+        let (line, short) = painter.name_line(name, faded(cx.ink, cx.fade), (max - dots).max(0.0));
         if short && cx.state.hovered {
             let tip = Rect::from_min_size(v2(x0, cx.row.top()), v2(f32::from(line.width()), cx.row.height()));
             let at = vcx.core.content().item_ref(item);

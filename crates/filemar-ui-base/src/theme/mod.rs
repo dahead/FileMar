@@ -1,6 +1,7 @@
-//! Theme system: palettes ([`palettes`]) and sizes/durations ([`metrics`]). "System" follows the window's
+//! Theme system: palettes ([`palettes`]), the looks that draw with them ([`look`]) and sizes/durations ([`metrics`]). "System" follows the window's
 //! appearance (light or dark); the named themes pin their palette. The drawn views' themes live with the views.
 
+pub mod look;
 pub mod metrics;
 pub mod mono;
 pub mod palettes;
@@ -8,18 +9,24 @@ mod source;
 mod tone;
 
 use crate::color::RgbExt as _;
-use filemar_core::settings::Theme;
+use filemar_core::settings::{InterfaceLook, Theme};
 use gpui::{Rgba, Window, WindowAppearance};
 pub use palettes::Palette;
 pub use source::{chosen, read_settings_with, settings};
 pub use tone::Tone;
 
-/// The palette in effect for `window` (System resolves to Light or Dark with the OS).
+/// The palette in effect for `window` (System resolves to Light or Dark with the OS), in the look chosen in the
+/// settings.
 pub fn palette(theme: Theme, window: &Window, cx: &gpui::App) -> &'static Palette {
-    palettes::of(theme, cx).unwrap_or(match window.appearance() {
+    let colors = palettes::of(theme, cx).unwrap_or(match window.appearance() {
         WindowAppearance::Dark | WindowAppearance::VibrantDark => palettes::dark(cx),
         WindowAppearance::Light | WindowAppearance::VibrantLight => palettes::light(cx),
-    })
+    });
+    let Some(appearance) = settings(cx).map(|s| &s.appearance) else { return colors };
+    match appearance.look {
+        InterfaceLook::Flat => colors,
+        InterfaceLook::Aqua => look::Aqua::new(appearance.see_through, window.is_window_active()).palette(colors),
+    }
 }
 
 /// Linear mix of two colors (`t` = 0 → `a`, 1 → `b`), opaque.

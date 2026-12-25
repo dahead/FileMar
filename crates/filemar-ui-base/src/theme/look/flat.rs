@@ -1,0 +1,175 @@
+//! The flat look: plain surfaces in the Fluent 2 / Windows 11 manner. A part's states differ by a trace of the text
+//! or accent color on the ground it lies on.
+
+use super::{ItemForm, ItemSkin, ItemStanding, Look, Part, Rounding, Sizes, Stage, State, Surface};
+use crate::color::hex_alpha;
+use crate::geom::v2;
+use crate::theme::{Palette, metrics as m, mix};
+use gpui::{BoxShadow, Rgba, px};
+
+pub struct Flat;
+
+/// No fill.
+const CLEAR: Rgba = hex_alpha(0, 0.0);
+
+/// The soft shadow below something raised, `y` down and `blur` wide.
+fn shadow(y: f32, blur: f32, spread: f32, strength: f32) -> BoxShadow {
+    BoxShadow::new(px(0.0), px(y), hex_alpha(0, strength).into()).blur_radius(px(blur)).spread_radius(px(spread))
+}
+
+/// A trace of the text color on `ground`: `hovered`, `pressed`, else `rest`; `None` paints nothing.
+fn trace(ground: Rgba, state: State, rest: Option<f32>, hovered: f32, pressed: f32, p: &Palette) -> Rgba {
+    let share = match state {
+        State::Hovered | State::ChosenHovered => Some(hovered),
+        State::Pressed => Some(pressed),
+        State::Rest | State::Chosen | State::Focused | State::Disabled => rest,
+    };
+    share.map_or(CLEAR, |share| mix(ground, p.text, share))
+}
+
+/// The accent color with a trace of the text color under the pointer, of the content when pressed.
+fn accent(state: State, p: &Palette) -> Rgba {
+    match state {
+        State::Hovered | State::ChosenHovered => mix(p.accent, p.text, 0.1),
+        State::Pressed => mix(p.accent, p.content, 0.2),
+        State::Rest | State::Chosen | State::Focused | State::Disabled => p.accent,
+    }
+}
+
+impl Look for Flat {
+    fn surface(&self, part: Part, state: State, p: &Palette) -> Surface {
+        let chosen = matches!(state, State::Chosen | State::ChosenHovered);
+        match part {
+            Part::TabStrip => Surface::filled(p.window),
+            Part::Frame | Part::Bar => Surface::filled(p.layer),
+            Part::StatusBar => Surface::filled(p.layer).bordered(p.divider),
+            Part::Sidebar | Part::Files | Part::SideColumn => Surface::filled(p.content).bordered(p.divider),
+            Part::Reflection => Surface::filled(CLEAR),
+            Part::Shelf => Surface::filled(p.layer),
+            Part::Tab => match state {
+                State::Chosen | State::ChosenHovered => Surface::filled(p.layer)
+                    .bordered(p.divider)
+                    .shaded([shadow(1.0, 3.0, 0.0, 0.1), shadow(1.0, 2.0, -1.0, 0.1)]),
+                State::Rest | State::Hovered | State::Pressed | State::Focused | State::Disabled => {
+                    Surface::filled(trace(p.window, state, None, 0.07, 0.07, p))
+                }
+            },
+            Part::StripButton => Surface::filled(trace(p.window, state, None, 0.09, 0.05, p)),
+            Part::ToolButton => match state {
+                State::Chosen => Surface::filled(mix(p.layer, p.accent, 0.18)).marked(p.accent),
+                State::ChosenHovered => Surface::filled(mix(p.layer, p.accent, 0.26)).marked(p.accent),
+                State::Disabled => Surface::filled(CLEAR).inked(p.text_tertiary),
+                State::Rest | State::Hovered | State::Pressed | State::Focused => {
+                    Surface::filled(trace(p.layer, state, None, 0.09, 0.05, p))
+                }
+            },
+            Part::BarField => {
+                let edge = if state == State::Focused { p.accent } else { p.divider };
+                Surface::filled(p.content).bordered(edge)
+            }
+            Part::Strip => Surface::filled(p.layer).bordered(p.divider),
+            Part::Pill if chosen => Surface::filled(p.content),
+            Part::Pill => Surface::filled(trace(p.layer, state, None, 0.08, 0.08, p)),
+            Part::MenuEntry => Surface::filled(mix(p.popup, p.text, 0.08)),
+            Part::Chip => {
+                let ground = if chosen { mix(p.layer, p.accent, 0.14) } else { p.layer };
+                let edge = if chosen { mix(p.layer, p.accent, 0.6) } else { p.divider };
+                Surface::filled(trace(ground, state, Some(0.0), 0.06, 0.12, p)).bordered(edge)
+            }
+            Part::Button | Part::DropDown => {
+                let rest = if state == State::Disabled { 0.02 } else { 0.04 };
+                let edge = if state == State::Focused { p.accent } else { mix(p.divider, p.text, 0.12) };
+                let button = Surface::filled(trace(p.layer, state, Some(rest), 0.08, 0.02, p)).bordered(edge);
+                if state == State::Disabled { button.inked(p.text_tertiary) } else { button }
+            }
+            Part::PrimaryButton => Surface::filled(accent(state, p)).bordered(p.accent).inked(p.on_accent()),
+            Part::IconButton if chosen => {
+                Surface::filled(mix(p.content, p.accent, 0.18)).bordered(p.accent).marked(p.accent)
+            }
+            Part::IconButton => Surface::filled(trace(p.layer, state, None, 0.06, 0.12, p))
+                .bordered(mix(p.divider, p.text, 0.12))
+                .marked(p.text_secondary),
+            Part::CheckMark if chosen => Surface::filled(p.accent).bordered(p.accent).marked(p.on_accent()),
+            Part::CheckMark => Surface::filled(CLEAR).bordered(mix(p.divider, p.text, 0.35)),
+            Part::Switch => match state {
+                State::Chosen | State::ChosenHovered => {
+                    Surface::filled(p.accent).bordered(p.accent).marked(p.on_accent())
+                }
+                State::Disabled => Surface::filled(CLEAR).bordered(p.text_tertiary).marked(p.text_tertiary),
+                State::Rest | State::Hovered | State::Pressed | State::Focused => {
+                    Surface::filled(CLEAR).bordered(mix(p.divider, p.text, 0.55)).marked(p.text_secondary)
+                }
+            },
+            Part::Knob => Surface::filled(p.content).bordered(mix(p.divider, p.text, 0.2)).marked(p.accent),
+            Part::Groove => Surface::filled(mix(p.layer, p.text, 0.25)),
+            Part::ProgressTrack => Surface::filled(mix(p.layer, p.text, 0.15)),
+            Part::GrooveFilled | Part::ProgressDone => Surface::filled(p.accent),
+            Part::Field => Surface::filled(p.content).bordered(match state {
+                State::Focused => p.accent,
+                State::Rest
+                | State::Hovered
+                | State::Pressed
+                | State::Chosen
+                | State::ChosenHovered
+                | State::Disabled => mix(p.divider, p.text, 0.15),
+            }),
+            Part::Group => Surface::filled(p.content).bordered(p.divider),
+            Part::SideEntry if chosen => Surface::filled(mix(p.content, p.accent, 0.18)),
+            Part::SideEntry => Surface::filled(trace(p.content, state, None, 0.08, 0.08, p)),
+            Part::PageEntry => match state {
+                State::Chosen | State::ChosenHovered => {
+                    Surface::filled(mix(p.layer, p.text, 0.07)).inked(p.text).marked(p.accent)
+                }
+                State::Rest | State::Hovered | State::Pressed | State::Focused | State::Disabled => {
+                    Surface::filled(trace(p.layer, state, None, 0.04, 0.02, p)).inked(p.text_secondary)
+                }
+            },
+            Part::Popup => Surface::filled(p.popup)
+                .bordered(mix(p.divider, p.text, 0.2))
+                .shaded([shadow(4.0, 6.0, -1.0, 0.1), shadow(2.0, 4.0, -2.0, 0.1)]),
+            Part::Dialog => Surface::filled(p.popup)
+                .bordered(mix(p.divider, p.text, 0.2))
+                .shaded([shadow(10.0, 15.0, -3.0, 0.1), shadow(4.0, 6.0, -4.0, 0.1)]),
+            Part::ColumnHead => Surface::filled(trace(p.content, state, Some(0.0), 0.05, 0.10, p))
+                .bordered(p.divider)
+                .rounded(m::RADIUS_CONTROL as f32),
+        }
+    }
+
+    fn item(&self, _: ItemForm, standing: ItemStanding, p: &Palette) -> ItemSkin {
+        // The selection of the unfocused half of a split view is gray, like Explorer's inactive selection.
+        let (base, share) = if standing.idle { (p.text, 0.6) } else { (p.accent, 1.0) };
+        let tint = match (standing.chosen, standing.touched) {
+            (true, false) => Some(mix(p.content, base, 0.20 * share)),
+            (true, true) => Some(mix(p.content, base, 0.28 * share)),
+            (false, true) => Some(mix(p.content, p.text, 0.06)),
+            (false, false) => None,
+        };
+        let tint = if standing.pressed { tint.map(|c| mix(c, p.text, 0.05)) } else { tint };
+        ItemSkin {
+            ground: tint.map(|tint| Surface::filled(tint).rounded(m::RADIUS_CONTROL as f32)),
+            under: tint.unwrap_or(p.content),
+            ink: p.text,
+            quiet_ink: p.text_secondary,
+            plate: None,
+            focus_line: Some(p.accent),
+        }
+    }
+
+    fn stage(&self, _: &Palette) -> Option<Stage> {
+        None
+    }
+
+    fn pane_ground(&self, p: &Palette) -> Rgba {
+        p.content
+    }
+
+    fn sizes(&self) -> Sizes {
+        Sizes {
+            tool_button: m::TOOL_BUTTON,
+            head_inset: v2(1.0, 2.0),
+            list_head: Some(Rounding::All(0.0)),
+            below_tab: 3.0,
+        }
+    }
+}

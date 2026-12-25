@@ -4,7 +4,7 @@
 use super::{Frame, RowsCx, RowsStyle, ShownColumn};
 use crate::columns::{CellCx, PaintCx};
 use crate::marks;
-use crate::paint::{self, IconCtx, ItemState};
+use crate::paint::{self, IconCtx, ItemPlace, ItemState};
 use filemar_fs::listing::Rows;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
@@ -32,8 +32,9 @@ pub(super) fn paint(
         if striped {
             painter.rect(rect, 0.0, stripe);
         }
-        let under = paint::background(painter, rect.shrink2(v2(0.0, 1.0)), st, p);
-        let under = if striped && under == p.content { stripe } else { under };
+        let skin = paint::background(painter, ItemPlace::Row(rect.shrink2(v2(0.0, 1.0))), st, p);
+        let under = if striped && skin.ground.is_none() { stripe } else { skin.under };
+        let (ink, quiet_ink) = (skin.ink, skin.quiet_ink);
         marks::bar(painter, rect, vcx.compare_marks().and_then(|m| m.get(item).copied()), p);
         let it = *vcx.core.listing().item(item);
         let fade = vcx.fade(item, &it);
@@ -43,8 +44,21 @@ pub(super) fn paint(
             if !clip.is_positive() {
                 continue;
             }
-            let mut pcx =
-                PaintCx { vcx, facts: *facts, item, it: &it, row: rect, cell, clip, under, fade, state: st, icon_size };
+            let mut pcx = PaintCx {
+                vcx,
+                facts: *facts,
+                item,
+                it: &it,
+                row: rect,
+                cell,
+                clip,
+                under,
+                ink,
+                quiet_ink,
+                fade,
+                state: st,
+                icon_size,
+            };
             if spec.cell.paint(&mut pcx, painter, ic) {
                 continue;
             }
@@ -60,7 +74,7 @@ pub(super) fn paint(
                     Align::Center => cell.center().x,
                     Align::Right => cell.right() - m::CELL_PAD,
                 };
-                let color = faded(p.text_secondary, fade);
+                let color = faded(quiet_ink, fade);
                 painter.clipped(clip, |pt| pt.text(v2(x, cell.center().y), spec.align, &text, Size::Body, color));
             }
             vcx.core.viewport_mut().put_scratch(text);

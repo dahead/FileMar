@@ -4,7 +4,9 @@
 
 use crate::widgets::focus::{self, Control, Kind};
 use crate::widgets::pen::{self, Pen};
+use filemar_ui_base::theme::look::{Dress as _, DressControl as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
+use gpui::prelude::FluentBuilder as _;
 use gpui::{
     Div, ElementId, FontWeight, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Rgba,
     SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, div, px,
@@ -22,11 +24,9 @@ pub(crate) fn card(p: &Palette) -> Div {
         .pr(px(10.0))
         .pt(px(10.0))
         .pb(px(12.0))
-        .bg(p.popup)
         .rounded(px(m::RADIUS_OVERLAY as f32))
         .border_1()
-        .border_color(p.divider)
-        .shadow_md()
+        .dress(&p.surface(Part::Popup, State::Rest))
         .text_color(p.text)
         .text_size(px(m::FONT_BODY))
 }
@@ -69,22 +69,8 @@ pub(crate) fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, p
         .border_1()
         .text_size(px(m::FONT_SMALL + 1.0))
         .child(label.into());
-    let inner = if primary {
-        let (hover, pressed) = (mix(p.accent, p.text, 0.1), mix(p.accent, p.popup, 0.2));
-        base.bg(p.accent)
-            .border_color(p.accent)
-            .text_color(p.on_accent())
-            .font_weight(FontWeight::SEMIBOLD)
-            .hover(move |s| s.bg(hover))
-            .active(move |s| s.bg(pressed))
-    } else {
-        let (fill, hover, pressed) =
-            (mix(p.popup, p.text, 0.05), mix(p.popup, p.text, 0.1), mix(p.popup, p.text, 0.03));
-        base.bg(fill)
-            .border_color(mix(p.divider, p.text, 0.1))
-            .hover(move |s| s.bg(hover))
-            .active(move |s| s.bg(pressed))
-    };
+    let part = if primary { Part::PrimaryButton } else { Part::Button };
+    let inner = base.when(primary, |d| d.font_weight(FontWeight::SEMIBOLD)).dress_as(part, State::Rest, p);
     focus::control(id, inner, Kind::Button, p).passive()
 }
 

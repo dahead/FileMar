@@ -17,6 +17,7 @@ use crate::widgets::Tooltip;
 use filemar_core::step::Step;
 use filemar_fs::compare::{CompareMode, FilterMark, Progress};
 use filemar_i18n::t;
+use filemar_ui_base::theme::look::{Dress as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
@@ -136,8 +137,8 @@ impl CompareSession {
             .flex_none()
             .h(px(m::CHIPS_BAR_HEIGHT * shown))
             .overflow_hidden()
-            .bg(p.layer)
             .border_b_1()
+            .dress(&p.surface(Part::Bar, State::Rest))
             .border_color(p.divider)
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(row);

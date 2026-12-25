@@ -5,7 +5,8 @@
 //! [`DropdownSlot::view`] to [`dropdown`]. A drop-down's element id comes from its key.
 
 use filemar_i18n::{Choice, t};
-use filemar_ui_base::theme::{Palette, metrics as m, mix};
+use filemar_ui_base::theme::look::{DressControl as _, Part, State};
+use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, App, Context, ElementId, Entity, Focusable as _, InteractiveElement as _, IntoElement,
     ParentElement as _, Pixels, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Window, div,
@@ -130,10 +131,8 @@ pub(crate) fn dropdown<V: 'static, K: MenuKey>(
         .h(px(m::CONTROL_HEIGHT))
         .px(px(10.0))
         .rounded(px(m::RADIUS_CONTROL as f32))
-        .bg(mix(p.layer, p.text, 0.04))
         .border_1()
-        .border_color(if open { p.accent } else { mix(p.divider, p.text, 0.12) })
-        .hover(|s| s.bg(mix(p.layer, p.text, 0.08)))
+        .dress_as(Part::DropDown, if open { State::Focused } else { State::Rest }, p)
         .child(div().flex_1().overflow_hidden().whitespace_nowrap().text_ellipsis().child(label.into()))
         .child(div().text_color(p.text_secondary).child("⌄"));
     let button =

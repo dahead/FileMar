@@ -15,6 +15,7 @@ use filemar_fs::compare::{Keep, Progress};
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_ui_base::notice::Notice;
+use filemar_ui_base::theme::look::{Dress as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, ClickEvent, ClipboardItem, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
@@ -88,8 +89,8 @@ impl CompareSession {
         let bar = div()
             .id("compare_result_bar")
             .flex_none()
-            .bg(p.layer)
             .border_b_1()
+            .dress(&p.surface(Part::Bar, State::Rest))
             .border_color(p.divider)
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(row);

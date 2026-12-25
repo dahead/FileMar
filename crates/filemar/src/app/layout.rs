@@ -24,10 +24,12 @@ use filemar_core::keys::Key;
 use filemar_core::toolbar::ToolbarGroup;
 use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::notice::Notice;
-use filemar_ui_base::theme::{self, metrics as m};
+use filemar_ui_base::theme::look::{Dress as _, Part, State};
+use filemar_ui_base::theme::{self, Palette, metrics as m};
 use gpui::{
-    Context, DragMoveEvent, ExternalPaths, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
-    NavigationDirection, ParentElement as _, Render, Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    AnyElement, Context, Div, DragMoveEvent, ExternalPaths, InteractiveElement as _, IntoElement, KeyDownEvent,
+    MouseButton, NavigationDirection, ParentElement as _, Render, Styled as _, Window, div,
+    prelude::FluentBuilder as _, px, relative,
 };
 
 impl Render for Root {
@@ -55,6 +57,10 @@ impl Render for Root {
         let others_cover = self.is_modal() || self.bars.cover_content();
         self.with_part(preview::at, window, cx, |p, wcx| p.sync(others_cover, wcx));
         let content = self.with_part(workspace::at, window, cx, |w, wcx| w.split.render(&w.tabs, p, wcx));
+        // The panes stand in the look's room, if it has one; shells alone fill the window.
+        let stage = p.stage().filter(|_| bar_mode.tool_bars());
+        let gap = px(stage.map_or(0.0, |stage| stage.gap));
+        let room = stage.is_some().then(|| self.bars.backdrop(cx));
         let mut root = div()
             .id("root")
             .track_focus(&self.focus)
@@ -116,34 +122,42 @@ impl Render for Root {
             .flex()
             .flex_col()
             .bg(p.window)
+            .children(room)
             .text_color(p.text)
             .text_size(px(m::FONT_BODY))
             .when_some(self.bars.frame().font(), |d, font| d.font_family(font));
         if tab_bar {
             root = root.child(self.bars.view(Kind::TitleBar, self.panes.pane().sidebar_width(), cx));
         }
-        root = root.children(super::menu_bar::slot(self, bar_mode, p, window, cx));
+        // The bars below the tabs lie on one frame.
+        let mut frame = div().flex().flex_col().flex_none().w_full().dress(&p.surface(Part::Frame, State::Rest));
+        frame = frame.children(super::menu_bar::slot(self, bar_mode, p, window, cx));
         if bar_mode.tool_bars() {
-            root = root.child(self.bars.view(Kind::NavBar, self.panes.pane().sidebar_width(), cx));
+            frame = frame.child(self.bars.view(Kind::NavBar, self.panes.pane().sidebar_width(), cx));
             // Without the command bar or without its filter the quick filter chips get a bar of their own, right
             // below the navigation bar whose search box filters then.
             if !self.win_read().toolbar_group_shown(ToolbarGroup::Filter, cx) {
-                root = root.children(self.with_part(search_ui::at, window, cx, |s, wcx| s.chips_bar(p, wcx)));
+                frame = frame.children(self.with_part(search_ui::at, window, cx, |s, wcx| s.chips_bar(p, wcx)));
             }
             // A shell tab has no files to act on: no command bar.
             if self.win_read().command_bar_shown(cx) {
-                root = root.child(self.bars.view(Kind::CommandBar, self.panes.pane().sidebar_width(), cx));
+                frame = frame.child(self.bars.view(Kind::CommandBar, self.panes.pane().sidebar_width(), cx));
             }
             let buttons = {
                 let states = super::command_state::CommandStates::of(self, window, cx);
                 super::compare_bar::BUTTONS.map(|button| button.ready(states.enabled(button.cmd, cx)))
             };
-            root = root.children(self.with_part(compare::at, window, cx, |c, wcx| c.bar(buttons, p, wcx)));
-            root = root.children(self.with_part(compare::at, window, cx, |c, wcx| c.result_bar(p, wcx)));
+            frame = frame.children(self.with_part(compare::at, window, cx, |c, wcx| c.bar(buttons, p, wcx)));
+            frame = frame.children(self.with_part(compare::at, window, cx, |c, wcx| c.result_bar(p, wcx)));
         }
-        let mut row = div().flex().flex_row().flex_1().min_h_0();
+        root = root.child(frame);
+        let status = bar_mode.status_bar() && show_status;
+        // The status bar is the floor the panes stand on.
+        let mirrored = status && stage.is_some();
+        let mut row = div().flex().flex_row().flex_1().min_h_0().gap(gap).px(gap).pt(gap);
         if bar_mode.side_panes() && show_sidebar {
-            row = row.child(self.bars.view(Kind::Sidebar, self.panes.pane().sidebar_width(), cx));
+            let sidebar = self.bars.view(Kind::Sidebar, self.panes.pane().sidebar_width(), cx);
+            row = row.child(standing(sidebar, mirrored, p));
         }
         let main = div()
             .id("main_list")
@@ -152,17 +166,19 @@ impl Render for Root {
             .min_w_0()
             .h_full()
             .bg(p.content)
+            .when(stage.is_some(), |d| d.dress(&p.surface(Part::Files, State::Rest)))
             .child(content)
             .children(self.workspace.split.edge_preview(p))
             .children(self.with_part(shelf::at, window, cx, |s, wcx| s.drop_zone(p, wcx.window, wcx.cx)))
             .child(self.workspace.split.area_probe())
             .children(self.with_part(file_ops::at, window, cx, |t, wcx| t.cards.render(p, t.undo.top(), wcx)));
-        row = row.child(main);
+        row = row.child(main.when(mirrored, |d| d.child(reflection(p))));
         if bar_mode.side_panes() {
-            row = row.children(self.panes.side_column(p, window, cx));
+            row = row.children(self.panes.side_column(p, window, cx).map(|column| standing(column, mirrored, p)));
         }
-        root = root.child(row);
-        if bar_mode.status_bar() && show_status {
+        // Without a status bar the panes keep their distance to the window's edge.
+        root = root.child(row.when(!status, |d| d.pb(gap)));
+        if status {
             root = root.child(self.bars.view(Kind::StatusBar, self.panes.pane().sidebar_width(), cx));
         }
         let root = root
@@ -192,6 +208,26 @@ impl Render for Root {
         }
         root
     }
+}
+
+/// What the floor mirrors of the pane it is added to.
+fn reflection(p: &Palette) -> Div {
+    div()
+        .absolute()
+        .left_0()
+        .right_0()
+        .top(relative(1.0))
+        .mt(px(1.0))
+        .h(px(m::STATUS_BAR_HEIGHT))
+        .dress(&p.surface(Part::Reflection, State::Rest))
+}
+
+/// A pane beside the file list, `mirrored` by the floor.
+fn standing(pane: AnyElement, mirrored: bool, p: &Palette) -> AnyElement {
+    if !mirrored {
+        return pane;
+    }
+    div().relative().flex_none().h_full().child(pane).child(reflection(p)).into_any_element()
 }
 
 /// Drives or network locations came or went: the tabs showing "This PC" read it again (a letter from `subst` or

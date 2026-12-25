@@ -10,6 +10,7 @@ use filemar_core::folder_colors::Rgb;
 use filemar_core::session::GroupId;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
+use filemar_ui_base::theme::look::{Dress as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AppContext as _, Context, Entity, EventEmitter, FontWeight, IntoElement, ParentElement as _, Render,
@@ -114,10 +115,8 @@ pub(crate) fn dialog_card(p: &Palette) -> gpui::Div {
         .flex_col()
         .p(px(m::DIALOG_PADDING as f32))
         .rounded(px(m::RADIUS_OVERLAY as f32))
-        .bg(p.popup)
         .border_1()
-        .border_color(p.divider)
-        .shadow_lg()
+        .dress(&p.surface(Part::Dialog, State::Rest))
         .text_color(p.text)
         .text_size(px(m::FONT_BODY))
 }

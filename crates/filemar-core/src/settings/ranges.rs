@@ -34,6 +34,91 @@ impl From<ScrollLines> for u32 {
     }
 }
 
+/// How far the background of the Aqua look shifts with the pointer, in percent of the usual way (0–200; 0: it stands
+/// still).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(from = "u32", into = "u32")]
+pub struct Parallax(u32);
+
+impl Parallax {
+    pub const MAX: u32 = 200;
+    /// The distance between the values offered.
+    pub const STEP: u32 = 10;
+
+    pub fn new(percent: u32) -> Self {
+        Parallax(percent.min(Self::MAX))
+    }
+
+    pub fn percent(self) -> u32 {
+        self.0
+    }
+
+    /// As a factor: 1 is the usual way.
+    pub fn share(self) -> f32 {
+        self.0 as f32 / 100.0
+    }
+}
+
+impl Default for Parallax {
+    fn default() -> Self {
+        Parallax(100)
+    }
+}
+
+impl From<u32> for Parallax {
+    fn from(percent: u32) -> Self {
+        Self::new(percent)
+    }
+}
+
+impl From<Parallax> for u32 {
+    fn from(value: Parallax) -> Self {
+        value.0
+    }
+}
+
+/// How much of the background shines through the panes of the Aqua look, in percent (0–60).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(from = "u32", into = "u32")]
+pub struct SeeThrough(u32);
+
+impl SeeThrough {
+    pub const MAX: u32 = 60;
+    /// The distance between the values offered.
+    pub const STEP: u32 = 5;
+
+    pub fn new(percent: u32) -> Self {
+        SeeThrough(percent.min(Self::MAX))
+    }
+
+    pub fn percent(self) -> u32 {
+        self.0
+    }
+
+    /// As a share of 1.
+    pub fn share(self) -> f32 {
+        self.0 as f32 / 100.0
+    }
+}
+
+impl Default for SeeThrough {
+    fn default() -> Self {
+        SeeThrough(20)
+    }
+}
+
+impl From<u32> for SeeThrough {
+    fn from(percent: u32) -> Self {
+        Self::new(percent)
+    }
+}
+
+impl From<SeeThrough> for u32 {
+    fn from(value: SeeThrough) -> Self {
+        value.0
+    }
+}
+
 /// The smallest icon size at which the rows of small icons (details, list and columns views) show thumbnails: one of
 /// those views' zoom steps (16–96 pixels), 32 at first. Smaller icons show the type's icon, as a thumbnail that small
 /// is hard to make out but costs as much to make.

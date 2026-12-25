@@ -46,6 +46,7 @@ pub(crate) enum AppSetting {
     ContextMenuStyle,
     BuiltinRenamePresets,
     ReduceMotion,
+    InterfaceLook,
     MaxFolderViews,
     NewTabPosition,
     /// The window whose tab groups the Tab groups page shows.

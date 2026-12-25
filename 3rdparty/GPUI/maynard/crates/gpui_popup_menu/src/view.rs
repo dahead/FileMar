@@ -283,7 +283,9 @@ impl PopupMenu {
                     .whitespace_nowrap()
                     .child(choice.label.clone()),
                 ChoiceFace::Icon(icon) => {
-                    let color = if choice.enabled {
+                    let color = if let Some(text) = colors.highlight_text.filter(|_| highlighted) {
+                        text
+                    } else if choice.enabled {
                         colors.text
                     } else {
                         colors.disabled_text
@@ -402,11 +404,12 @@ impl RowLook {
         } = self;
         let (colors, metrics, columns) = (look.colors, look.metrics, look.columns);
         let current = emphasis == Emphasis::Current;
-        let color = if enabled {
+        let on_highlight = colors.highlight_text.filter(|_| highlighted && enabled);
+        let color = on_highlight.unwrap_or(if enabled {
             colors.text
         } else {
             colors.disabled_text
-        };
+        });
         div()
             .id(i)
             .relative()
@@ -430,7 +433,7 @@ impl RowLook {
                 )
             })
             .when(highlighted && enabled, |d| d.bg(colors.highlight))
-            .when(!enabled, |d| d.text_color(colors.disabled_text))
+            .text_color(color)
             .when(columns.checks, |d| {
                 d.child(
                     div()
@@ -470,7 +473,7 @@ impl RowLook {
             .children(hint.map(|hint| {
                 div()
                     .pl(HINT_GAP)
-                    .text_color(colors.secondary_text)
+                    .text_color(on_highlight.unwrap_or(colors.secondary_text))
                     .child(hint)
             }))
     }

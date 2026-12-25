@@ -4980,6 +4980,21 @@ msgstr "Letters, digits and Shift alone are for typing: add {} or {}."
 msgid "prefs.long_paths_shortened_middle"
 msgstr "Long paths are shortened in the middle; the folder name stays visible."
 
+msgid "prefs.look"
+msgstr "Look"
+
+msgid "prefs.look_aqua"
+msgstr "Aqua"
+
+msgid "prefs.look_controls"
+msgstr "Controls and panes"
+
+msgid "prefs.look_flat"
+msgstr "Flat"
+
+msgid "prefs.look_help"
+msgstr "Aqua: metal and glass, and panes in front of a background that shifts with the pointer. The colors come from the theme."
+
 msgid "prefs.looking_installed_shells"
 msgstr "Looking for installed shells …"
 
@@ -5109,6 +5124,12 @@ msgstr "Any program as a shell, e.g. nu, ssh server or wsl -d Debian. They are o
 msgid "prefs.panes"
 msgstr "Panes"
 
+msgid "prefs.parallax"
+msgstr "Depth of the background"
+
+msgid "prefs.parallax_help"
+msgstr "How far the background shifts with the pointer. At 0 % it stands still."
+
 msgid "prefs.path_as_text"
 msgstr "Path as text"
 
@@ -5120,6 +5141,9 @@ msgstr "Pattern"
 
 msgid "prefs.pattern_not_valid_kept"
 msgstr "This pattern is not valid; dates keep the last valid pattern."
+
+msgid "prefs.percent"
+msgstr "{} %"
 
 msgid "prefs.pixels"
 msgid_plural "prefs.pixels"
@@ -5256,6 +5280,12 @@ msgstr "Search subfolders too"
 
 msgid "prefs.searches_without_name"
 msgstr "saved searches without a name"
+
+msgid "prefs.see_through"
+msgstr "See-through panes"
+
+msgid "prefs.see_through_help"
+msgstr "How much of the background shines through the panes."
 
 msgid "prefs.settings"
 msgstr "Settings"

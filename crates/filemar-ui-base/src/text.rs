@@ -3,6 +3,7 @@
 //! text did not change costs no allocation per frame.
 
 use crate::geom::{Rect, V2};
+use crate::theme::look::Surface;
 use gpui::{
     App, BorderStyle, ContentMask, Corners, Font, FontWeight, Hsla, PathBuilder, Pixels, RenderImage, Rgba, ShapedLine,
     TextAlign, TextRun, Window, point, px, quad,
@@ -111,6 +112,11 @@ impl<'a> Painter<'a> {
     pub fn rect(&mut self, r: Rect, radius: f32, color: Rgba) {
         let q = quad(r.bounds(), px(radius), color, px(0.0), gpui::transparent_black(), BorderStyle::Solid);
         self.window.paint_quad(q);
+    }
+
+    /// `r` wearing `surface`, with a border of `border` points.
+    pub fn surface(&mut self, r: Rect, surface: &Surface, border: f32) {
+        surface.paint(r.bounds(), 0.0, border, self.window, self.cx);
     }
 
     /// `r` filled with a linear gradient from `from` to `to` in direction `angle` (degrees, 0 up, 90 right, 180

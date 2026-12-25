@@ -287,6 +287,27 @@ impl Choice for ReduceMotion {
     }
 }
 
+/// How the interface is drawn.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum InterfaceLook {
+    /// Plain surfaces, like Windows 11.
+    #[default]
+    Flat,
+    /// Metal bars, glass buttons and panes in front of a background of real depth, like Mac OS X Leopard.
+    Aqua,
+}
+
+impl Choice for InterfaceLook {
+    const ALL: &'static [InterfaceLook] = &[InterfaceLook::Flat, InterfaceLook::Aqua];
+
+    fn label(self) -> &'static str {
+        match self {
+            InterfaceLook::Flat => tr_mark!("prefs.look_flat"),
+            InterfaceLook::Aqua => tr_mark!("prefs.look_aqua"),
+        }
+    }
+}
+
 /// How the address bar shows the folder; a click on it turns it into a text field in both styles.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AddressBar {

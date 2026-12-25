@@ -18,6 +18,7 @@ use filemar_fs::path::Place;
 use filemar_i18n::t;
 use filemar_ui_base::color::RgbExt;
 use filemar_ui_base::place_label::PlaceLabel as _;
+use filemar_ui_base::theme::look::{Dress as _, DressControl as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, Context, CursorStyle, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
@@ -44,7 +45,7 @@ impl Navigator {
         wcx: &mut WinCx<'_, '_>,
     ) -> AnyElement {
         let width = f32::from(wcx.window.viewport_size().width);
-        let row = div().flex().flex_none().h(px(m::NAV_BAR_HEIGHT)).bg(p.layer);
+        let row = div().flex().flex_none().h(px(m::NAV_BAR_HEIGHT)).dress(&p.surface(Part::Bar, State::Rest));
         row.child(self.bar(width, search, font, p, wcx)).into_any_element()
     }
 
@@ -173,9 +174,8 @@ impl Navigator {
             .items_center()
             .h(px(m::CONTROL_HEIGHT))
             .rounded(px(m::RADIUS_CONTROL as f32))
-            .bg(p.content)
             .border_1()
-            .border_color(if editing { p.accent } else { p.divider });
+            .dress(&p.surface(Part::BarField, if editing { State::Focused } else { State::Rest }));
         if editing {
             return frame.child(self.address_edit(p, cx)).into_any_element();
         }
@@ -397,5 +397,5 @@ fn button_frame(id: &'static str, enabled: bool, p: &Palette) -> gpui::Stateful<
         .justify_center()
         .size(px(m::NAV_BUTTON))
         .rounded(px(m::RADIUS_CONTROL as f32))
-        .when(enabled, |d| d.hover(|s| s.bg(mix(p.layer, p.text, 0.09))).active(|s| s.bg(mix(p.layer, p.text, 0.05))))
+        .dress_as(Part::ToolButton, State::toggle(false, enabled), p)
 }

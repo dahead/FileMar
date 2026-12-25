@@ -7,6 +7,7 @@ mod active_list;
 mod address;
 mod address_go;
 mod archive;
+mod backdrop;
 mod bar_mode;
 mod bars;
 mod chips;

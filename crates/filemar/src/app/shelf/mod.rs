@@ -16,6 +16,7 @@ use filemar_i18n::t;
 use filemar_i18n::tn;
 use filemar_ui_base::anim::Anim;
 use filemar_ui_base::notice::Notice;
+use filemar_ui_base::theme::look::{Dress as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, App, AppContext as _, Bounds, Context, Entity, EntityId, InteractiveElement as _, IntoElement,
@@ -253,7 +254,7 @@ impl ShelfPart {
             .flex()
             .flex_col()
             .min_h_0()
-            .bg(p.layer)
+            .dress(&p.surface(Part::Shelf, State::Rest))
             .when_some(height, |d, h| d.flex_none().h(px(h)))
             .when(height.is_none(), |d| d.flex_1())
             .child(self.view.clone())
@@ -403,10 +404,8 @@ impl ShelfPart {
             .flex_col()
             .overflow_hidden()
             .rounded(px(m::RADIUS_OVERLAY as f32))
-            .bg(p.popup)
             .border_1()
-            .border_color(mix(p.divider, p.text, 0.2))
-            .shadow_lg()
+            .dress(&p.surface(Part::Popup, State::Rest))
             .on_mouse_down_out(cx.listener(move |root, e: &MouseDownEvent, window, cx| {
                 // A press on the button toggles it itself.
                 if spot.get().is_some_and(|b| b.contains(&e.position)) {

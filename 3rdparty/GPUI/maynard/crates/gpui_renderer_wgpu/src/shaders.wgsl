@@ -412,7 +412,8 @@ fn prepare_background(background: Background) -> PreparedBackground {
     result.tag = background.tag;
     result.color1 = vec4<f32>(0.0);
 
-    if (background.tag == 1u) {
+    // maynard: layered light brings two colors as well.
+    if (background.tag == 1u || background.tag >= 4u) {
         // `hsla_to_rgba` returns sRGB, which `ColorSpace::Srgb` mixes as it is.
         // Converting the endpoints to Oklab once avoids converting at every
         // stop evaluation.
@@ -438,6 +439,68 @@ fn dither_offset(position: vec2<f32>) -> f32 {
         | (z & 2u)
         | ((cell.y & 2u) >> 1u);
     return (f32(threshold) + 0.5) * (1.0 / 8.0) - 1.0;
+}
+
+// maynard: sheets of light one behind the other. `deep` is the color between them, `lit` that of
+// the light; `camera` shifts near sheets further than far ones; `pixels` is the length of one unit.
+// The three renderers have the same function and have to show the same picture.
+fn light_noise(p: vec2<f32>) -> f32 {
+    return fract(sin(dot(p, vec2<f32>(12.98, 78.23))) * 43758.5);
+}
+
+fn layered_light(deep: vec3<f32>, lit: vec3<f32>, night: f32, camera: vec2<f32>, pixels: f32,
+    bounds: Bounds, position: vec2<f32>) -> vec3<f32> {
+    let local = position - bounds.origin;
+    // Up is positive, and the camera's way is the opposite of that of the sheets.
+    let u = vec2<f32>(local.x - 0.5 * bounds.size.x, 0.5 * bounds.size.y - local.y) / pixels;
+    let c = vec2<f32>(-camera.x, camera.y);
+
+    let glow = u + c * 0.012 - vec2<f32>(0.28, 0.22);
+    var color = mix(deep * mix(0.82, 1.0, night), lit,
+        exp(-dot(glow, glow * vec2<f32>(1.0, 2.2)) * 3.2) * mix(0.75, 0.42, night));
+
+    if (night > 0.5) {
+        // Stars at two depths.
+        for (var j = 0; j < 2; j++) {
+            let v = f32(j);
+            let y = (u + c * (0.008 + 0.010 * v)) * (58.0 - 20.0 * v) + v * 17.0;
+            let cell = floor(y);
+            let seed = light_noise(cell);
+            let star = fract(y) - 0.25
+                - 0.5 * vec2<f32>(light_noise(cell + 3.0), light_noise(cell + 7.0));
+            color += vec3<f32>(0.75, 0.86, 1.0) * step(0.955, seed)
+                * exp(-dot(star, star) * mix(260.0, 150.0, v))
+                * (0.25 + 0.75 * light_noise(cell + 11.0));
+        }
+    }
+
+    // From the farthest sheet to the nearest.
+    for (var i = 0; i < 6; i++) {
+        let f = f32(i);
+        let depth = 5.6 - f * 0.86;
+        let q = (u + c * 0.115 / depth) * (0.62 + depth * 0.17);
+        let w = q.x * 2.1 + f * 1.93;
+        let height = 0.26 - f * 0.115 + 0.115 * sin(w) + 0.045 * sin(w * 2.3 + f * 2.7)
+            + q.x * (0.20 - 0.07 * f);
+        let slope = 0.2415 * cos(w) + 0.21735 * cos(w * 2.3 + f * 2.7) + 0.2 - 0.07 * f;
+        let steepness = sqrt(1.0 + slope * slope);
+        let distance = (height - q.y) / steepness;
+        let edge = 1.6 / (pixels * (1.7 - f * 0.12));
+        // Its shadow on what lies behind it.
+        color *= 1.0 - mix(0.20, 0.55, night) * exp(-max(-distance, 0.0) * (17.0 - f * 1.4))
+            * step(distance, 0.0) * (0.5 + 0.1 * f);
+        // Light from the upper left.
+        let inside = max(distance, 0.0);
+        let light = 0.5 + 0.5 * clamp((0.55 - slope * 0.75) / steepness, -1.0, 1.0);
+        var sheet = mix(deep, lit, light * mix(0.95, 0.50, night)
+            * (0.35 + 0.65 * exp(-inside * 3.6)) + 0.03 * night * f);
+        // What lies behind shines through, far away more than near.
+        sheet = mix(sheet, color, 0.20 + 0.05 * (5.0 - f));
+        sheet += lit * light * (exp(-inside * 150.0) * mix(0.22, 0.75, night)
+            + exp(-inside * 26.0) * mix(0.07, 0.24, night));
+        color = mix(color, sheet, smoothstep(-edge, edge, distance));
+    }
+    return pow(max(color, vec3<f32>(0.0)), vec3<f32>(0.96));
 }
 
 fn background_color(prepared: PreparedBackground, background: Background, bounds: Bounds,
@@ -512,6 +575,14 @@ fn background_color(prepared: PreparedBackground, background: Background, bounds
             let x_index = floor(relative_position.x / cell_size);
             let y_index = floor(relative_position.y / cell_size);
             color.a *= saturate((x_index + y_index) % 2.0);
+        }
+        case 4u, 5u: {
+            // maynard: sheets of light, by day or by night
+            let camera = vec2<f32>(background.colors[0].percentage, background.colors[1].percentage);
+            let light = layered_light(prepared.color0.rgb, prepared.color1.rgb,
+                f32(prepared.tag - 4u), camera, background.gradient_angle_or_pattern_height, bounds,
+                position);
+            color = vec4<f32>(light + dither_offset(position) / 255.0, prepared.color0.a);
         }
         default: {}
     }

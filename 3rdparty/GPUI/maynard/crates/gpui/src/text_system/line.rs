@@ -1,7 +1,7 @@
 use crate::{
     App, Bounds, DevicePixels, Half, Hsla, LineLayout, Pixels, PlacedLine, Point,
-    RenderGlyphParams, Result, SharedString, StrikethroughStyle, TextAlign, UnderlineStyle, Window,
-    WrappedLineLayout, black, fill, point, px, size, underline_y_offset,
+    RenderGlyphParams, Result, SharedString, StrikethroughStyle, TextAlign, TextShadow,
+    UnderlineStyle, Window, WrappedLineLayout, black, fill, point, px, size, underline_y_offset,
 };
 use derive_more::{Deref, DerefMut};
 use smallvec::SmallVec;
@@ -477,6 +477,31 @@ impl WrappedLine {
             &self.decoration_runs,
             window,
             &mut |_, origin, width, style, window| window.paint_underline(origin, width, style),
+        )
+    }
+
+    /// maynard: paint the shadow of this line, which belongs below the line itself.
+    pub(crate) fn paint_shadow(
+        &self,
+        shadow: TextShadow,
+        origin: Point<Pixels>,
+        line_height: Pixels,
+        align: TextAlign,
+        bounds: Bounds<Pixels>,
+        window: &mut Window,
+    ) -> Result<()> {
+        let whole_line = DecorationRun {
+            len: self.text.len() as u32,
+            color: shadow.color,
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        };
+        paint_line(
+            self.placement(origin + shadow.offset, line_height, align, Some(bounds)),
+            &[whole_line],
+            window,
+            &mut |_, _, _, _, _| {},
         )
     }
 

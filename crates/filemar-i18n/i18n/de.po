@@ -4980,6 +4980,21 @@ msgstr "Buchstaben, Ziffern und Umschalt allein dienen dem Tippen: {} oder {} da
 msgid "prefs.long_paths_shortened_middle"
 msgstr "Lange Pfade werden in der Mitte gekürzt; der Ordnername bleibt sichtbar."
 
+msgid "prefs.look"
+msgstr "Aussehen"
+
+msgid "prefs.look_aqua"
+msgstr "Aqua"
+
+msgid "prefs.look_controls"
+msgstr "Bedienelemente und Bereiche"
+
+msgid "prefs.look_flat"
+msgstr "Flach"
+
+msgid "prefs.look_help"
+msgstr "Aqua: Metall und Glas, und Bereiche vor einem Hintergrund, der sich mit dem Mauszeiger verschiebt. Die Farben kommen vom Thema."
+
 msgid "prefs.looking_installed_shells"
 msgstr "Installierte Shells werden gesucht …"
 
@@ -5109,6 +5124,12 @@ msgstr "Jedes Programm als Shell, z. B. nu, ssh server oder wsl -d Debian. Sie s
 msgid "prefs.panes"
 msgstr "Bereiche"
 
+msgid "prefs.parallax"
+msgstr "Tiefe des Hintergrunds"
+
+msgid "prefs.parallax_help"
+msgstr "Wie weit sich der Hintergrund mit dem Mauszeiger verschiebt. Bei 0 % steht er still."
+
 msgid "prefs.path_as_text"
 msgstr "Pfad als Text"
 
@@ -5120,6 +5141,9 @@ msgstr "Muster"
 
 msgid "prefs.pattern_not_valid_kept"
 msgstr "Dieses Muster ist ungültig; Datumsangaben behalten das letzte gültige Muster."
+
+msgid "prefs.percent"
+msgstr "{} %"
 
 msgid "prefs.pixels"
 msgid_plural "prefs.pixels"
@@ -5256,6 +5280,12 @@ msgstr "Unterordner mit durchsuchen"
 
 msgid "prefs.searches_without_name"
 msgstr "gespeicherte Suchen ohne Namen"
+
+msgid "prefs.see_through"
+msgstr "Durchscheinende Bereiche"
+
+msgid "prefs.see_through_help"
+msgstr "Wie stark der Hintergrund durch die Bereiche scheint."
 
 msgid "prefs.settings"
 msgstr "Einstellungen"

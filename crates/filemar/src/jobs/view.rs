@@ -203,7 +203,7 @@ impl Render for JobsView {
             .size_full()
             .flex()
             .flex_col()
-            .bg(p.content)
+            .bg(p.pane_ground())
             .text_color(p.text)
             .text_size(px(m::FONT_BODY))
             .child(self.bar(p, cx))

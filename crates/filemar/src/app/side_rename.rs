@@ -20,9 +20,10 @@ use filemar_fs::search::{self, SavedSearch, SavedSearchId};
 use filemar_fs::tags::TagId;
 use filemar_i18n::t;
 use filemar_ui_base::notice::Notice;
+use filemar_ui_base::theme::look::{Dress as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
-    AnyElement, App, Focusable as _, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
+    AnyElement, App, Focusable as _, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Rgba,
     StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, px,
 };
 use gpui_popup::Layer;
@@ -250,7 +251,15 @@ impl NavPane {
 
     /// The name of `row`, or the text field while it is renamed (with the reason under it when the name cannot be
     /// used).
-    pub(super) fn row_label(&self, row: &Row, zoom: f32, p: &'static Palette, window: &Window, cx: &App) -> AnyElement {
+    pub(super) fn row_label(
+        &self,
+        row: &Row,
+        zoom: f32,
+        ink: Rgba,
+        p: &'static Palette,
+        window: &Window,
+        cx: &App,
+    ) -> AnyElement {
         let editing = self.side_rename.as_ref().filter(|_| self.renaming(row));
         let Some(r) = editing else {
             return div()
@@ -259,7 +268,7 @@ impl NavPane {
                 .overflow_hidden()
                 .whitespace_nowrap()
                 .text_ellipsis()
-                .text_color(if row.state.dim { p.text_tertiary } else { p.text })
+                .text_color(if row.state.dim { p.text_tertiary } else { ink })
                 .child(row.name.clone())
                 .into_any_element();
         };
@@ -273,9 +282,8 @@ impl NavPane {
                 .px(px(6.0))
                 .py(px(3.0))
                 .rounded(px(m::RADIUS_CONTROL as f32))
-                .bg(p.popup)
                 .border_1()
-                .border_color(p.divider)
+                .dress(&p.surface(Part::Popup, State::Rest))
                 .text_size(px(m::FONT_SMALL))
                 .text_color(crate::list::ERROR)
                 .child(problem.message());

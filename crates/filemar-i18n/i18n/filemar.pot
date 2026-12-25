@@ -4980,6 +4980,21 @@ msgstr ""
 msgid "prefs.long_paths_shortened_middle"
 msgstr ""
 
+msgid "prefs.look"
+msgstr ""
+
+msgid "prefs.look_aqua"
+msgstr ""
+
+msgid "prefs.look_controls"
+msgstr ""
+
+msgid "prefs.look_flat"
+msgstr ""
+
+msgid "prefs.look_help"
+msgstr ""
+
 msgid "prefs.looking_installed_shells"
 msgstr ""
 
@@ -5109,6 +5124,12 @@ msgstr ""
 msgid "prefs.panes"
 msgstr ""
 
+msgid "prefs.parallax"
+msgstr ""
+
+msgid "prefs.parallax_help"
+msgstr ""
+
 msgid "prefs.path_as_text"
 msgstr ""
 
@@ -5119,6 +5140,9 @@ msgid "prefs.pattern"
 msgstr ""
 
 msgid "prefs.pattern_not_valid_kept"
+msgstr ""
+
+msgid "prefs.percent"
 msgstr ""
 
 msgid "prefs.pixels"
@@ -5255,6 +5279,12 @@ msgid "prefs.search_subfolders_too"
 msgstr ""
 
 msgid "prefs.searches_without_name"
+msgstr ""
+
+msgid "prefs.see_through"
+msgstr ""
+
+msgid "prefs.see_through_help"
 msgstr ""
 
 msgid "prefs.settings"

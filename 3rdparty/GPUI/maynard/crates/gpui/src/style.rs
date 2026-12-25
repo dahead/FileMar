@@ -7,9 +7,9 @@ use std::{
 use crate::{
     AbsoluteLength, Background, BorderStyle, Bounds, ContentMask, Corners, CornersRefinement,
     CursorStyle, DefiniteLength, DevicePixels, Edges, EdgesRefinement, Font, FontFallbacks,
-    FontFeatures, FontStyle, FontWeight, GridLocation, Hsla, Length, Pixels, Point,
-    PointRefinement, Rgba, SharedString, Size, SizeRefinement, StrikethroughStyle, TextAlign,
-    TextRun, UnderlineStyle, black, phi, point, px, rems, size,
+    FontFeatures, FontStyle, FontWeight, GridLocation, Hsla, LayeredLight, Length, LinearColorStop,
+    Pixels, Point, PointRefinement, Rgba, SharedString, Size, SizeRefinement, StrikethroughStyle,
+    TextAlign, TextRun, UnderlineStyle, black, linear_color_stop, phi, point, px, rems, size,
 };
 use gpui_util::{canonical_float_bits, collections::FxHashSet};
 use refineable::Refineable;
@@ -451,6 +451,18 @@ pub struct TextStyle {
 
     /// The number of lines to display before truncating the text
     pub line_clamp: Option<usize>,
+
+    /// maynard: a sharp shadow of the text, which makes it look engraved or raised.
+    pub text_shadow: Option<TextShadow>,
+}
+
+/// maynard: a copy of the text in one color below the text itself.
+#[derive(Copy, Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct TextShadow {
+    /// The color of the copy.
+    pub color: Hsla,
+    /// How far the copy lies from the text.
+    pub offset: Point<Pixels>,
 }
 
 impl Default for TextStyle {
@@ -472,6 +484,7 @@ impl Default for TextStyle {
             text_overflow: None,
             text_align: TextAlign::default(),
             line_clamp: None,
+            text_shadow: None,
         }
     }
 }
@@ -613,7 +626,7 @@ impl Style {
     pub fn has_opaque_background(&self) -> bool {
         self.background
             .as_ref()
-            .is_some_and(|fill| fill.color().is_some_and(|color| !color.is_transparent()))
+            .is_some_and(|fill| !fill.is_transparent())
     }
 
     /// Get the text style in this element style.
@@ -735,6 +748,59 @@ impl Default for Style {
 pub enum Fill {
     /// A solid color fill.
     Color(Background),
+    /// maynard: several colors from top to bottom.
+    Bands(Bands),
+}
+
+/// maynard: colors from top to bottom at any number of stops. Two stops at the same place make a
+/// hard step, as in the middle of a glass button.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Bands(Vec<LinearColorStop>);
+
+impl Bands {
+    /// Colors at `stops`, which have to run from 0 to 1 without going back; else there are none.
+    pub fn new(stops: Vec<LinearColorStop>) -> Option<Self> {
+        let is_ascending = stops.is_sorted_by(|a, b| a.percentage <= b.percentage);
+        let reaches_both_ends = stops.first().is_some_and(|stop| stop.percentage == 0.)
+            && stops.last().is_some_and(|stop| stop.percentage == 1.);
+        (is_ascending && reaches_both_ends).then_some(Self(stops))
+    }
+
+    /// `upper` and `lower` half, each from its first color to its second, with a step between them
+    /// at `step` (0 to 1) of the height.
+    pub fn with_step(upper: [Hsla; 2], step: f32, lower: [Hsla; 2]) -> Self {
+        let step = step.clamp(0., 1.);
+        Self(vec![
+            linear_color_stop(upper[0], 0.),
+            linear_color_stop(upper[1], step),
+            linear_color_stop(lower[0], step),
+            linear_color_stop(lower[1], 1.),
+        ])
+    }
+
+    /// From one stop to the next, without the steps, which have no height.
+    pub(crate) fn runs(&self) -> impl Iterator<Item = [LinearColorStop; 2]> {
+        self.0
+            .windows(2)
+            .map(|pair| [pair[0], pair[1]])
+            .filter(|[from, to]| from.percentage < to.percentage)
+    }
+
+    fn is_transparent(&self) -> bool {
+        self.0.iter().all(|stop| stop.color.is_transparent())
+    }
+}
+
+impl From<LayeredLight> for Fill {
+    fn from(light: LayeredLight) -> Self {
+        Self::Color(light.into())
+    }
+}
+
+impl From<Bands> for Fill {
+    fn from(bands: Bands) -> Self {
+        Self::Bands(bands)
+    }
 }
 
 impl Fill {
@@ -744,6 +810,25 @@ impl Fill {
     pub fn color(&self) -> Option<Background> {
         match self {
             Fill::Color(color) => Some(*color),
+            Fill::Bands(_) => None,
+        }
+    }
+
+    /// maynard: whether nothing of this fill can be seen.
+    pub fn is_transparent(&self) -> bool {
+        match self {
+            Fill::Color(color) => color.is_transparent(),
+            Fill::Bands(bands) => bands.is_transparent(),
+        }
+    }
+
+    /// maynard: whether what lies below shines through a plain color.
+    pub(crate) fn is_see_through(&self) -> bool {
+        match self {
+            Fill::Color(color) => color
+                .as_solid()
+                .is_some_and(|color| !color.is_transparent() && !color.is_opaque()),
+            Fill::Bands(_) => false,
         }
     }
 }
