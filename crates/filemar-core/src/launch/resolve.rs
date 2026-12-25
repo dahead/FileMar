@@ -72,6 +72,8 @@ pub trait LaunchLookup {
     fn shell_folder(&self, name: &str) -> Option<LocalPath>;
     /// Whether `path` is an existing file (not a folder).
     fn is_file(&self, path: &LocalPath) -> bool;
+    /// Whether the folder `path` is shown to the user as one file (a macOS package).
+    fn is_package(&self, path: &LocalPath) -> bool;
     /// How the system writes places (share lists).
     fn rules(&self) -> &dyn PlaceRules;
 }
@@ -90,6 +92,19 @@ pub fn resolve(args: &Args, lookup: &dyn LaunchLookup) -> Target {
         Place::Archive(at) if at.inner.is_root() && lookup.is_file(&at.file) => Target::File(at.file),
         place => Target::Folder { folder: place, select: None },
     }
+}
+
+/// What the system asks the running filemar to show at `url` (macOS: a folder opened with it, an item another program
+/// shows in the file manager): a folder is opened. A file is selected in its folder and never opened, as filemar is
+/// no application for files; so is a package. `None` when the URL names no place.
+pub fn resolve_shown(url: &str, lookup: &dyn LaunchLookup) -> Option<Target> {
+    let place = resolve_place(url, lookup)?;
+    let is_item = match &place {
+        Place::Folder(path) => lookup.is_file(path) || lookup.is_package(path),
+        Place::Archive(at) => at.inner.is_root() && lookup.is_file(&at.file),
+        _ => false,
+    };
+    Some(if is_item { select_target(place) } else { Target::Folder { folder: place, select: None } })
 }
 
 /// The folder of `item` with `item` to select; a drive or file system root is selected in "This PC".

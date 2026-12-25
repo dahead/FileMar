@@ -18,7 +18,7 @@ use filemar_core::session::WindowSession;
 use filemar_platform::TrayEvent;
 use filemar_platform::instance::Primary;
 use futures::StreamExt as _;
-use futures::channel::mpsc::unbounded;
+use futures::channel::mpsc::{UnboundedReceiver, unbounded};
 use gpui::App;
 pub(crate) use outside::on_reopen;
 use state::{Inbound, Runner};
@@ -34,6 +34,8 @@ pub(crate) struct Startup {
     pub(crate) visible: bool,
     /// What the command line asks to show, once the windows are open.
     pub(crate) target: Target,
+    /// What the system asks the running process to show (macOS).
+    pub(crate) shown: UnboundedReceiver<Target>,
 }
 
 /// Starts the process level: opens the windows, serves later instances, shows the tray icon, joins the other
@@ -70,7 +72,7 @@ pub(crate) fn start(startup: Startup, cx: &mut App) {
     // GPUI creates windows on a later turn of the event loop: the command line's folder goes into the most recently
     // used of them once they exist, and the tray icon follows its setting once the first one's first frame is on
     // screen, which does not wait for it (~10 ms on Windows).
-    let (target, tray_after_first) = (startup.target, startup.visible && tray_setting);
+    let (target, mut shown, tray_after_first) = (startup.target, startup.shown, startup.visible && tray_setting);
     cx.spawn(async move |cx| {
         let mut first_window = None;
         for window in opening {
@@ -84,6 +86,9 @@ pub(crate) fn start(startup: Startup, cx: &mut App) {
                 after_first_frame(first_window, cx, tray::sync);
             }
         });
+        while let Some(target) = shown.next().await {
+            cx.update(|cx| outside::on_launch(target, false, cx));
+        }
     })
     .detach();
     if let Some(primary) = startup.instance {

@@ -67,6 +67,8 @@ pub enum PlatformError {
     MessageTooLarge,
     /// The list of the Finder's favorites is not in a form filemar knows.
     FinderFavoritesUnreadable,
+    /// macOS opens folders only with an app, and filemar runs outside of `filemar.app` or from a temporary copy.
+    OutsideApp,
     /// The item to open is not there.
     NoSuchItem(std::path::PathBuf),
 }
@@ -78,6 +80,7 @@ impl PlatformError {
             E::NotSupported
             | E::NoOpenWithDialog
             | E::NoFileManagerHandOff
+            | E::OutsideApp
             | E::SystemReconnects
             | E::NoUnixPermissions => io::ErrorKind::Unsupported,
             E::NotRegularFile
@@ -130,6 +133,7 @@ impl fmt::Display for PlatformError {
             E::SocketPathTooLong => t("platform.socket_path_too_long"),
             E::MessageTooLarge => t("platform.message_too_large"),
             E::FinderFavoritesUnreadable => t("platform.finder_favorites_unreadable"),
+            E::OutsideApp => t("platform.outside_app"),
             E::NotSupported => t("common.not_supported_system"),
             E::NoOpenWithDialog => t("platform.no_open_with_dialog"),
             E::NoFileManagerHandOff => t("platform.no_file_manager_hand_off"),

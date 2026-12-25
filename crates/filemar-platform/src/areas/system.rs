@@ -35,10 +35,12 @@ pub trait System: Send + Sync {
     fn autostart_enabled(&self) -> bool;
     /// Starts `exe` (with `Switch::Autostart`) at login, or removes the entry when `exe` is `None`.
     fn set_autostart(&self, exe: Option<&Path>) -> io::Result<()>;
-    /// Folders open with `exe` by default (Windows: folders, drives and This PC; Linux: the `inode/directory` default).
-    /// Reads the registry or `mimeapps.list`: call it from a worker.
+    /// Folders open with `exe` by default (Windows: folders, drives and This PC; Linux: the `inode/directory`
+    /// default; macOS: volumes and what other programs show in the Finder, for the running app whatever `exe` is).
+    /// Reads the registry, `mimeapps.list` or the preferences: call it from a worker.
     fn default_file_manager(&self, exe: &Path) -> bool;
     /// Makes `exe` the default for folders, or gives them back to the system's file manager with `None`.
+    /// Blocking, on macOS until the user has answered the system's question: call it from a worker.
     fn set_default_file_manager(&self, exe: Option<&Path>) -> io::Result<()>;
     /// Shows a tray icon. `on_event` is called on a background thread. The icon disappears when the returned
     /// handle is dropped.

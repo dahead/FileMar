@@ -16,6 +16,7 @@ mod cloud_storage;
 mod connect;
 mod content_copy;
 mod context_menu;
+mod default_fm;
 mod dir_reader;
 mod ffmpeg_host;
 mod ffmpeg_sandbox;

@@ -1,8 +1,8 @@
 //! macOS implementation of the areas about programs and the process: launcher, system, shells.
 
 use super::{
-    MacPlatform, accent, admin_script::AdminScript, applications, autostart, installation, language, opener, privacy,
-    programs, pty, session_restart, tray,
+    MacPlatform, accent, admin_script::AdminScript, applications, autostart, default_fm, installation, language,
+    opener, privacy, programs, pty, session_restart, tray,
 };
 use crate::areas::{Elevation, Launcher, Shells, System};
 use crate::common::unsupported;
@@ -107,11 +107,11 @@ impl System for MacPlatform {
     }
 
     fn default_file_manager(&self, _exe: &Path) -> bool {
-        false
+        default_fm::is_default()
     }
 
-    fn set_default_file_manager(&self, _exe: Option<&Path>) -> io::Result<()> {
-        Err(unsupported())
+    fn set_default_file_manager(&self, exe: Option<&Path>) -> io::Result<()> {
+        default_fm::set(exe.is_some())
     }
 
     fn create_tray(&self, spec: TraySpec, on_event: TrayCallback) -> io::Result<Box<dyn TrayHandle>> {

@@ -4579,6 +4579,9 @@ msgstr ""
 msgid "platform.original_location_unknown"
 msgstr ""
 
+msgid "platform.outside_app"
+msgstr ""
+
 msgid "platform.pasted_files_cannot_written"
 msgstr ""
 
@@ -4825,6 +4828,9 @@ msgstr ""
 msgid "prefs.downloading_filemar"
 msgstr ""
 
+msgid "prefs.drives_open_filemar_macos"
+msgstr ""
+
 msgid "prefs.e_g_code_full"
 msgstr ""
 
@@ -5059,6 +5065,9 @@ msgid "prefs.open_context_menu"
 msgstr ""
 
 msgid "prefs.open_download_page"
+msgstr ""
+
+msgid "prefs.open_drives_filemar"
 msgstr ""
 
 msgid "prefs.open_folders_filemar"

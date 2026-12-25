@@ -89,13 +89,6 @@ Reported on 2026-12-24 on macOS; it is the same on Linux and Windows. Meant for 
 - **Integration:** the office shows the same room whatever folder the tab is in, so it does not quite fit in as a view
   of a folder. How it belongs into filemar better is still open and to be discussed first.
 
-## 92. macOS: filemar as the default for folders
-
-Points 92 and 95 are what macOS lacks compared with Windows or Linux, found on 2026-12-24 by reading the code.
-
-"Open folders with filemar" is not supported. To find out first: whether macOS lets another program take the Finder's
-place for folders at all.
-
 ## 95. macOS: list a server's shares
 
 "Connect to server" lists the shares of `smb://server` on Windows and Linux; on macOS the share has to be named. What

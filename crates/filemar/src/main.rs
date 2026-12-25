@@ -142,6 +142,9 @@ fn main() {
 
     let application = gpui_platform::application();
     application.on_reopen(runner::on_reopen);
+    // Registered before the event loop: the folder filemar is started with on macOS comes right at its beginning.
+    let (show, shown) = futures::channel::mpsc::unbounded();
+    application.on_open_urls(move |urls| launch::show_urls(urls, show.clone()));
     application.run(move |cx: &mut App| {
         filemar_ui_base::trace::mark("event loop running");
         let repaint = filemar_ui_base::worker::repaint_waker(cx);
@@ -173,7 +176,7 @@ fn main() {
             StoreNotices::show(notice, cx);
         }
         tag_index::watch(cx);
-        runner::start(runner::Startup { instance, windows, visible, target }, cx);
+        runner::start(runner::Startup { instance, windows, visible, target, shown }, cx);
         list::prefetch::clear();
         cx.activate(true);
     });

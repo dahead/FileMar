@@ -4579,6 +4579,9 @@ msgstr "The original location is taken"
 msgid "platform.original_location_unknown"
 msgstr "Its original location is not known; drag it out of the trash instead"
 
+msgid "platform.outside_app"
+msgstr "This works only when filemar runs from filemar.app in the Applications folder"
+
 msgid "platform.pasted_files_cannot_written"
 msgstr "The pasted files cannot be written: {}"
 
@@ -4825,6 +4828,9 @@ msgstr "{} of {}"
 msgid "prefs.downloading_filemar"
 msgstr "Downloading filemar {} …"
 
+msgid "prefs.drives_open_filemar_macos"
+msgstr "Drives open in filemar, and so does what other programs show in the Finder. macOS asks you to confirm. It always opens folders in the Finder; \"Open With\" offers filemar for them."
+
 msgid "prefs.e_g_code_full"
 msgstr "e.g. code, or the full path of a program or script"
 
@@ -5060,6 +5066,9 @@ msgstr "Open the context menu"
 
 msgid "prefs.open_download_page"
 msgstr "Open download page"
+
+msgid "prefs.open_drives_filemar"
+msgstr "Open drives with filemar"
 
 msgid "prefs.open_folders_filemar"
 msgstr "Open folders with filemar"

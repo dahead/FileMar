@@ -6,6 +6,7 @@ use filemar_core::session::{Session, TabState, TabStrip, WindowSession};
 use filemar_core::settings::Settings;
 use filemar_core::store::{ConfigDir, StoredFile};
 use filemar_platform::instance::{self, Primary, Role};
+use futures::channel::mpsc::UnboundedSender;
 use std::path::PathBuf;
 
 /// How long a restarted process (update, administrator rights) waits for the old one to quit.
@@ -73,6 +74,17 @@ pub(crate) fn request() -> Request {
             Request::Show(CommandLine { args, target: Target::None })
         }
     }
+}
+
+/// Sends what the system asks the running filemar to show at `urls` to `shown` (macOS, which hands folders to the
+/// running program instead of starting another one). Resolved on a worker: a URL may lie on a server.
+pub(crate) fn show_urls(urls: Vec<String>, shown: UnboundedSender<Target>) {
+    filemar_ui_base::worker::spawn("shown-urls", move || {
+        let lookup = SystemLookup(filemar_platform::place_rules());
+        for target in urls.iter().filter_map(|url| launch::resolve_shown(url, &lookup)) {
+            let _ = shown.unbounded_send(target);
+        }
+    });
 }
 
 /// What the single instance decided.
@@ -200,6 +212,10 @@ impl<R: filemar_fs::path::PlaceRules> launch::LaunchLookup for SystemLookup<R> {
 
     fn is_file(&self, path: &filemar_fs::path::LocalPath) -> bool {
         path.is_file()
+    }
+
+    fn is_package(&self, path: &filemar_fs::path::LocalPath) -> bool {
+        filemar_platform::current().items().is_package(path)
     }
 
     fn rules(&self) -> &dyn filemar_fs::path::PlaceRules {

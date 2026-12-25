@@ -4579,6 +4579,9 @@ msgstr "Der ursprüngliche Ort ist belegt"
 msgid "platform.original_location_unknown"
 msgstr "Der ursprüngliche Ort ist nicht bekannt; stattdessen aus dem Papierkorb ziehen"
 
+msgid "platform.outside_app"
+msgstr "Das geht nur, wenn filemar aus filemar.app im Ordner „Programme“ läuft"
+
 msgid "platform.pasted_files_cannot_written"
 msgstr "Die eingefügten Dateien können nicht geschrieben werden: {}"
 
@@ -4825,6 +4828,9 @@ msgstr "{} von {}"
 msgid "prefs.downloading_filemar"
 msgstr "filemar {} wird heruntergeladen …"
 
+msgid "prefs.drives_open_filemar_macos"
+msgstr "Laufwerke öffnen sich in filemar, ebenso was andere Programme im Finder zeigen. macOS fragt dich zur Bestätigung. Ordner öffnet es immer im Finder; „Öffnen mit“ bietet filemar dafür an."
+
 msgid "prefs.e_g_code_full"
 msgstr "z. B. code, oder der vollständige Pfad eines Programms oder Skripts"
 
@@ -5060,6 +5066,9 @@ msgstr "Kontextmenü öffnen"
 
 msgid "prefs.open_download_page"
 msgstr "Downloadseite öffnen"
+
+msgid "prefs.open_drives_filemar"
+msgstr "Laufwerke mit filemar öffnen"
 
 msgid "prefs.open_folders_filemar"
 msgstr "Ordner mit filemar öffnen"

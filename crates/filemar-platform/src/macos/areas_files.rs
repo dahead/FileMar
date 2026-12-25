@@ -113,6 +113,10 @@ impl Items for MacPlatform {
     fn shortcut_target(&self, link: &LocalPath) -> Option<PathBuf> {
         alias::target(link)
     }
+
+    fn is_package(&self, path: &LocalPath) -> bool {
+        super::file_url::is_package(path)
+    }
 }
 
 impl Places for MacPlatform {

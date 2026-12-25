@@ -21,4 +21,9 @@ pub trait Items: Send + Sync {
     fn shortcut_target(&self, _link: &LocalPath) -> Option<PathBuf> {
         None
     }
+    /// Whether the folder `path` is shown to the user as one file (a macOS package, such as an application).
+    /// Blocking: call it from a worker.
+    fn is_package(&self, _path: &LocalPath) -> bool {
+        false
+    }
 }

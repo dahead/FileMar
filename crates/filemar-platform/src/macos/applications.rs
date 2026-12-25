@@ -7,7 +7,7 @@ use filemar_core::program::{Arg, Piece, Placeholder, Program};
 use filemar_fs::listing::Ext;
 use objc2::rc::{Retained, autoreleasepool};
 use objc2_app_kit::NSWorkspace;
-use objc2_foundation::{NSArray, NSURL};
+use objc2_foundation::{NSArray, NSBundle, NSURL};
 use objc2_uniform_type_identifiers::UTTypeFolder;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -40,12 +40,15 @@ pub(super) fn apps_for(file: AppsFor<'_>) -> Vec<AppInfo> {
     })
 }
 
-/// The applications that can open a folder (Terminal, editors), by name.
+/// The applications that can open a folder (Terminal, editors), by name, without filemar itself.
 pub(super) fn for_folders() -> Vec<FolderApp> {
     let bundles: Vec<PathBuf> = autoreleasepool(|_| {
         // SAFETY: a constant of the framework.
         let all = NSWorkspace::sharedWorkspace().URLsForApplicationsToOpenContentType(unsafe { UTTypeFolder });
-        paths(&all).collect()
+        let own = NSBundle::mainBundle().bundleIdentifier();
+        let is_own =
+            |app: &NSURL| own.is_some() && NSBundle::bundleWithURL(app).and_then(|b| b.bundleIdentifier()) == own;
+        all.iter().filter(|app| !is_own(app)).filter_map(|app| app.to_file_path()).collect()
     });
     let mut found: Vec<FolderApp> = bundles
         .iter()
