@@ -24,6 +24,7 @@ mod mount_table;
 mod netwatch;
 mod onedrive_client;
 mod open_vfs;
+mod polkit;
 mod pty;
 mod read;
 mod shell;

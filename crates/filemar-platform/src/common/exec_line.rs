@@ -226,7 +226,7 @@ fn split_marked(exec: &str) -> Vec<RawArg> {
 }
 
 /// `value` as one word for a POSIX shell: in single quotes, a `'` as `'\''` (GLib's `g_shell_quote`).
-fn shell_quote(out: &mut Vec<u8>, value: &[u8]) {
+pub(crate) fn shell_quote(out: &mut Vec<u8>, value: &[u8]) {
     out.push(b'\'');
     for &b in value {
         match b {

@@ -4543,6 +4543,15 @@ msgstr "Windows has no Unix permissions"
 msgid "platform.not_a_drive"
 msgstr "This is not a drive that can be ejected."
 
+msgid "platform.not_a_program"
+msgstr "Only a program can run with administrator rights, no other file"
+
+msgid "platform.not_authorized"
+msgstr "not permitted, or no password window of the system is available"
+
+msgid "platform.not_elevated"
+msgstr "Cannot run {} as administrator: {}"
+
 msgid "platform.not_found_trash"
 msgstr "Not found in the trash"
 

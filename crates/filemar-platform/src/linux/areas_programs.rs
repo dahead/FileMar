@@ -1,8 +1,8 @@
 //! Linux implementation of the areas about programs and the process: launcher, system, shells.
 
 use super::{
-    LinuxPlatform, accent, autostart, default_fm, desktop_entry, folder_programs, fonts, installation, pty, shell,
-    terminal, tray, xdg,
+    LinuxPlatform, accent, autostart, default_fm, desktop_entry, folder_programs, fonts, installation, polkit::Polkit,
+    pty, shell, terminal, tray, xdg,
 };
 use crate::areas::{Launcher, Shells, System};
 use crate::types::{AppInfo, AppsFor, LaunchRequest, ParentWindow, RunAs, Started, TrayCallback, TrayHandle, TraySpec};
@@ -41,7 +41,7 @@ impl Launcher for LinuxPlatform {
     }
 
     fn elevation(&self) -> Option<&dyn crate::areas::Elevation> {
-        None
+        Polkit::installed().then_some(&&Polkit as &dyn crate::areas::Elevation)
     }
 
     fn capture(&self, request: &LaunchRequest) -> io::Result<Vec<u8>> {
@@ -58,7 +58,7 @@ impl Launcher for LinuxPlatform {
 
     fn launch(&self, request: &LaunchRequest) -> io::Result<Started> {
         if request.run_as != RunAs::Normal {
-            return Err(crate::common::unsupported());
+            return unix::elevation::launch(&Polkit, request, |name| self.find_program(name));
         }
         shell::launch(&request.program, &request.args, request.dir.as_deref()).map(|()| Started::Running)
     }

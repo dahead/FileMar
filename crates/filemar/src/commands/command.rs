@@ -173,8 +173,12 @@ static UNAVAILABLE: OnceLock<Vec<Cmd>> = OnceLock::new();
 pub(crate) fn set_platform() {
     let platform = filemar_platform::current();
     let mut unavailable = Vec::new();
-    if platform.launcher().elevation().is_none() {
-        unavailable.extend([Cmd::RestartAsAdmin, Cmd::ShellAsOtherUser, Cmd::RunAsAdmin]);
+    let elevation = platform.launcher().elevation();
+    if elevation.is_none() {
+        unavailable.push(Cmd::RunAsAdmin);
+    }
+    if !elevation.is_some_and(|elevation| elevation.elevates_windows()) {
+        unavailable.extend([Cmd::RestartAsAdmin, Cmd::ShellAsOtherUser]);
     } else if platform.launcher().is_elevated() {
         unavailable.push(Cmd::RestartAsAdmin);
     }

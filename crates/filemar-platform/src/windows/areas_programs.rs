@@ -99,6 +99,10 @@ impl crate::areas::Elevation for WindowsPlatform {
     fn run_as_admin(&self, path: &LocalPath, parent: Option<ParentWindow>) -> io::Result<()> {
         shell::run_as_admin(path, parent)
     }
+
+    fn elevates_windows(&self) -> bool {
+        true
+    }
 }
 
 impl System for WindowsPlatform {

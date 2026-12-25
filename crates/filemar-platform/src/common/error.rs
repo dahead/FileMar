@@ -18,6 +18,8 @@ pub enum PlatformError {
     /// Unix permissions do not exist on this system.
     NoUnixPermissions,
     NotRegularFile,
+    /// Only a program can start with administrator rights, no document and no folder.
+    NotAProgram,
     NoTerminalEmulator,
     /// A desktop entry names no program to start.
     DesktopEntryNoCommand,
@@ -79,6 +81,7 @@ impl PlatformError {
             | E::SystemReconnects
             | E::NoUnixPermissions => io::ErrorKind::Unsupported,
             E::NotRegularFile
+            | E::NotAProgram
             | E::NotDriveLetter
             | E::NotADrive
             | E::NoItems
@@ -133,6 +136,7 @@ impl fmt::Display for PlatformError {
             E::SystemReconnects => t("platform.system_reconnects_network"),
             E::NoUnixPermissions => t("platform.no_unix_permissions"),
             E::NotRegularFile => t("common.not_regular_file"),
+            E::NotAProgram => t("platform.not_a_program"),
             E::NoTerminalEmulator => t("platform.no_terminal_emulator"),
             E::DesktopEntryNoCommand => t("platform.desktop_entry_no_command"),
             E::DeviceNotFound => t("platform.device_not_found"),

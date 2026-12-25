@@ -18,6 +18,8 @@ type Handler = Box<dyn Fn(PlatformFailure) + Send + Sync>;
 pub enum PlatformFailure {
     /// Opening `what` (a path or a web address) with its default application failed.
     OpenFailed { what: OsString, why: OpenFailure },
+    /// `program` was not started with administrator rights.
+    NotElevated { program: PathBuf, why: ElevationFailure },
     /// The system menu of items could not be shown.
     SystemMenuFailed(io::Error),
     /// Dragging files to another program failed.
@@ -34,6 +36,24 @@ pub enum OpenFailure {
     NoApplication,
     /// The opener ended with this exit code.
     Exit(i32),
+}
+
+/// Why a program did not get administrator rights.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ElevationFailure {
+    /// The user may not have them, or nothing on this desktop could ask for the password.
+    NotAuthorized,
+    /// The system's own words.
+    Told(String),
+}
+
+impl fmt::Display for ElevationFailure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            ElevationFailure::NotAuthorized => t("platform.not_authorized"),
+            ElevationFailure::Told(said) => said,
+        })
+    }
 }
 
 /// How another program offered files.
@@ -77,6 +97,7 @@ impl fmt::Display for PlatformFailure {
                 };
                 tf!("common.cannot_open", what.display(), why)
             }
+            PlatformFailure::NotElevated { program, why } => tf!("platform.not_elevated", program.display(), why),
             PlatformFailure::SystemMenuFailed(e) => tf!("platform.system_menu_cannot_shown", e),
             PlatformFailure::DragFailed(e) => tf!("common.files_cannot_dragged_other", e),
             PlatformFailure::VirtualFilesNotWritten { how: Offered::Pasted, unwritten } => {

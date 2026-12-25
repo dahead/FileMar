@@ -5,6 +5,7 @@
 
 mod accent;
 mod accounts;
+mod admin_script;
 mod alias;
 mod applications;
 mod areas_files;

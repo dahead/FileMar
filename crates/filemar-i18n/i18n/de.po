@@ -4543,6 +4543,15 @@ msgstr "Windows kennt keine Unix-Berechtigungen"
 msgid "platform.not_a_drive"
 msgstr "Das ist kein Laufwerk, das ausgeworfen werden kann."
 
+msgid "platform.not_a_program"
+msgstr "Nur ein Programm kann mit Administratorrechten laufen, keine andere Datei"
+
+msgid "platform.not_authorized"
+msgstr "nicht erlaubt, oder es ist kein Passwortfenster des Systems verfügbar"
+
+msgid "platform.not_elevated"
+msgstr "{} lässt sich nicht als Administrator ausführen: {}"
+
 msgid "platform.not_found_trash"
 msgstr "Nicht im Papierkorb gefunden"
 

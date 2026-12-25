@@ -19,8 +19,9 @@ pub trait Launcher: Send + Sync {
     fn folder_programs(&self) -> Vec<filemar_core::folder_apps::FolderApp>;
     /// Opens `path` with `app`, or shows the system's "Open with" dialog (owned by `parent`) when `app` is `None`.
     fn open_with(&self, path: &LocalPath, app: Option<&AppInfo>, parent: Option<ParentWindow>) -> io::Result<()>;
-    /// Starting programs and files with other rights (Windows: administrator, another user); `None` where the
-    /// system cannot, and [`LaunchRequest`]s with another [`crate::RunAs`] than `Normal` fail there.
+    /// Starting programs with administrator rights (Windows: the UAC prompt, files too; Linux: polkit; macOS: the
+    /// system's password window); `None` where the system cannot, and [`LaunchRequest`]s with another
+    /// [`crate::RunAs`] than `Normal` fail there.
     fn elevation(&self) -> Option<&dyn Elevation>;
     /// Runs the command-line tool of `request` without a window and returns its standard output (blocking: workers
     /// only). Fails when the program cannot start or exits with an error; only [`crate::RunAs::Normal`].
@@ -45,6 +46,9 @@ pub trait Launcher: Send + Sync {
 
 /// Opening a file with administrator rights ([`Launcher::elevation`]).
 pub trait Elevation: Send + Sync {
-    /// Starts `path` with administrator rights (Windows: the system's "runas" verb on the file).
+    /// Starts `path` with administrator rights (Windows: the system's "runas" verb on the file; elsewhere it must be
+    /// a program). Where the system asks only after this returned, a refusal is a [`crate::PlatformFailure`].
     fn run_as_admin(&self, path: &LocalPath, parent: Option<ParentWindow>) -> io::Result<()>;
+    /// Programs with windows of their own run with other rights too: filemar itself, or a shell as another user.
+    fn elevates_windows(&self) -> bool;
 }

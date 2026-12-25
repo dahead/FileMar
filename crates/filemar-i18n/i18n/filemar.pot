@@ -4543,6 +4543,15 @@ msgstr ""
 msgid "platform.not_a_drive"
 msgstr ""
 
+msgid "platform.not_a_program"
+msgstr ""
+
+msgid "platform.not_authorized"
+msgstr ""
+
+msgid "platform.not_elevated"
+msgstr ""
+
 msgid "platform.not_found_trash"
 msgstr ""
 

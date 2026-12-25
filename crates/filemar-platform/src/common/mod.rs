@@ -6,7 +6,7 @@
 pub(crate) mod cloud_clients;
 pub(crate) mod cloud_sources;
 mod error;
-mod exec_line;
+pub(crate) mod exec_line;
 mod failure;
 pub(crate) mod image_util;
 mod process;
@@ -18,7 +18,9 @@ pub(crate) mod virtual_folders;
 
 pub use error::PlatformError;
 pub use exec_line::{ExecArg, ExecCode, ExecLine, ExecPiece, FieldCode};
-pub use failure::{DiagnosticSink, Offered, OpenFailure, PlatformFailure, Unwritten, log_to, on_failure, unsupported};
+pub use failure::{
+    DiagnosticSink, ElevationFailure, Offered, OpenFailure, PlatformFailure, Unwritten, log_to, on_failure, unsupported,
+};
 pub(crate) use failure::{diagnostic, report};
 pub use image_util::decode as decode_image;
 pub(crate) use process::capture;

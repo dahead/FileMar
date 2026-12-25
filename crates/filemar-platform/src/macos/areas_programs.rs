@@ -1,7 +1,8 @@
 //! macOS implementation of the areas about programs and the process: launcher, system, shells.
 
 use super::{
-    MacPlatform, accent, applications, autostart, installation, language, opener, privacy, programs, pty, tray,
+    MacPlatform, accent, admin_script::AdminScript, applications, autostart, installation, language, opener, privacy,
+    programs, pty, tray,
 };
 use crate::areas::{Elevation, Launcher, Shells, System};
 use crate::common::unsupported;
@@ -45,7 +46,7 @@ impl Launcher for MacPlatform {
     }
 
     fn elevation(&self) -> Option<&dyn Elevation> {
-        None
+        Some(&&AdminScript)
     }
 
     fn capture(&self, request: &LaunchRequest) -> io::Result<Vec<u8>> {
@@ -62,7 +63,7 @@ impl Launcher for MacPlatform {
 
     fn launch(&self, request: &LaunchRequest) -> io::Result<Started> {
         if request.run_as != RunAs::Normal {
-            return Err(unsupported());
+            return unix::elevation::launch(&AdminScript, request, |name| self.find_program(name));
         }
         opener::launch(&request.program, &request.args, request.dir.as_deref()).map(|()| Started::Running)
     }

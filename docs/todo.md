@@ -110,10 +110,6 @@ Only Windows lists the disk shares of a server; on macOS the share has to be nam
 Windows can show the system's own context menu. The counterpart on macOS would be the services and the Finder's quick
 actions. Linux has no such menu either.
 
-## 97. macOS: open with administrator rights
-
-Only Windows can start a file or a custom command as administrator. Linux lacks this too.
-
 ## 98. macOS: windows come back after a system restart
 
 Windows starts filemar again with its windows after a system restart. On macOS only starting at login is there. Linux
