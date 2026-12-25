@@ -103,7 +103,9 @@ place for folders at all.
 
 ## 95. macOS: list a server's shares
 
-Only Windows lists the disk shares of a server; on macOS the share has to be named. Linux lacks this too.
+"Connect to server" lists the shares of `smb://server` on Windows and Linux; on macOS the share has to be named. What
+is missing is macOS' part of `ShareLists`. The system's `smbutil view` lists shares; how it takes a password without
+showing it in the process list has to be tried on a Mac.
 
 ## 96. macOS: the system's entries in the context menu
 

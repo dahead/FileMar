@@ -176,6 +176,10 @@ impl Network for WindowsPlatform {
         network::list_shares(server, visit)
     }
 
+    fn share_lists(&self) -> Option<&dyn crate::areas::ShareLists> {
+        Some(self)
+    }
+
     fn connect_server(&self, request: &crate::types::ConnectRequest) -> io::Result<LocalPath> {
         network::connect(request)
     }
@@ -209,5 +213,15 @@ impl Network for WindowsPlatform {
 
     fn watch_network(&self, changed: Box<dyn Fn() + Send>) {
         netwatch::watch(changed);
+    }
+}
+
+impl crate::areas::ShareLists for WindowsPlatform {
+    fn share_names(
+        &self,
+        server: &filemar_fs::server::ShareServer,
+        credentials: &crate::types::Credentials,
+    ) -> io::Result<Vec<filemar_fs::server::ShareName>> {
+        network::share_names(server, credentials)
     }
 }

@@ -1788,6 +1788,9 @@ msgstr ""
 msgid "connect.no_drive_letter"
 msgstr ""
 
+msgid "connect.no_shares"
+msgstr ""
+
 msgid "connect.not_drive_letter"
 msgstr ""
 
@@ -1816,6 +1819,12 @@ msgid "connect.server_address"
 msgstr ""
 
 msgid "connect.share_on_server"
+msgstr ""
+
+msgid "connect.shares"
+msgstr ""
+
+msgid "connect.show_shares"
 msgstr ""
 
 msgid "connect.smb_needs_share"

@@ -1,7 +1,8 @@
 use crate::common::unsupported;
-use crate::types::{ConnectRequest, Duplex, Interaction, NetworkSource};
+use crate::types::{ConnectRequest, Credentials, Duplex, Interaction, NetworkSource};
 use filemar_fs::listing::ItemMeta;
 use filemar_fs::path::{DriveLetter, LocalPath, ServerName};
+use filemar_fs::server::{ShareName, ShareServer};
 use std::ffi::OsStr;
 use std::io;
 use std::path::Path;
@@ -20,6 +21,10 @@ pub trait Network: Send + Sync {
     fn shares(&self, _server: &ServerName, _visit: &mut dyn FnMut(&OsStr, ItemMeta)) -> io::Result<()> {
         Err(unsupported())
     }
+    /// Listing a server's shares, to choose one to connect; `None` where the system cannot.
+    fn share_lists(&self) -> Option<&dyn ShareLists> {
+        None
+    }
     /// The protocols [`Network::connect_server`] connects here (SMB and WebDAV everywhere).
     fn server_schemes(&self) -> &'static [filemar_fs::server::Scheme];
     /// A connection to the user's SSH agent (Linux `SSH_AUTH_SOCK`, Windows the OpenSSH agent's pipe);
@@ -32,4 +37,10 @@ pub trait Network: Send + Sync {
     /// Calls `changed` (from a thread of its own) whenever the network changes – an address or a link came or
     /// went – so network locations can be checked again at once. Call once per process.
     fn watch_network(&self, changed: Box<dyn Fn() + Send>);
+}
+
+/// The disk shares of SMB servers ([`Network::share_lists`]).
+pub trait ShareLists: Send + Sync {
+    /// The names of `server`'s disk shares as `credentials` may see them, hidden ones included. Blocking: workers only.
+    fn share_names(&self, server: &ShareServer, credentials: &Credentials) -> io::Result<Vec<ShareName>>;
 }

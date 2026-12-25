@@ -3,7 +3,7 @@
 //! (`\\server\share`, `\\host@SSL@443\path`), Linux mounts the URI through GVfs; both come from the parsed
 //! [`ServerAddress`]. SFTP, FTP and FTPS filemar speaks itself on both systems ([`ServerAddress::remote`]).
 
-use super::{RemotePath, Scheme, Server, ServerPath, UserName};
+use super::{RemotePath, Scheme, Server, ServerPath, ShareServer, UserName};
 use crate::path::{HostName, ServerName, UncPath};
 use std::fmt;
 
@@ -12,6 +12,15 @@ use std::fmt;
 pub struct ServerAddress {
     pub server: Server<Scheme>,
     pub path: ServerPath,
+}
+
+/// What a typed address names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ConnectTarget {
+    /// A folder on a server, which can be connected.
+    Folder(ServerAddress),
+    /// An SMB server without a share: one of its shares has to be chosen first.
+    Shares(ShareServer),
 }
 
 /// Why typed text is no server address.
@@ -82,9 +91,9 @@ impl From<RemotePath> for ServerAddress {
     }
 }
 
-impl ServerAddress {
+impl ConnectTarget {
     /// Parses what the user typed.
-    pub fn parse(text: &str) -> Result<ServerAddress, AddressError> {
+    pub fn parse(text: &str) -> Result<ConnectTarget, AddressError> {
         let text = text.trim();
         let (scheme, rest) = if let Some(unc) = text.strip_prefix(r"\\").or_else(|| text.strip_prefix("//")) {
             (Scheme::Smb, unc.replace('\\', "/"))
@@ -106,9 +115,19 @@ impl ServerAddress {
         let host = HostName::new(host).ok_or(AddressError::NeedsHost)?;
         let path = ServerPath::normalized(path);
         if scheme == Scheme::Smb && path.is_root() {
-            return Err(AddressError::NeedsShare);
+            return Ok(ConnectTarget::Shares(ShareServer::new(user, host, port)));
         }
-        Ok(ServerAddress { server: Server { scheme, user, host, port }, path })
+        Ok(ConnectTarget::Folder(ServerAddress { server: Server { scheme, user, host, port }, path }))
+    }
+}
+
+impl ServerAddress {
+    /// Parses the address of a folder.
+    pub fn parse(text: &str) -> Result<ServerAddress, AddressError> {
+        match ConnectTarget::parse(text)? {
+            ConnectTarget::Folder(address) => Ok(address),
+            ConnectTarget::Shares(_) => Err(AddressError::NeedsShare),
+        }
     }
 
     /// The URI GVfs mounts (`smb://server/share/folder`).

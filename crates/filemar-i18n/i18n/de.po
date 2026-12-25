@@ -1788,6 +1788,9 @@ msgstr "Vergessen"
 msgid "connect.no_drive_letter"
 msgstr "Kein Laufwerksbuchstabe"
 
+msgid "connect.no_shares"
+msgstr "Dieser Server zeigt keine Freigaben."
+
 msgid "connect.not_drive_letter"
 msgstr "Kein Laufwerksbuchstabe"
 
@@ -1817,6 +1820,12 @@ msgstr "Serveradresse"
 
 msgid "connect.share_on_server"
 msgstr "{} auf {}"
+
+msgid "connect.shares"
+msgstr "Freigaben auf diesem Server"
+
+msgid "connect.show_shares"
+msgstr "Freigaben anzeigen"
 
 msgid "connect.smb_needs_share"
 msgstr "Ergänzen Sie die Freigabe in der Adresse: smb://server/freigabe."

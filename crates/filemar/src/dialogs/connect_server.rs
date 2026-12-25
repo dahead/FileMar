@@ -4,6 +4,8 @@
 //! SFTP and FTP: filemar's own connection, `filemar_remote`); the dialog shows that it is busy and stays open with
 //! the reason when it fails. An SSH server not known yet shows its host key, which the user accepts by connecting
 //! again.
+//! An SMB server without a share (`smb://server`) shows its shares to choose from; the chosen one goes into the
+//! address and is connected with the same login.
 //! On success the window shows the share. filemar never stores the password: it goes to the system for this one
 //! call; "Remember" keeps the address and user (Windows with a drive letter: a persistent connection).
 
@@ -14,19 +16,22 @@ use filemar_core::keys::Key;
 use filemar_fs::path::{DriveLetter, Place};
 use filemar_fs::server::Secret;
 use filemar_fs::server::{AddressError, ConnectError, ConnectProblem, Connector, HostKeyFingerprint};
-use filemar_fs::server::{Scheme, ServerAddress, UserName};
+use filemar_fs::server::{ConnectTarget, Scheme, ServerAddress, ShareName, ShareServer, UserName};
 use filemar_fs::transfer::IoFailure;
 use filemar_i18n::t;
 use filemar_i18n::tr_mark;
 use filemar_platform::{ConnectRequest, Credentials, DriveMapping};
 use filemar_ui_base::keys::Pressed;
-use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::metrics as m;
+use filemar_ui_base::theme::{Palette, Tone};
 use gpui::{
-    App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
-    KeyDownEvent, ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
-    px,
+    AnyElement, App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement as _,
+    IntoElement, KeyDownEvent, ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _,
+    Window, div, px,
 };
+
+/// How high the list of a server's shares gets before it scrolls.
+const SHARES_HEIGHT: f32 = 160.0;
 
 /// A server to log in to: its address and the user given apart from it (`None`: the address's own, or none).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -64,8 +69,32 @@ pub(crate) struct ConnectServer {
     menus: DropdownSlot<ConnectMenu>,
     busy: bool,
     error: Option<ConnectFailed>,
+    /// The shares listed last.
+    shares: Option<ListedShares>,
     /// An SSH server's unknown host key: connecting again accepts it.
     host_key: Option<HostKeyFingerprint>,
+}
+
+/// The disk shares `server` offers, sorted by name.
+struct ListedShares {
+    server: ShareServer,
+    names: Vec<ShareName>,
+}
+
+impl ListedShares {
+    fn new(server: ShareServer, mut names: Vec<ShareName>) -> ListedShares {
+        names.retain(|name| !name.is_hidden());
+        names.sort_by(|a, b| filemar_fs::listing::natural_cmp(a.as_str(), b.as_str()));
+        ListedShares { server, names }
+    }
+
+    /// `target` is still this server or one of its shares.
+    fn belong_to(&self, target: &ConnectTarget) -> bool {
+        match target {
+            ConnectTarget::Shares(server) => self.server == *server,
+            ConnectTarget::Folder(address) => self.server.holds(address),
+        }
+    }
 }
 
 /// Why the last connect failed.
@@ -164,19 +193,24 @@ impl ConnectServer {
             menus: DropdownSlot::default(),
             busy: false,
             error: None,
+            shares: None,
             host_key: None,
         }
     }
 
-    /// The parsed address, or why it cannot be connected here.
-    fn parsed(&self, cx: &App) -> Result<ServerAddress, AddressProblem> {
-        let address = ServerAddress::parse(self.address.read(cx).text()).map_err(AddressProblem::Invalid)?;
+    /// What the address names, or why it cannot be connected here.
+    fn parsed(&self, cx: &App) -> Result<ConnectTarget, AddressProblem> {
+        let target = ConnectTarget::parse(self.address.read(cx).text()).map_err(AddressProblem::Invalid)?;
+        let network = filemar_platform::current().network();
+        let address = match &target {
+            ConnectTarget::Folder(address) => address,
+            ConnectTarget::Shares(_) if network.share_lists().is_some() => return Ok(target),
+            ConnectTarget::Shares(_) => return Err(AddressProblem::Invalid(AddressError::NeedsShare)),
+        };
         let scheme = address.server.scheme;
         match scheme.connector() {
-            Connector::Filemar(_) => Ok(address),
-            Connector::System if filemar_platform::current().network().server_schemes().contains(&scheme) => {
-                Ok(address)
-            }
+            Connector::Filemar(_) => Ok(target),
+            Connector::System if network.server_schemes().contains(&scheme) => Ok(target),
             Connector::System => Err(AddressProblem::NotHere(scheme)),
         }
     }
@@ -185,9 +219,13 @@ impl ConnectServer {
         if self.busy {
             return;
         }
-        let Ok(address) = self.parsed(cx) else { return };
+        let Ok(target) = self.parsed(cx) else { return };
         self.busy = true;
         self.error = None;
+        let address = match target {
+            ConnectTarget::Folder(address) => address,
+            ConnectTarget::Shares(server) => return self.list_shares(server, cx),
+        };
         if let Some(remote) = address.remote(self.typed_user(cx)) {
             self.connect_remote(remote, cx);
             return;
@@ -196,7 +234,7 @@ impl ConnectServer {
         let remembered = address.clone();
         let request = ConnectRequest {
             address,
-            credentials: Credentials::of(self.typed_user(cx), Secret::typed(self.password.read(cx).text())),
+            credentials: self.credentials(cx),
             drive: self.drive.map(|letter| DriveMapping { letter, persistent: self.remember }),
         };
         // A persistent drive mapping is remembered by Windows itself; everything else in the settings.
@@ -217,6 +255,50 @@ impl ConnectServer {
         cx.notify();
     }
 
+    /// Asks `server` for its shares, which the dialog then shows.
+    fn list_shares(&mut self, server: ShareServer, cx: &mut Context<Self>) {
+        let credentials = self.credentials(cx);
+        let asked = server.clone();
+        let work = move || match filemar_platform::current().network().share_lists() {
+            Some(lists) => lists.share_names(&asked, &credentials),
+            None => Err(filemar_platform::unsupported()),
+        };
+        filemar_ui_base::worker::run(cx, "list-shares", work, move |this, result, cx| {
+            let Some(result) = result else { return };
+            this.busy = false;
+            match result {
+                Ok(names) => this.shares = Some(ListedShares::new(server, names)),
+                Err(e) => this.error = Some(ConnectFailed::System(e.into())),
+            }
+            cx.notify();
+        });
+        cx.notify();
+    }
+
+    /// Connects a share from the list; its address stays in the field, so a login it needs can be added.
+    fn choose_share(&mut self, share: &ServerAddress, cx: &mut Context<Self>) {
+        if self.busy {
+            return;
+        }
+        self.address.update(cx, |field, cx| field.set_text(share.to_string(), cx));
+        self.connect(cx);
+    }
+
+    /// The listed shares, as long as the address is still their server's.
+    fn share_list(&self, target: &ConnectTarget, p: &'static Palette, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let shares = self.shares.as_ref().filter(|shares| shares.belong_to(target))?;
+        if shares.names.is_empty() {
+            return Some(div().text_color(p.text_secondary).child(t("connect.no_shares")).into_any_element());
+        }
+        let rows = shares.names.iter().enumerate().map(|(i, name)| {
+            let address = shares.server.share(name);
+            widgets::button(("connect_share", i), name.to_string(), p)
+                .on_click(cx.listener(move |this, _, _, cx| this.choose_share(&address, cx)))
+        });
+        let list = div().id("connect_shares").flex().flex_wrap().gap(px(m::SETTINGS_SPACE_S));
+        Some(list.max_h(px(SHARES_HEIGHT)).overflow_y_scroll().children(rows).into_any_element())
+    }
+
     /// SFTP / FTP: logs in with filemar's own connection and shows the address's folder (or where the login
     /// starts).
     fn connect_remote(&mut self, remote: filemar_fs::server::RemotePath, cx: &mut Context<Self>) {
@@ -225,8 +307,7 @@ impl ConnectServer {
             accept_host_key: self.host_key.take(),
         };
         let user = self.typed_user(cx);
-        let remember =
-            self.remember.then(|| self.parsed(cx).ok().map(|address| ServerLogin { address, user })).flatten();
+        let remember = self.remember.then(|| ServerLogin { address: remote.clone().into(), user });
         let work = move || -> Result<Place, ConnectError> {
             filemar_remote::hub().login(&remote.server, &login)?;
             Ok(crate::remote_files::start_folder(remote)?)
@@ -242,6 +323,11 @@ impl ConnectServer {
             cx.notify();
         });
         cx.notify();
+    }
+
+    /// The login typed apart from the address.
+    fn credentials(&self, cx: &App) -> Credentials {
+        Credentials::of(self.typed_user(cx), Secret::typed(self.password.read(cx).text()))
     }
 
     /// The user typed apart from the address (`None`: the field is empty).
@@ -323,7 +409,12 @@ impl Render for ConnectServer {
         let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window, cx);
         let label = |text: &'static str| div().mt(px(12.0)).mb(px(4.0)).child(t(text));
         let parsed = self.parsed(cx);
-        let connect = if self.host_key.is_some() { t("connect.accept_and_connect") } else { t("connect.connect") };
+        let connect = match &parsed {
+            Ok(ConnectTarget::Shares(_)) => t("connect.show_shares"),
+            _ if self.host_key.is_some() => t("connect.accept_and_connect"),
+            _ => t("connect.connect"),
+        };
+        let shares = parsed.as_ref().ok().and_then(|target| self.share_list(target, p, cx));
         let ok = if self.busy {
             controls::disabled_button("connect_ok", t("connect.connecting"), p)
         } else if parsed.is_ok() {
@@ -362,6 +453,7 @@ impl Render for ConnectServer {
             .child(controls::heading(t("connect.connect_server"), m::FONT_HEADING))
             .child(label(tr_mark!("connect.server_address")))
             .child(widgets::text_field(&self.address, p, window, cx))
+            .children(shares.map(|list| div().child(label(tr_mark!("connect.shares"))).child(list)))
             .child(label(tr_mark!("connect.user_name")))
             .child(widgets::text_field(&self.user, p, window, cx))
             .child(label(tr_mark!("connect.password")))

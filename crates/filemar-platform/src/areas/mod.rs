@@ -16,7 +16,7 @@ pub use clipboard::Clipboard;
 pub use icons::Icons;
 pub use items::Items;
 pub use launcher::{Elevation, Launcher};
-pub use network::Network;
+pub use network::{Network, ShareLists};
 pub use places::{Places, Volumes};
 pub use platform::Platform;
 pub use previews::{PreviewHost, Previews};

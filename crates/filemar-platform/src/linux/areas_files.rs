@@ -205,6 +205,10 @@ impl Network for LinuxPlatform {
         connect::connect(&request.address.uri(), user, password).map(LocalPath::from_system)
     }
 
+    fn share_lists(&self) -> Option<&dyn crate::areas::ShareLists> {
+        Some(self)
+    }
+
     fn ssh_agent(&self) -> io::Result<Box<dyn crate::types::Duplex>> {
         Ok(Box::new(ssh_agent::connect()?))
     }
@@ -229,5 +233,15 @@ impl Network for LinuxPlatform {
             self.capture(&request)
         };
         run("gio", &["mount".as_ref(), "-u".as_ref(), &arg]).or_else(|_| run("umount", &[&arg])).map(drop)
+    }
+}
+
+impl crate::areas::ShareLists for LinuxPlatform {
+    fn share_names(
+        &self,
+        server: &filemar_fs::server::ShareServer,
+        credentials: &crate::types::Credentials,
+    ) -> io::Result<Vec<filemar_fs::server::ShareName>> {
+        connect::share_names(server, credentials.user().or(server.user()), credentials.password())
     }
 }

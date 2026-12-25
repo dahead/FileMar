@@ -1788,6 +1788,9 @@ msgstr "Forget"
 msgid "connect.no_drive_letter"
 msgstr "No drive letter"
 
+msgid "connect.no_shares"
+msgstr "This server shows no shares."
+
 msgid "connect.not_drive_letter"
 msgstr "Not a drive letter"
 
@@ -1817,6 +1820,12 @@ msgstr "Server address"
 
 msgid "connect.share_on_server"
 msgstr "{} on {}"
+
+msgid "connect.shares"
+msgstr "Shares on this server"
+
+msgid "connect.show_shares"
+msgstr "Show shares"
 
 msgid "connect.smb_needs_share"
 msgstr "Add the share to the address: smb://server/share."

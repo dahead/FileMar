@@ -2,9 +2,10 @@
 //! GVFS, like Nautilus' "Other Locations". gio asks for the user, domain and password on its standard output; the
 //! answers go to its input as the questions come (gio runs with `LC_ALL=C`, so the questions are in English). A
 //! second password question means the login failed; a question with numbered answers (an unknown host key) is
-//! not answered but reported. Afterwards `gio info` names the folder the share appears in.
+//! not answered but reported. Afterwards `gio info` names the folder the share appears in. A server's own address (`smb://server`) is
+//! mounted the same way, but appears in no folder: `gio list` names the shares.
 
-use filemar_fs::server::{Secret, UserName};
+use filemar_fs::server::{Secret, ShareName, ShareServer, UserName};
 use std::io::{self, Read, Write};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -44,6 +45,25 @@ fn question(output: &str) -> Option<Question> {
 
 /// Mounts `address` and returns its local folder; neither a user nor a password: an anonymous login.
 pub(super) fn connect(address: &str, user: Option<&UserName>, password: Option<&Secret>) -> io::Result<PathBuf> {
+    mount(address, user, password)?;
+    local_path(address)
+}
+
+/// The disk shares of `server`, one name per line of `gio list`; the login as for [`connect`].
+pub(super) fn share_names(
+    server: &ShareServer,
+    user: Option<&UserName>,
+    password: Option<&Secret>,
+) -> io::Result<Vec<ShareName>> {
+    let address = server.to_string();
+    mount(&address, user, password)?;
+    let mut command = Command::new("gio");
+    command.env("LC_ALL", "C");
+    let list = crate::common::capture(command, &["list".into(), address.into()], None)?;
+    Ok(String::from_utf8_lossy(&list).lines().filter_map(ShareName::new).collect())
+}
+
+fn mount(address: &str, user: Option<&UserName>, password: Option<&Secret>) -> io::Result<()> {
     let mut command = Command::new("gio");
     command.arg("mount");
     if user.is_none() && password.is_none() {
@@ -72,7 +92,7 @@ pub(super) fn connect(address: &str, user: Option<&UserName>, password: Option<&
         let said = errors.lines().last().map(|line| line.trim().trim_start_matches("gio: ").to_owned());
         return Err(crate::PlatformError::MountFailed(said.filter(|s| !s.is_empty())).into());
     }
-    local_path(address)
+    Ok(())
 }
 
 /// Answers gio's questions until its output ends (it has mounted or given up); an error when the login cannot

@@ -2,14 +2,15 @@
 //! letter, persistent on request), reconnecting a remembered drive and disconnecting a drive or share.
 
 use super::util::WideString;
-use crate::types::{Interaction, NetworkSource};
-use filemar_fs::path::{DriveLetter, LocalPath, UncPath};
+use crate::types::{Credentials, Interaction, NetworkSource};
+use filemar_fs::path::{DriveLetter, LocalPath, ServerName, UncPath};
+use filemar_fs::server::{ShareName, ShareServer};
 use std::io;
 use std::path::Path;
 use windows::Win32::Foundation::{ERROR_CANCELLED, NO_ERROR, WIN32_ERROR};
 use windows::Win32::NetworkManagement::WNet::{
-    CONNECT_INTERACTIVE, CONNECT_TEMPORARY, CONNECT_UPDATE_PROFILE, NET_CONNECT_FLAGS, NETRESOURCEW, RESOURCETYPE_DISK,
-    WNetAddConnection2W, WNetCancelConnection2W,
+    CONNECT_INTERACTIVE, CONNECT_TEMPORARY, CONNECT_UPDATE_PROFILE, NET_CONNECT_FLAGS, NETRESOURCEW, RESOURCETYPE_ANY,
+    RESOURCETYPE_DISK, WNetAddConnection2W, WNetCancelConnection2W,
 };
 use windows::Win32::Storage::FileSystem::GetLogicalDrives;
 use windows::core::{PCWSTR, PWSTR};
@@ -32,17 +33,42 @@ pub(super) fn connect(request: &crate::types::ConnectRequest) -> io::Result<Loca
         lpRemoteName: remote.as_pwstr(),
         ..Default::default()
     };
-    let user = request.credentials.user().map(|u| WideString::new(u.as_str())).transpose()?;
-    let password = request.credentials.password().map(|p| WideString::new(p.expose())).transpose()?;
-    let user = user.as_ref().map_or(PCWSTR::null(), |u| u.as_pcwstr());
-    let password = password.as_ref().map_or(PCWSTR::null(), |p| p.as_pcwstr());
     let flags = if request.drive.is_some_and(|d| d.persistent) { CONNECT_UPDATE_PROFILE } else { CONNECT_TEMPORARY };
-    // SAFETY: the strings are `WideString`s and outlive the call.
-    check(unsafe { WNetAddConnection2W(&resource, password, user, flags) })?;
+    log_in(&resource, &request.credentials, flags)?;
     Ok(match request.drive {
         Some(d) => d.letter.root(),
         None => unc.local_path(),
     })
+}
+
+/// Connects `resource`, whose names outlive the call, with `credentials`.
+fn log_in(resource: &NETRESOURCEW, credentials: &Credentials, flags: NET_CONNECT_FLAGS) -> io::Result<()> {
+    let user = credentials.user().map(|u| WideString::new(u.as_str())).transpose()?;
+    let password = credentials.password().map(|p| WideString::new(p.expose())).transpose()?;
+    let user = user.as_ref().map_or(PCWSTR::null(), |u| u.as_pcwstr());
+    let password = password.as_ref().map_or(PCWSTR::null(), |p| p.as_pcwstr());
+    // SAFETY: the strings are `WideString`s and outlive the call.
+    check(unsafe { WNetAddConnection2W(resource, password, user, flags) })
+}
+
+/// The share every server has for questions to itself; logging in to it is logging in to the server.
+const SERVER_QUESTIONS: &str = "IPC$";
+
+/// The disk shares of `server`, logged in to with `credentials` first if there are any.
+pub(super) fn share_names(server: &ShareServer, credentials: &Credentials) -> io::Result<Vec<ShareName>> {
+    let name = ServerName::new(server.host().as_str()).ok_or(io::ErrorKind::InvalidInput)?;
+    let credentials = match (credentials, server.user()) {
+        (Credentials::Default, Some(user)) => &Credentials::User { name: user.clone(), password: None },
+        (given, _) => given,
+    };
+    if *credentials != Credentials::Default {
+        let mut remote = WideString::new(format!(r"\\{name}\{SERVER_QUESTIONS}"))?;
+        let resource = NETRESOURCEW { dwType: RESOURCETYPE_ANY, lpRemoteName: remote.as_pwstr(), ..Default::default() };
+        log_in(&resource, credentials, CONNECT_TEMPORARY)?;
+    }
+    let mut names = Vec::new();
+    list_shares(&name, &mut |share, _| names.extend(share.to_str().and_then(ShareName::new)))?;
+    Ok(names)
 }
 
 /// Letters no drive uses, of those a connection may take.
