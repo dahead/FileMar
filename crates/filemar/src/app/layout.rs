@@ -127,13 +127,13 @@ impl Render for Root {
             .text_size(px(m::FONT_BODY))
             .when_some(self.bars.frame().font(), |d, font| d.font_family(font));
         if tab_bar {
-            root = root.child(self.bars.view(Kind::TitleBar, self.panes.pane().sidebar_width(), cx));
+            root = root.child(self.bars.view(Kind::TitleBar, self.panes.pane().sidebar_width(), p, cx));
         }
         // The bars below the tabs lie on one frame.
         let mut bars = div().flex().flex_col().flex_none().w_full().dress(&p.surface(Part::Frame, State::Rest));
         bars = bars.children(super::menu_bar::slot(self, bar_mode, p, window, cx));
         if bar_mode.tool_bars() {
-            bars = bars.child(self.bars.view(Kind::NavBar, self.panes.pane().sidebar_width(), cx));
+            bars = bars.child(self.bars.view(Kind::NavBar, self.panes.pane().sidebar_width(), p, cx));
             // Without the command bar or without its filter the quick filter chips get a bar of their own, right
             // below the navigation bar whose search box filters then.
             if !self.win_read().toolbar_group_shown(ToolbarGroup::Filter, cx) {
@@ -141,7 +141,7 @@ impl Render for Root {
             }
             // A shell tab has no files to act on: no command bar.
             if self.win_read().command_bar_shown(cx) {
-                bars = bars.child(self.bars.view(Kind::CommandBar, self.panes.pane().sidebar_width(), cx));
+                bars = bars.child(self.bars.view(Kind::CommandBar, self.panes.pane().sidebar_width(), p, cx));
             }
             let buttons = {
                 let states = super::command_state::CommandStates::of(self, window, cx);
@@ -152,13 +152,27 @@ impl Render for Root {
         }
         // What lies below the title bar stands in the look's colored frame, if it has one.
         let edge = px(frame::margin(p, window));
-        let mut body = div().flex().flex_col().flex_1().min_h_0().w_full().px(edge).pb(edge).child(bars);
+        let ground = (edge > px(0.0)).then(|| {
+            let ground = div().absolute().top_0().bottom(edge).left(edge).right(edge);
+            ground.dress(&p.surface(Part::WindowBody, State::Rest))
+        });
+        let mut body = div()
+            .relative()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .w_full()
+            .px(edge)
+            .pb(edge)
+            .children(ground)
+            .child(bars);
         let status = bar_mode.status_bar() && show_status;
         // The status bar is the floor the panes stand on.
         let mirrored = status && stage.is_some();
         let mut row = div().flex().flex_row().flex_1().min_h_0().gap(gap).px(gap).pt(gap);
         if bar_mode.side_panes() && show_sidebar {
-            let sidebar = self.bars.view(Kind::Sidebar, self.panes.pane().sidebar_width(), cx);
+            let sidebar = self.bars.view(Kind::Sidebar, self.panes.pane().sidebar_width(), p, cx);
             row = row.child(standing(sidebar, mirrored, p));
         }
         let main = div()
@@ -181,7 +195,7 @@ impl Render for Root {
         // Without a status bar the panes keep their distance to the window's edge.
         body = body.child(row.when(!status, |d| d.pb(gap)));
         if status {
-            body = body.child(self.bars.view(Kind::StatusBar, self.panes.pane().sidebar_width(), cx));
+            body = body.child(self.bars.view(Kind::StatusBar, self.panes.pane().sidebar_width(), p, cx));
         }
         let root = root
             .child(body)
@@ -194,7 +208,7 @@ impl Render for Root {
             .children(self.with_part(shelf::at, window, cx, |s, wcx| s.flights(p, wcx.window, wcx.cx)))
             .children(self.with_part(file_ops::at, window, cx, |t, wcx| t.dialogs.render(p, wcx)))
             .child(self.panes.preview().quick_look_element())
-            .children(self.bars.palette().overlay(window))
+            .children(self.bars.palette().overlay(window, cx))
             .children(self.bars.menus().popup_overlay(cx))
             .children(self.dialogs.overlay(p, cx))
             .children(super::tab_drag::ghost(&self.workspace.tabs, p, window, cx))

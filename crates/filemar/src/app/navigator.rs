@@ -69,7 +69,8 @@ impl Navigator {
         window: &mut Window,
         cx: &mut Context<Root>,
     ) {
-        let at = gpui::point(x - gpui::px(8.0), gpui::px(m::TITLE_BAR_HEIGHT + m::NAV_BAR_HEIGHT - 4.0));
+        let at =
+            gpui::point(x - gpui::px(8.0), gpui::px(super::title_bar::height_in(window, cx) + m::NAV_BAR_HEIGHT - 4.0));
         self.bar.start_hold(cx.spawn_in(window, async move |root, cx| {
             cx.background_executor().timer(m::LONG_PRESS).await;
             let _ = root.update_in(cx, |root, window, cx| {
@@ -207,7 +208,7 @@ impl CommandTarget for Navigator {
             Cmd::PasteAndGo => self.paste_and_go(wcx),
             Cmd::RecentFolders => {
                 let x = f32::from(wcx.window.viewport_size().width) - 340.0;
-                let bottom = m::TITLE_BAR_HEIGHT + m::NAV_BAR_HEIGHT - 4.0;
+                let bottom = super::title_bar::height_in(wcx.window, wcx.cx) + m::NAV_BAR_HEIGHT - 4.0;
                 Self::recent_menu(gpui::point(gpui::px(x.max(0.0)), gpui::px(bottom)), wcx);
             }
             _ => return,

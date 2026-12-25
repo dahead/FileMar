@@ -4,9 +4,10 @@
 use super::shade::{alpha, shadow};
 use super::tint::menu_button;
 use super::{
-    Caption, DialogCorner, DropMark, GroupForm, ItemForm, ItemSkin, ItemStanding, Look, MenuForm, PageListForm,
-    PairPlate, Part, PlaceMark, Radii, Rounding, RowForm, ScrollThumb, Sizes, SliderForm, SortMark, Stage, State,
-    Surface, TickForm, TitlePlace, Titles,
+    Caption, CaptionMarks, CaptionPlace, DialogCorner, DropMark, GroupForm, ItemForm, ItemSkin, ItemStanding,
+    KnobShape, Look, MenuForm, PageListForm, PairPlate, Part, PlaceMark, ProgressForm, Radii, Rounding, RowForm,
+    ScrollForm, ScrollThumb, Sizes, SliderForm, SortMark, Stage, State, Surface, SwitchForm, TabForm, TickForm,
+    TitleBarForm, TitlePlace, Titles,
 };
 use crate::color::{RgbaExt as _, SIGNAL_RED, hex, hex_alpha};
 use crate::geom::v2;
@@ -112,6 +113,8 @@ impl Look for Flat {
             // The navigation pane belongs to the bars; the files and their preview are sheets lying on them.
             Part::Sidebar => Surface::filled(p.layer).bordered(p.divider),
             Part::Files | Part::SideColumn => Surface::filled(p.content).bordered(p.divider).shaded([upper_edge(p)]),
+            Part::WindowBody | Part::ScrollTrack | Part::ScrollArrow | Part::ScrollBox => Surface::filled(CLEAR),
+            Part::Separator => Surface::filled(p.divider),
             Part::Reflection => Surface::filled(CLEAR),
             Part::Shelf => Surface::filled(p.layer),
             Part::Tab => match state {
@@ -273,22 +276,29 @@ impl Look for Flat {
                 panel: 6.0,
                 pill: ROUND,
             },
+            title_bar: TitleBarForm::Joined,
             window_frame: 0.0,
             caption: Caption {
                 button: v2(m::CAPTION_BUTTON_WIDTH, m::TITLE_BAR_HEIGHT),
                 close: v2(m::CAPTION_BUTTON_WIDTH, m::TITLE_BAR_HEIGHT),
+                place: CaptionPlace::AtEnd,
+                marks: CaptionMarks::Symbols,
+                gap: 0.0,
                 drop: m::TAB_TOP_GAP / 2.0,
                 end: 0.0,
             },
             dialog: DialogCorner {
                 close: v2(20.0, 20.0),
+                place: CaptionPlace::AtEnd,
                 inset: v2(4.0, 4.0),
                 title_bar: 0.0,
                 frame: 0.0,
                 title: TitlePlace::Middle,
             },
-            slider: SliderForm { knob: v2(20.0, 20.0), groove: 4.0 },
-            scroll_thumb: ScrollThumb { width: 4.0, active_width: 7.0, radius: ROUND },
+            slider: SliderForm { knob: v2(20.0, 20.0), groove: 4.0, shape: KnobShape::Plate },
+            scroll: ScrollForm::Overlay(ScrollThumb { width: 4.0, active_width: 7.0, radius: ROUND }),
+            progress: ProgressForm::THIN,
+            tab: TabForm::Plate,
             titles: Titles {
                 weight: FontWeight::SEMIBOLD,
                 growth: 0.0,
@@ -306,7 +316,10 @@ impl Look for Flat {
             menu: MenuForm::INSET,
             group: GroupForm::CARD,
             page_list: PageListForm::Divided,
-            switch: v2(m::SWITCH_WIDTH, m::SWITCH_HEIGHT),
+            switch: SwitchForm::Track {
+                track: v2(m::SWITCH_WIDTH, m::SWITCH_HEIGHT),
+                knob: v2(SWITCH_KNOB, SWITCH_KNOB),
+            },
             item_line: 0.0,
             focused_foot: 2.0,
             tool_button: TOOL_BUTTON,
@@ -315,9 +328,9 @@ impl Look for Flat {
             nav_gap: 2.0,
             bar_field: m::CONTROL_HEIGHT,
             push_button: m::CONTROL_HEIGHT,
+            strip_button: m::NEW_TAB_BUTTON,
             small_button: 24.0,
             field: m::CONTROL_HEIGHT,
-            switch_knob: v2(SWITCH_KNOB, SWITCH_KNOB),
             head_inset: v2(1.0, 2.0),
             head_line_inset: 7.0,
             list_head: Some(Rounding::All(0.0)),

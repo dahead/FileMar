@@ -338,7 +338,7 @@ impl SideColumn {
             }
             self.paint_heads(pt, ic, visible, hovered);
         });
-        self.scroll.paint(pt, body, f.pointer, p);
+        self.scroll.paint(pt, body, f.pointer, filemar_view::scroll::IdleBar::Hidden, p);
     }
 }
 

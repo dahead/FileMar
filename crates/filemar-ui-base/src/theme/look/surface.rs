@@ -1,6 +1,6 @@
 //! The finished skin of a part and how elements put it on.
 
-use super::{Part, State};
+use super::{Bevel, Part, State};
 use crate::theme::Palette;
 use gpui::{
     App, Bounds, BoxShadow, Corners, Edges, Fill, Hsla, Pixels, Rgba, StatefulInteractiveElement, Style, Styled,
@@ -48,6 +48,8 @@ pub struct Surface {
     pub mark: Option<Rgba>,
     /// The line of light or shade that makes the text look engraved.
     pub engraving: Option<Rgba>,
+    /// The light and shade of what is drawn as lines on it, and along edges that are not straight.
+    pub bevel: Option<Bevel>,
 }
 
 impl Surface {

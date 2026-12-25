@@ -3,7 +3,7 @@
 //! one menus paint in plain dark colors, word shortcuts as GPUI does and show plain tooltips.
 
 use gpui::{
-    AnyView, App, AppContext as _, Context, Global, Hsla, IntoElement, Keystroke,
+    AnyView, App, AppContext as _, BoxShadow, Context, Global, Hsla, IntoElement, Keystroke,
     ParentElement as _, Pixels, Render, SharedString, Styled as _, Window, div, hsla, px,
 };
 use std::rc::Rc;
@@ -18,6 +18,8 @@ pub struct MenuColors {
     pub border: Hsla,
     /// Separators.
     pub divider: Hsla,
+    /// The line of light below a separator that makes it a groove; `None`: it is a plain line.
+    pub divider_light: Option<Hsla>,
     pub text: Hsla,
     /// Hints (shortcuts, notes) and headers.
     pub secondary_text: Hsla,
@@ -46,6 +48,7 @@ impl Default for MenuColors {
             surface: gray(0.15),
             border: gray(0.3),
             divider: gray(0.25),
+            divider_light: None,
             text: gray(0.9),
             secondary_text: gray(0.6),
             disabled_text: gray(0.45),
@@ -109,6 +112,11 @@ impl Default for MenuMetrics {
 pub trait MenuHost: 'static {
     /// The colors in `window` now.
     fn colors(&self, window: &Window, cx: &App) -> MenuColors;
+
+    /// The shadows around and inside a menu's box, for an application with its own; `None`: the usual soft one.
+    fn shadows(&self, _: &Window, _: &App) -> Option<Vec<BoxShadow>> {
+        None
+    }
 
     /// The sizes of a menu in `window` now.
     fn metrics(&self, window: &Window, cx: &App) -> MenuMetrics;

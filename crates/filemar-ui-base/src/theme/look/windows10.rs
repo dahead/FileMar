@@ -8,9 +8,10 @@ use super::made::Made;
 use super::shade::{alpha, around, ring, shadow};
 use super::tint::{Step, gray, settled, tone};
 use super::{
-    Caption, DialogCorner, DropMark, GroupForm, ItemForm, ItemSkin, ItemStanding, Look, MenuForm, PageListForm,
-    PairPlate, Part, PlaceMark, Radii, Rounding, RowForm, ScrollThumb, Sizes, SliderForm, SortMark, Stage, State,
-    Surface, TickForm, TitlePlace, Titles,
+    Caption, CaptionMarks, CaptionPlace, DialogCorner, DropMark, GroupForm, HeadPlace, ItemForm, ItemSkin,
+    ItemStanding, KnobShape, Look, MenuForm, PageListForm, PairPlate, Part, PlaceMark, ProgressForm, Radii, Rounding,
+    RowForm, ScrollForm, ScrollThumb, Sizes, SliderForm, SortMark, Stage, State, Surface, SwitchForm, TabForm,
+    TickForm, TitleBarForm, TitlePlace, Titles,
 };
 use crate::color::{Oklch, RgbaExt as _, hex, hex_alpha};
 use crate::geom::{V2, v2};
@@ -283,6 +284,8 @@ impl Look for Windows10 {
             Part::Sidebar => Surface::filled(p.layer).bordered(CLEAR),
             Part::Files => Surface::filled(p.content).bordered(p.divider),
             Part::SideColumn => Surface::filled(p.content).bordered(p.divider),
+            Part::WindowBody | Part::ScrollTrack | Part::ScrollArrow | Part::ScrollBox => Surface::filled(CLEAR),
+            Part::Separator => Surface::filled(p.divider),
             Part::Reflection => Surface::filled(CLEAR),
             Part::Shelf => Surface::filled(p.layer),
             Part::Tab if chosen => Surface::filled(p.layer).bordered(p.layer).rounded(0.0).inked(p.text),
@@ -423,23 +426,30 @@ impl Look for Windows10 {
     fn sizes(&self) -> Sizes {
         Sizes {
             radii: Radii { control: 0.0, overlay: 0.0, tab: 0.0, panel: 0.0, pill: 0.0 },
+            title_bar: TitleBarForm::Joined,
             window_frame: 0.0,
             // As high as the bar, so that their glyphs stand on the line of the tabs.
             caption: Caption {
                 button: v2(CAPTION.x, m::TITLE_BAR_HEIGHT),
                 close: v2(CAPTION.x, m::TITLE_BAR_HEIGHT),
+                place: CaptionPlace::AtEnd,
+                marks: CaptionMarks::Symbols,
+                gap: 0.0,
                 drop: m::TAB_TOP_GAP / 2.0,
                 end: 0.0,
             },
             dialog: DialogCorner {
                 close: CAPTION,
+                place: CaptionPlace::AtEnd,
                 inset: v2(0.0, EDGE - DIALOG_TITLE),
                 title_bar: DIALOG_TITLE,
                 frame: EDGE,
                 title: TitlePlace::Start,
             },
-            slider: SliderForm { knob: v2(8.0, 24.0), groove: STROKE },
-            scroll_thumb: ScrollThumb { width: 2.0, active_width: 10.0, radius: 0.0 },
+            slider: SliderForm { knob: v2(8.0, 24.0), groove: STROKE, shape: KnobShape::Plate },
+            scroll: ScrollForm::Overlay(ScrollThumb { width: 2.0, active_width: 10.0, radius: 0.0 }),
+            progress: ProgressForm::THIN,
+            tab: TabForm::Plate,
             titles: Titles {
                 weight: FontWeight(350.0),
                 growth: 4.0,
@@ -454,7 +464,7 @@ impl Look for Windows10 {
             radio_dot: 10.0,
             place_mark: PlaceMark { width: 4.0, side_height: 26.0, page_height: 36.0, radius: 0.0 },
             rows: RowForm { list_inset: 0.0, side_margin: V2::ZERO },
-            menu: MenuForm { row_margin: 0.0, divider_margin: 12.0 },
+            menu: MenuForm { row_margin: 0.0, divider_margin: 12.0, framed: false },
             group: GroupForm {
                 border: 0.0,
                 inset: 0.0,
@@ -462,9 +472,10 @@ impl Look for Windows10 {
                 head_size: 20.0,
                 head_weight: FontWeight::NORMAL,
                 below_title: m::SETTINGS_SPACE_L,
+                head: HeadPlace::Above,
             },
             page_list: PageListForm::Pane,
-            switch: v2(44.0, m::SWITCH_HEIGHT),
+            switch: SwitchForm::Track { track: v2(44.0, m::SWITCH_HEIGHT), knob: v2(10.0, 10.0) },
             item_line: 0.0,
             focused_foot: STROKE,
             tool_button: TOOL_BUTTON,
@@ -473,9 +484,9 @@ impl Look for Windows10 {
             nav_gap: 0.0,
             bar_field: BAR_FIELD,
             push_button: CONTROL,
+            strip_button: m::NEW_TAB_BUTTON,
             small_button: 28.0,
             field: CONTROL,
-            switch_knob: v2(10.0, 10.0),
             head_inset: V2::ZERO,
             head_line_inset: 0.0,
             list_head: Some(Rounding::All(0.0)),

@@ -22,6 +22,15 @@ pub(super) fn paint(
     let (p, icon_size) = (ic.palette, style.icon);
     let stripe = paint::stripe(p);
     let rows = frame.layout.visible(frame.viewport, vcx.core.shown().view().len());
+    let ground = style.sheet.map_or(p.content, |sheet| sheet.ground);
+    if let Some(sheet) = style.sheet {
+        painter.rect(frame.clip, 0.0, sheet.ground);
+        if let Some(column) = header.column(vcx.core.shown().sort().key) {
+            let left = header.left + column.x;
+            let sorted = Rect::from_min_max(v2(left, frame.clip.top()), v2(left + column.width, frame.clip.bottom()));
+            painter.rect(sorted, 0.0, sheet.sorted);
+        }
+    }
     for row in rows {
         let item = vcx.core.shown().view()[row];
         let rect = frame.screen_rect(frame.layout.item_rect(row));
@@ -32,9 +41,18 @@ pub(super) fn paint(
         if striped {
             painter.rect(rect, 0.0, stripe);
         }
+        if let Some(sheet) = style.sheet {
+            let line =
+                Rect::from_min_max(v2(frame.clip.left(), rect.bottom() - 1.0), v2(frame.clip.right(), rect.bottom()));
+            painter.rect(line, 0.0, sheet.line);
+        }
         let skin =
             paint::background(painter, ItemPlace::Row(rect.shrink2(v2(0.0, p.look.sizes().rows.list_inset))), st, p);
-        let under = if striped && skin.ground.is_none() { stripe } else { skin.under };
+        let under = match skin.ground {
+            Some(_) => skin.under,
+            None if striped => stripe,
+            None => ground,
+        };
         let (ink, quiet_ink) = (skin.ink, skin.quiet_ink);
         marks::bar(painter, rect, vcx.compare_marks().and_then(|m| m.get(item).copied()), p);
         let it = *vcx.core.listing().item(item);

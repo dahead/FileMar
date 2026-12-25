@@ -49,8 +49,10 @@ impl SideColumn {
             Some(Drag::Height { now, .. }) => now,
             _ => SettingsStore::read(cx).layout.shelf_height.map_or(m::SHELF_PANEL_HEIGHT, PaneSize::get),
         };
-        let max = (f32::from(window.viewport_size().height) - PREVIEW_MIN_HEIGHT - 2.0 * m::TITLE_BAR_HEIGHT)
-            .max(m::SHELF_PANEL_MIN_HEIGHT);
+        let max = (f32::from(window.viewport_size().height)
+            - PREVIEW_MIN_HEIGHT
+            - 2.0 * super::title_bar::height_in(window, cx))
+        .max(m::SHELF_PANEL_MIN_HEIGHT);
         h.clamp(m::SHELF_PANEL_MIN_HEIGHT, max)
     }
 
@@ -132,8 +134,9 @@ impl SideColumn {
                 Drag::Width { from, at: start, now }
             }
             Some(Drag::Height { from, at: start, .. }) => {
-                let max = (f32::from(viewport.height) - PREVIEW_MIN_HEIGHT - 2.0 * m::TITLE_BAR_HEIGHT)
-                    .max(m::SHELF_PANEL_MIN_HEIGHT);
+                let max =
+                    (f32::from(viewport.height) - PREVIEW_MIN_HEIGHT - 2.0 * super::title_bar::height_in(window, cx))
+                        .max(m::SHELF_PANEL_MIN_HEIGHT);
                 let now = (from + f32::from(start - at.y)).clamp(m::SHELF_PANEL_MIN_HEIGHT, max).round();
                 Drag::Height { from, at: start, now }
             }

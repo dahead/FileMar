@@ -8,9 +8,10 @@ use super::made::Made;
 use super::shade::{alpha, around, ring, shadow};
 use super::tint::{Step, gray, menu_button, settled, sky_turn, slope, tone};
 use super::{
-    Caption, DialogCorner, DropMark, GroupForm, ItemForm, ItemSkin, ItemStanding, Look, MenuForm, PageListForm,
-    PairPlate, Part, PlaceMark, Radii, Rounding, RowForm, ScrollThumb, Sizes, SliderForm, SortMark, Stage, State,
-    Surface, TickForm, TitlePlace, Titles,
+    Caption, CaptionMarks, CaptionPlace, DialogCorner, DropMark, GroupForm, ItemForm, ItemSkin, ItemStanding,
+    KnobShape, Look, MenuForm, PageListForm, PairPlate, Part, PlaceMark, ProgressForm, Radii, Rounding, RowForm,
+    ScrollForm, ScrollThumb, Sizes, SliderForm, SortMark, Stage, State, Surface, SwitchForm, TabForm, TickForm,
+    TitleBarForm, TitlePlace, Titles,
 };
 use crate::color::{Oklch, RgbaExt as _, hex, hex_alpha};
 use crate::geom::{V2, v2};
@@ -249,6 +250,8 @@ impl Look for Windows8 {
             Part::StatusBar => Surface::filled(p.content).bordered(CLEAR),
             Part::Sidebar => Surface::filled(p.content).bordered(p.divider),
             Part::Files | Part::SideColumn => Surface::filled(p.content).bordered(p.divider),
+            Part::WindowBody | Part::ScrollTrack | Part::ScrollArrow | Part::ScrollBox => Surface::filled(CLEAR),
+            Part::Separator => Surface::filled(p.divider),
             Part::Reflection => Surface::filled(CLEAR),
             Part::Shelf => Surface::filled(p.content),
             Part::Tab if chosen => Surface::filled(p.content).bordered(p.content).rounded(0.0).inked(p.text),
@@ -406,17 +409,29 @@ impl Look for Windows8 {
     fn sizes(&self) -> Sizes {
         Sizes {
             radii: Radii { control: 0.0, overlay: 0.0, tab: 0.0, panel: 0.0, pill: 0.0 },
+            title_bar: TitleBarForm::Joined,
             window_frame: FRAME,
-            caption: Caption { button: v2(29.0, 20.0), close: v2(45.0, 20.0), drop: 0.0, end: FRAME },
+            caption: Caption {
+                button: v2(29.0, 20.0),
+                close: v2(45.0, 20.0),
+                place: CaptionPlace::AtEnd,
+                marks: CaptionMarks::Symbols,
+                gap: 0.0,
+                drop: 0.0,
+                end: FRAME,
+            },
             dialog: DialogCorner {
                 close: v2(45.0, 20.0),
+                place: CaptionPlace::AtEnd,
                 inset: v2(0.0, LINE - DIALOG_TITLE),
                 title_bar: DIALOG_TITLE,
                 frame: FRAME,
                 title: TitlePlace::Middle,
             },
-            slider: SliderForm { knob: v2(11.0, 11.0), groove: 11.0 },
-            scroll_thumb: ScrollThumb { width: 8.0, active_width: 10.0, radius: 0.0 },
+            slider: SliderForm { knob: v2(11.0, 11.0), groove: 11.0, shape: KnobShape::Plate },
+            scroll: ScrollForm::Overlay(ScrollThumb { width: 8.0, active_width: 10.0, radius: 0.0 }),
+            progress: ProgressForm::THIN,
+            tab: TabForm::Plate,
             titles: Titles {
                 weight: FontWeight::NORMAL,
                 growth: 3.0,
@@ -435,7 +450,7 @@ impl Look for Windows8 {
             menu: MenuForm::INSET,
             group: GroupForm::CARD,
             page_list: PageListForm::Divided,
-            switch: v2(50.0, m::SWITCH_HEIGHT),
+            switch: SwitchForm::Track { track: v2(50.0, m::SWITCH_HEIGHT), knob: v2(12.0, m::SWITCH_HEIGHT) },
             item_line: LINE,
             focused_foot: LINE,
             tool_button: TOOL_BUTTON,
@@ -444,9 +459,9 @@ impl Look for Windows8 {
             nav_gap: 1.0,
             bar_field: CONTROL,
             push_button: CONTROL,
+            strip_button: m::NEW_TAB_BUTTON,
             small_button: 24.0,
             field: CONTROL,
-            switch_knob: v2(12.0, m::SWITCH_HEIGHT),
             head_inset: V2::ZERO,
             head_line_inset: 0.0,
             list_head: Some(Rounding::All(0.0)),

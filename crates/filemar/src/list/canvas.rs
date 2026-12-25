@@ -22,6 +22,7 @@ use filemar_view::columns::Needs;
 use filemar_view::layout::Layout;
 use filemar_view::paint::IconCtx;
 use filemar_view::rows::{self, Frame, RowsCx, RowsStyle};
+use filemar_view::scroll;
 use filemar_view::view_cx::ViewMut;
 use gpui::{BorrowAppContext as _, Bounds, Context, CursorStyle, Hitbox, Pixels, Window};
 
@@ -111,10 +112,11 @@ impl FileList {
         };
         let area = Rect::from_bounds(bounds);
         let mode = self.classic_mode();
+        let view = scroll::beside_bars(area, 0.0, self.core.palette());
         let layout = match mode {
             ClassicMode::Details => {
                 let list = self.list_columns();
-                let avail = area.width() - 2.0 * m::LIST_MARGIN - filemar_view::scroll::BAR;
+                let avail = area.width() - 2.0 * m::LIST_MARGIN - scroll::breadth(self.core.palette());
                 if self.with_rows(views, |r| r.auto_widths_stale()) {
                     cx.update_global::<Icons, _>(|icons, cx| {
                         let mut painter = Painter::new(window, cx);
@@ -126,10 +128,14 @@ impl FileList {
                 rows::arrange(&mut views.classic.header, registry, &classic.columns, &classic.widths, list, avail);
                 Layout::details(views.classic.header.total_width(), icon, self.grouping.starts())
             }
-            ClassicMode::List => Layout::list(area.size(), icon, self.grouping.starts()),
-            ClassicMode::Tiles => Layout::tiles(area.size(), icon, self.grouping.starts()),
+            ClassicMode::List => Layout::list(
+                view.size() - v2(0.0, self.core.palette().look.sizes().scroll.reserved()),
+                icon,
+                self.grouping.starts(),
+            ),
+            ClassicMode::Tiles => Layout::tiles(view.size(), icon, self.grouping.starts()),
             ClassicMode::MediumIcons | ClassicMode::LargeIcons => {
-                Layout::grid(rows::icon_cell(icon), area.size(), self.grouping.starts())
+                Layout::grid(rows::icon_cell(icon), view.size(), self.grouping.starts())
             }
         };
         self.core.viewport_mut().set_layout(layout.clone());
@@ -137,7 +143,8 @@ impl FileList {
         let top = if header { m::LIST_HEADER_HEIGHT } else { 0.0 };
         let before = self.core.viewport().scroll().offset;
         let n = self.core.shown().view().len();
-        self.core.viewport_mut().scroll_mut().update(layout.content_size(n, area.size()), area.size());
+        let view = scroll::beside_bars(area, layout.content_size(n, view.size()).x, self.core.palette());
+        self.core.viewport_mut().scroll_mut().update(layout.content_size(n, view.size()), view.size());
         if let Some(item) = self.core.viewport_mut().scroll_mut().to_item.take()
             && let Some(row) = filemar_fs::listing::row_of(self.core.shown().view(), item)
         {
@@ -171,7 +178,8 @@ impl FileList {
         let old_tip = self.core.pointer().tip.map(|t| t.1);
         self.core.pointer_mut().tip = None;
         let scale = window.scale_factor();
-        let style = RowsStyle { icon, stripes };
+        let sheet = self.core.palette().look.list_sheet(self.core.palette()).filter(|_| header);
+        let style = RowsStyle { icon, stripes, sheet };
         let shown_rows = cx.update_global::<Icons, _>(|icons, cx| {
             self.core.icon_generation(icons);
             icons.drop_evicted(window, cx);
@@ -186,7 +194,7 @@ impl FileList {
                         r.paint_header(pt, bar, frame.origin.x + m::LIST_MARGIN, pointer);
                     }
                     r.empty_message(pt, frame.clip);
-                    r.paint_scroll_bar(pt, pointer);
+                    r.paint_scroll_bar(pt, pointer, scroll::IdleBar::Shown);
                     shown_rows
                 })
             });

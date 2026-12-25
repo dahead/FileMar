@@ -118,6 +118,16 @@ impl<'a> Painter<'a> {
         surface.paint(r.bounds(), 0.0, border, self.window, self.cx);
     }
 
+    /// Asks for the next frame of an animation.
+    pub fn request_frame(&mut self) {
+        crate::anim::request_frame(self.window, self.cx);
+    }
+
+    /// The scroll bar `bar`.
+    pub fn channel_bar(&mut self, bar: &crate::scroll_bar::ChannelBar, p: &crate::theme::Palette) {
+        bar.paint(p, self.window, self.cx);
+    }
+
     /// `r` filled with a linear gradient from `from` to `to` in direction `angle` (degrees, 0 up, 90 right, 180
     /// down, 270 left).
     pub fn gradient(&mut self, r: Rect, angle: f32, from: Rgba, to: Rgba) {

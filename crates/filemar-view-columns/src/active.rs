@@ -103,7 +103,7 @@ impl ActiveColumn {
         let frame = Frame { layout, origin, viewport, clip: body, ground: tc::active_ground(p) };
         pt.rect(body, 0.0, tc::active_ground(p));
         pt.rect(Rect::from_min_max(v2(whole.right(), column.top()), column.max), 0.0, p.divider);
-        let style = RowsStyle { icon, stripes: false };
+        let style = RowsStyle { icon, stripes: false, sheet: None };
         let mut rows = RowsCx::of_view(vcx, &mut self.header);
         let shown = pt.clipped(body, |pt| rows.paint_items(pt, &frame, ic, style));
         pt.clipped(body, |pt| {
@@ -116,7 +116,7 @@ impl ActiveColumn {
         });
         rows.paint_band(pt, &frame);
         rows.empty_message(pt, body);
-        rows.paint_scroll_bar(pt, pointer);
+        rows.paint_scroll_bar(pt, pointer, filemar_view::scroll::IdleBar::Hidden);
     }
 
     /// A button went down on the column: the list's rows get it.

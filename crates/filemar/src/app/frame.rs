@@ -23,7 +23,7 @@ use filemar_core::session::{WindowGeometry, WindowSession};
 use filemar_core::step::Step;
 use filemar_platform::{Handled, WindowDrag};
 use filemar_ui_base::color::RgbExt;
-use filemar_ui_base::theme::look::{Part, State};
+use filemar_ui_base::theme::look::{Dress as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, App, ClickEvent, Context, CursorStyle, Entity, FocusHandle, InteractiveElement as _, IntoElement,
@@ -137,6 +137,10 @@ impl Frame {
             self.shown_name = Some(name.to_owned());
         }
         title_changed
+    }
+    /// The name of the shown folder, as of the last frame.
+    pub(super) fn shown_name(&self) -> Option<&str> {
+        self.shown_name.as_deref()
     }
     /// Full screen with the current tab only.
     pub(super) fn tab_only(&self) -> bool {
@@ -323,8 +327,9 @@ impl Frame {
         if !framed(wcx.window) {
             return None;
         }
-        let color = color.map_or(p.surface(Part::WindowEdge, State::Rest).border, RgbExt::to_rgba);
-        Some(div().absolute().inset_0().border_1().border_color(color).into_any_element())
+        let edge = p.surface(Part::WindowEdge, State::Rest);
+        let color = color.map_or(edge.border, RgbExt::to_rgba);
+        Some(div().absolute().inset_0().border_1().dress(&edge).border_color(color).into_any_element())
     }
 }
 

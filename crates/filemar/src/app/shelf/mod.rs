@@ -390,7 +390,7 @@ impl ShelfPart {
         let width = px(m::SHELF_FLYOUT_WIDTH);
         let (top, right_edge) = match button {
             Some(b) => (b.bottom() + px(4.0), b.right()),
-            None => (px(m::TITLE_BAR_HEIGHT + m::NAV_BAR_HEIGHT), viewport.width - px(8.0)),
+            None => (px(super::title_bar::height(p) + m::NAV_BAR_HEIGHT), viewport.width - px(8.0)),
         };
         let left = (right_edge - width).max(px(8.0));
         let max_height = (viewport.height * m::SHELF_FLYOUT_MAX_SHARE).min(viewport.height - top - px(8.0));

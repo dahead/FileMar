@@ -373,8 +373,8 @@ impl PalettePart {
     }
 
     /// The open palette, centered below the title bar.
-    pub(super) fn overlay(&self, window: &Window) -> Option<impl IntoElement + use<>> {
-        self.open.as_ref().map(|(palette, _)| overlay(palette, window))
+    pub(super) fn overlay(&self, window: &Window, cx: &gpui::App) -> Option<impl IntoElement + use<>> {
+        self.open.as_ref().map(|(palette, _)| overlay(palette, window, cx))
     }
 
     /// Opens the palette in `mode`, or closes it when it already shows that mode.
@@ -520,9 +520,13 @@ fn layer() -> Layer {
 }
 
 /// Shows the palette centered below the title bar.
-fn overlay(palette: &Entity<CommandPalette>, window: &Window) -> impl IntoElement + use<> {
+fn overlay(palette: &Entity<CommandPalette>, window: &Window, cx: &gpui::App) -> impl IntoElement + use<> {
     let x = (window.viewport_size().width - px(WIDTH)) / 2.0;
-    layer().deferred(gpui::anchored().position(gpui::point(x, px(m::TITLE_BAR_HEIGHT + 16.0))).child(palette.clone()))
+    layer().deferred(
+        gpui::anchored()
+            .position(gpui::point(x, px(super::title_bar::height_in(window, cx) + 16.0)))
+            .child(palette.clone()),
+    )
 }
 
 pub(super) use super::bars::palette_at as at;

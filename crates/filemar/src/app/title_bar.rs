@@ -11,13 +11,15 @@ use super::window_link::WindowLink;
 use crate::commands::{Cmd, Command};
 use crate::glyphs::{self, Glyph};
 use crate::tabs::geometry::Strip;
-use crate::widgets::Tooltip;
+use crate::widgets::{Tooltip, modal};
 use filemar_i18n::t;
 use filemar_platform::CaptionButtons;
-use filemar_ui_base::theme::look::{Dress as _, DressControl as _, Part, State};
-use filemar_ui_base::theme::{Palette, metrics as m};
+use filemar_ui_base::theme::look::{
+    CaptionMarks, CaptionPlace, Dress as _, DressControl as _, Part, State, TitleBarForm,
+};
+use filemar_ui_base::theme::{self, Palette, metrics as m};
 use gpui::{
-    AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
+    AnyElement, App, ClickEvent, Context, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
     ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, WindowControlArea, div,
     prelude::FluentBuilder as _, px,
 };
@@ -29,9 +31,72 @@ pub(super) enum Caption {
     Close,
 }
 
-/// The strip the tab bar takes in the title bar (window points): between the left gap and the caption buttons.
-pub(super) fn tab_area(window: &Window) -> Strip {
+impl Caption {
+    const ALL: [Caption; 3] = [Caption::Minimize, Caption::Maximize, Caption::Close];
+
+    /// Whether it stands at the start of the title bar.
+    fn at_start(self, place: CaptionPlace) -> bool {
+        match place {
+            CaptionPlace::AtEnd => false,
+            CaptionPlace::CloseFirst => self == Caption::Close,
+        }
+    }
+
+    /// Its place among those at the same end.
+    fn order(self, place: CaptionPlace) -> u8 {
+        match (place, self) {
+            (CaptionPlace::AtEnd, Caption::Minimize) | (CaptionPlace::CloseFirst, Caption::Maximize) => 0,
+            (CaptionPlace::AtEnd, Caption::Maximize) | (CaptionPlace::CloseFirst, Caption::Minimize) => 1,
+            (CaptionPlace::AtEnd | CaptionPlace::CloseFirst, Caption::Close) => 2,
+        }
+    }
+
+    /// What its button shows; `maximized`: the window is.
+    fn glyph(self, marks: CaptionMarks, maximized: bool) -> Option<Glyph> {
+        match (marks, self) {
+            (CaptionMarks::Symbols, Caption::Minimize) => Some(Glyph::Minimize),
+            (CaptionMarks::Symbols, Caption::Maximize) if maximized => Some(Glyph::Restore),
+            (CaptionMarks::Symbols, Caption::Maximize) => Some(Glyph::Maximize),
+            (CaptionMarks::Symbols, Caption::Close) => Some(Glyph::Close),
+            (CaptionMarks::Boxes, Caption::Minimize) => Some(Glyph::FoldBox),
+            (CaptionMarks::Boxes, Caption::Maximize) => Some(Glyph::ZoomBox),
+            (CaptionMarks::Boxes, Caption::Close) => None,
+        }
+    }
+}
+
+/// Height of the bar with the title above the tabs: at least as high as the system's own buttons need it.
+fn head_height(head: f32) -> f32 {
+    match filemar_platform::current().capabilities().caption_buttons {
+        CaptionButtons::App => head,
+        CaptionButtons::SystemLeft => head.max(m::TITLE_BAR_HEIGHT),
+    }
+}
+
+/// Height of the title bar with the tabs.
+pub(super) fn height(p: &Palette) -> f32 {
+    match p.look.sizes().title_bar {
+        TitleBarForm::Joined => p.title_bar_height(),
+        TitleBarForm::Headed { head, tabs } => head_height(head) + tabs,
+    }
+}
+
+/// [`height`] in `window` now.
+pub(super) fn height_in(window: &Window, cx: &App) -> f32 {
+    height(theme::palette(theme::chosen(cx), window, cx))
+}
+
+/// The strip the tab bar takes in the title bar (window points): between the left gap and the caption buttons, or
+/// the row of its own below the title.
+pub(super) fn tab_area(p: &Palette, window: &Window) -> Strip {
     let width = f32::from(window.viewport_size().width);
+    if let TitleBarForm::Headed { head, .. } = p.look.sizes().title_bar {
+        /// Space between the window's frame and the tabs.
+        const BESIDE: f32 = 6.0;
+        let side = frame::margin(p, window) + BESIDE;
+        let right = (width - side).max(side + 2.0 * m::NEW_TAB_BUTTON);
+        return Strip { left: side, right, top: head_height(head), bottom: height(p) };
+    }
     // A fullscreen window has no buttons, whoever draws them.
     let (left, captions) = match filemar_platform::current().capabilities().caption_buttons {
         _ if window.is_fullscreen() => (m::TITLE_BAR_LEFT_GAP, 0.0),
@@ -57,14 +122,13 @@ impl Frame {
         // pointer and without the held button in later moves, so a tab drag ended at once there.
         let caption_area = wcx.read.tabs().bar().idle();
         let cx = &mut *wcx.cx;
-        let mut bar = div()
+        let bar = div()
             .id("title_bar")
             .relative()
             .flex()
             .flex_none()
-            .justify_end()
             .w_full()
-            .h(px(m::TITLE_BAR_HEIGHT))
+            .h(px(height(p)))
             .dress(&p.surface(Part::TabStrip, State::Rest))
             .when(caption_area, |d| d.window_control_area(WindowControlArea::Drag))
             .on_mouse_down(
@@ -86,15 +150,54 @@ impl Frame {
                     toggle_maximized(window);
                 }
             })
-            .on_mouse_down(MouseButton::Right, |e: &MouseDownEvent, window, _| window.show_window_menu(e.position))
-            .child(tabs);
+            .on_mouse_down(MouseButton::Right, |e: &MouseDownEvent, window, _| window.show_window_menu(e.position));
         let own_buttons = filemar_platform::current().capabilities().caption_buttons == CaptionButtons::App;
-        if own_buttons && !fullscreen {
-            for caption in [Caption::Minimize, Caption::Maximize, Caption::Close] {
-                bar = bar.child(self.caption_button(caption, maximized, p, cx));
+        let captions: &[Caption] = if own_buttons && !fullscreen { &Caption::ALL } else { &[] };
+        let place = p.look.sizes().caption.place;
+        let mut side = |at_start: bool| -> Vec<AnyElement> {
+            let mut captions: Vec<Caption> =
+                captions.iter().copied().filter(|caption| caption.at_start(place) == at_start).collect();
+            captions.sort_by_key(|caption| caption.order(place));
+            captions.into_iter().map(|c| self.caption_button(c, maximized, p, cx).into_any_element()).collect()
+        };
+        let (start, end) = (side(true), side(false));
+        match p.look.sizes().title_bar {
+            TitleBarForm::Joined => bar.justify_end().child(tabs).children(start).children(end),
+            TitleBarForm::Headed { head, .. } => {
+                bar.child(self.head(head_height(head), start, end, p, wcx.window)).child(tabs)
             }
         }
-        bar.into_any_element()
+        .into_any_element()
+    }
+
+    /// The bar with the window's title above the tabs, `height` high, with the buttons at its `start` and `end`.
+    fn head(
+        &self,
+        height: f32,
+        start: Vec<AnyElement>,
+        end: Vec<AnyElement>,
+        p: &'static Palette,
+        window: &Window,
+    ) -> impl IntoElement {
+        let gap = p.look.sizes().caption.gap;
+        let skin = p.surface(Part::DialogTitle, State::Rest);
+        // The title stands in the middle of the window, whatever lies beside it.
+        let beside = |buttons: Vec<AnyElement>| div().flex().flex_none().items_center().gap(px(gap)).children(buttons);
+        div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .right_0()
+            .h(px(height))
+            .px(px(p.look.sizes().caption.end + frame::margin(p, window)))
+            .flex()
+            .items_center()
+            .gap(px(gap))
+            .border_b_1()
+            .dress(&skin)
+            .child(beside(start))
+            .child(modal::titled(self.shown_name().unwrap_or(filemar_core::APP_NAME).to_owned(), p))
+            .child(beside(end))
     }
 
     fn caption_button(
@@ -109,17 +212,13 @@ impl Frame {
         let form = p.look.sizes().caption;
         let (part, size) = if close { (Part::CaptionClose, form.close) } else { (Part::CaptionButton, form.button) };
         let glyph_color = p.surface(part, if hovered { State::Hovered } else { State::Rest }).ink_or(p.text);
-        let (glyph, area, tip) = match caption {
-            Caption::Minimize => (Glyph::Minimize, WindowControlArea::Min, t("window.minimize").to_owned()),
-            Caption::Maximize if maximized => {
-                (Glyph::Restore, WindowControlArea::Max, t("window.restore_down").to_owned())
+        let (area, tip) = match caption {
+            Caption::Minimize => (WindowControlArea::Min, t("window.minimize").to_owned()),
+            Caption::Maximize if maximized => (WindowControlArea::Max, t("window.restore_down").to_owned()),
+            Caption::Maximize => (WindowControlArea::Max, t("window.maximize").to_owned()),
+            Caption::Close => {
+                (WindowControlArea::Close, Command::get(Cmd::CloseWindow).tooltip_as(t("common.close"), cx))
             }
-            Caption::Maximize => (Glyph::Maximize, WindowControlArea::Max, t("window.maximize").to_owned()),
-            Caption::Close => (
-                Glyph::Close,
-                WindowControlArea::Close,
-                Command::get(Cmd::CloseWindow).tooltip_as(t("common.close"), cx),
-            ),
         };
         div()
             .id(("caption", caption as usize))
@@ -132,7 +231,7 @@ impl Frame {
             // Where the button is as high as the bar, its glyph is on the center line of the tabs, which start below
             // the window's edge.
             .pt(px(2.0 * form.drop))
-            .when(close, |d| d.mr(px(form.end)))
+            .when(close && form.place == CaptionPlace::AtEnd, |d| d.mr(px(form.end)))
             .window_control_area(area)
             .dress_as(part, State::Rest, p)
             .tooltip(Tooltip::text(tip))
@@ -156,6 +255,6 @@ impl Frame {
                 Caption::Maximize => toggle_maximized(window),
                 Caption::Close => root.with_part(window_link::at, window, cx, WindowLink::close),
             }))
-            .child(glyphs::glyph(glyph, 12.0, glyph_color))
+            .children(caption.glyph(form.marks, maximized).map(|glyph| glyphs::glyph(glyph, 12.0, glyph_color)))
     }
 }

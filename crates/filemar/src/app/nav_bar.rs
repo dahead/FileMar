@@ -250,7 +250,10 @@ impl Navigator {
             .tooltip(Tooltip::text(Command::get(Cmd::RecentFolders).tooltip_as(t("common.recent_folders"), cx)))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(|root, e: &gpui::ClickEvent, window, cx| {
-                let at = point(e.position().x - px(300.0), px(m::TITLE_BAR_HEIGHT + m::NAV_BAR_HEIGHT - 4.0));
+                let at = point(
+                    e.position().x - px(300.0),
+                    px(super::title_bar::height_in(window, cx) + m::NAV_BAR_HEIGHT - 4.0),
+                );
                 root.with_part(navigator::at, window, cx, |_, wcx| super::navigator::Navigator::recent_menu(at, wcx));
             }))
             .child(glyphs::glyph(Glyph::Down, 12.0, p.text_secondary));
@@ -363,7 +366,10 @@ impl Navigator {
                     .justify_center()
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(cx.listener(move |root, e: &gpui::ClickEvent, window, cx| {
-                        let at = point(e.position().x - px(8.0), px(m::TITLE_BAR_HEIGHT + m::NAV_BAR_HEIGHT - 4.0));
+                        let at = point(
+                            e.position().x - px(8.0),
+                            px(super::title_bar::height_in(window, cx) + m::NAV_BAR_HEIGHT - 4.0),
+                        );
                         let folder = folder.clone();
                         root.with_part(navigator::at, window, cx, |n, wcx| n.open_picker(i, folder, at, wcx));
                     }))

@@ -132,7 +132,10 @@ impl Render for PopupMenu {
             .bg(look.colors.surface)
             .border(BORDER)
             .border_color(look.colors.border)
-            .shadow_lg()
+            .map(|menu| match host.shadows(window, cx) {
+                Some(shadows) => menu.shadow(shadows),
+                None => menu.shadow_lg(),
+            })
             .text_color(look.colors.text)
             .text_size(look.metrics.text_size)
             .on_hover(cx.listener(|this, over: &bool, _, _| this.pointer_over(*over)))
@@ -159,6 +162,9 @@ impl PopupMenu {
                 .my(PADDING)
                 .mx(look.metrics.divider_margin - look.metrics.row_margin)
                 .bg(look.colors.divider)
+                .when_some(look.colors.divider_light, |line, light| {
+                    line.shadow(vec![BoxShadow::new(px(0.), BORDER, light)])
+                })
                 .into_any_element(),
             MenuEntry::Header { label, chip } => header(label.clone(), *chip, i > 0, look),
             MenuEntry::Choices { label, choices } => {

@@ -9,7 +9,7 @@ use gpui_scroll_area::ScrollbarStyle;
 use std::rc::Rc;
 
 /// The colors a field paints with; the text itself takes the color of the text style around it.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug)]
 pub struct FieldColors {
     /// The placeholder of an empty field.
     pub placeholder: Hsla,

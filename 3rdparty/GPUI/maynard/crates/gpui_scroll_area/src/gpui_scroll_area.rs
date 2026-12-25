@@ -24,5 +24,5 @@ mod tests;
 
 pub use area::{ScrollArea, scroll_area};
 pub use axes::ScrollAxes;
-pub use bar::{Scrollbar, ScrollbarStyle, Thumb};
+pub use bar::{BarDrawing, BarEnd, BarParts, Scrollbar, ScrollbarStyle, Thumb};
 pub use reveal::{RevealTarget, scrolled_into_view};

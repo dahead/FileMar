@@ -3,11 +3,12 @@
 //! them, progress bar, busy indicator, label column and help text. Stateless functions: the caller adds `on_click`
 //! and keeps the value.
 
+use super::CheckState;
 use super::focus::{Control, Kind, control};
 use filemar_core::folder_colors::{PaletteColor, Rgb};
 use filemar_i18n::{Choice, t};
 use filemar_ui_base::color::RgbExt as _;
-use filemar_ui_base::theme::look::{Dress as _, DressControl as _, Part, State};
+use filemar_ui_base::theme::look::{Dress as _, DressControl as _, Part, State, SwitchForm};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, App, Div, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, Rgba, SharedString,
@@ -15,6 +16,9 @@ use gpui::{
 };
 use std::rc::Rc;
 use std::sync::Arc;
+
+/// How strong a check box that cannot be used now is drawn.
+const DIMMED: f32 = 0.45;
 
 /// A radio button with its label; the caller adds `on_click`. A Tab stop that Space chooses.
 pub(crate) fn radio(id: impl Into<ElementId>, selected: bool, label: impl Into<SharedString>, p: &Palette) -> Control {
@@ -140,7 +144,11 @@ pub(crate) fn group_box(p: &Palette) -> Div {
 /// A Fluent toggle switch with "On" / "Off" left of it; the caller adds `on_click`. A Tab stop that Space toggles.
 /// `enabled: false` dims it and takes no clicks.
 pub(crate) fn switch(id: impl Into<ElementId>, on: bool, enabled: bool, p: &Palette) -> Control {
-    let (size, track) = (p.look.sizes().switch_knob, p.look.sizes().switch);
+    let id = id.into();
+    let (track, size) = match p.look.sizes().switch {
+        SwitchForm::Track { track, knob } => (track, knob),
+        SwitchForm::CheckBox => return check_switch(id, on, enabled, p),
+    };
     let knob_inset = (track.y - size.y) / 2.0;
     let state = if enabled { State::toggle(on, true) } else { State::Disabled };
     let knob = div()
@@ -160,7 +168,6 @@ pub(crate) fn switch(id: impl Into<ElementId>, on: bool, enabled: bool, p: &Pale
         .h(px(track.y))
         .child(div().size_full().rounded(px(track.y / 2.0)).border_1().dress(&p.surface(Part::Switch, state)))
         .child(knob);
-    let id = id.into();
     let state = if on { filemar_i18n::t("common.on") } else { filemar_i18n::t("common.off") };
     let inner = div()
         .id(id.clone())
@@ -172,6 +179,21 @@ pub(crate) fn switch(id: impl Into<ElementId>, on: bool, enabled: bool, p: &Pale
         .text_color(if enabled { p.text } else { p.text_tertiary })
         .child(state)
         .child(switch);
+    let control = control(id, inner, Kind::Toggle, p);
+    if enabled { control } else { control.passive() }
+}
+
+/// [`switch`] as a check box, which says its state itself.
+fn check_switch(id: ElementId, on: bool, enabled: bool, p: &Palette) -> Control {
+    let mark = if on { CheckState::On } else { CheckState::Off };
+    let inner = div()
+        .id(id.clone())
+        .flex()
+        .flex_none()
+        .items_center()
+        .min_h(px(m::CONTROL_HEIGHT))
+        .when(!enabled, |d| d.opacity(DIMMED))
+        .child(super::check_box(mark, p));
     let control = control(id, inner, Kind::Toggle, p);
     if enabled { control } else { control.passive() }
 }
@@ -297,16 +319,17 @@ where
 
 /// A determinate progress bar (`fraction` 0…1).
 pub(crate) fn progress_bar(fraction: f32, width: f32, p: &Palette) -> Div {
+    let form = p.look.sizes().progress;
     div()
         .flex_none()
         .w(px(width))
-        .h(px(4.0))
-        .rounded(px(2.0))
+        .h(px(form.height))
+        .rounded(px(form.radius))
         .dress(&p.surface(Part::ProgressTrack, State::Rest))
         .child(
             div()
                 .h_full()
-                .rounded(px(2.0))
+                .rounded(px(form.radius))
                 .dress(&p.surface(Part::ProgressDone, State::Rest))
                 .w(relative(fraction.clamp(0.0, 1.0))),
         )
@@ -316,12 +339,13 @@ pub(crate) fn progress_bar(fraction: f32, width: f32, p: &Palette) -> Div {
 /// for frames while it is shown.
 pub(crate) fn busy_indicator(width: f32, p: &Palette) -> AnyElement {
     let segment = width * 0.3;
+    let form = p.look.sizes().progress;
     div()
         .flex_none()
         .relative()
         .w(px(width))
-        .h(px(4.0))
-        .rounded(px(2.0))
+        .h(px(form.height))
+        .rounded(px(form.radius))
         .overflow_hidden()
         .dress(&p.surface(Part::ProgressTrack, State::Rest))
         .child(filemar_ui_base::anim::looping(
@@ -330,7 +354,7 @@ pub(crate) fn busy_indicator(width: f32, p: &Palette) -> AnyElement {
                 .top_0()
                 .h_full()
                 .w(px(segment))
-                .rounded(px(2.0))
+                .rounded(px(form.radius))
                 .dress(&p.surface(Part::ProgressDone, State::Rest)),
             m::BUSY_PERIOD,
             move |d, t| d.left(px(-segment + (width + segment) * t)),
@@ -379,7 +403,7 @@ pub(crate) fn heading(text: impl Into<SharedString>, size: f32, p: &Palette) -> 
 
 /// A horizontal divider line.
 pub(crate) fn separator(p: &Palette) -> Div {
-    div().h(px(1.0)).w_full().my(px(6.0)).bg(p.divider)
+    div().h(px(1.0)).w_full().my(px(6.0)).dress(&p.surface(Part::Separator, State::Rest))
 }
 
 /// A push button that cannot be used now: no hover or press feedback, dimmed text. Give it a tooltip with the

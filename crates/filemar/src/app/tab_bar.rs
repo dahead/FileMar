@@ -324,6 +324,7 @@ fn tab_element(
     let dragging = tabs.bar().drag().is_some();
     let hovered = !dragging && tabs.bar().hovered() == Some(BarItemKey::Tab(id));
     let h = height - m::TAB_TOP_GAP;
+    let drop = p.look.sizes().tab.drop();
     let show_close = !tab.pinned() && !dragging && (active || hovered) && (active || item.w >= m::TAB_CLOSE_MIN_WIDTH);
     let end = if show_close { m::TAB_CLOSE_SIZE } else { 0.0 };
     let title = tab.title(cx);
@@ -351,7 +352,7 @@ fn tab_element(
             .id(("tab_close", id.get()))
             .absolute()
             .right(px(0.0))
-            .top(px((h - m::TAB_CLOSE_SIZE) / 2.0))
+            .top(px((h - m::TAB_CLOSE_SIZE) / 2.0 + drop))
             .hover(|s| s.bg(filemar_ui_base::theme::mix(p.layer, p.text, 0.14)))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(move |root, _, window, cx| {

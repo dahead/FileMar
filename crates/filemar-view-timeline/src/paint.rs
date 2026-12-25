@@ -42,7 +42,7 @@ impl Timeline {
         if let Some(to) = vcx.core.viewport_mut().scroll_mut().reset_to.take() {
             vcx.core.viewport_mut().scroll_mut().offset = to;
         }
-        let bar = filemar_view::scroll::BAR;
+        let bar = filemar_view::scroll::breadth(vcx.core.palette());
         // The labels keep their room; a view too small for it gives up some of it rather than all of the sky.
         let orientation = self.prefs.own.orientation;
         let (axis, sky) = match orientation {
@@ -96,7 +96,13 @@ impl Timeline {
                 fx::paint_flash(pt, &f, &colors, &self.scenery.fx, now);
                 vcx.empty_message(pt, area);
                 let palette = vcx.core.palette();
-                vcx.core.viewport_mut().scroll_mut().paint(pt, area, pointer, palette);
+                vcx.core.viewport_mut().scroll_mut().paint(
+                    pt,
+                    area,
+                    pointer,
+                    filemar_view::scroll::IdleBar::Hidden,
+                    palette,
+                );
             });
             filemar_view::paint::icons_painted(vcx.core, &mut pt, &mut ic);
         });

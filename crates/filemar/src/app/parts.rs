@@ -19,7 +19,7 @@ use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
 use crate::list::ListPane;
 use filemar_core::toolbar::ToolbarGroup;
-use filemar_ui_base::theme::{self, metrics as m};
+use filemar_ui_base::theme::{self, Palette, metrics as m};
 use gpui::{
     AnyElement, AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, StyleRefinement,
     Styled as _, Subscription, WeakEntity, Window, div, px,
@@ -49,7 +49,7 @@ impl Render for Part {
             match kind {
                 Kind::TitleBar => {
                     // The workspace's tab bar inside the frame's title bar.
-                    let (area, font) = (super::title_bar::tab_area(window), root.bars.frame().font());
+                    let (area, font) = (super::title_bar::tab_area(p, window), root.bars.frame().font());
                     let tabs = root
                         .with_part(workspace::at, window, cx, |w, wcx| super::tab_bar::render(w, area, font, p, wcx));
                     root.with_part(frame::at, window, cx, |f, wcx| f.title_bar(tabs, p, wcx))
@@ -126,9 +126,9 @@ fn row(height: f32) -> StyleRefinement {
 
 impl Parts {
     /// The cached view of bar `kind` (the navigation pane `sidebar_width` wide).
-    pub(super) fn element(&self, kind: Kind, sidebar_width: f32) -> AnyElement {
+    pub(super) fn element(&self, kind: Kind, sidebar_width: f32, p: &Palette) -> AnyElement {
         let (part, style) = match kind {
-            Kind::TitleBar => (&self.title, row(m::TITLE_BAR_HEIGHT)),
+            Kind::TitleBar => (&self.title, row(super::title_bar::height(p))),
             Kind::NavBar => (&self.nav, row(m::NAV_BAR_HEIGHT)),
             Kind::CommandBar => (&self.command, row(m::COMMAND_BAR_HEIGHT)),
             Kind::StatusBar => (&self.status, row(m::STATUS_BAR_HEIGHT)),

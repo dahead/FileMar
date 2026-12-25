@@ -6,8 +6,10 @@
 
 use super::bounded::Bounded;
 use filemar_core::keys::Key;
+use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::keys::Pressed;
-use filemar_ui_base::theme::look::{Dress as _, Part, State};
+use filemar_ui_base::text::Painter;
+use filemar_ui_base::theme::look::{Bevel, Dress as _, KnobShape, Part, State, Surface};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     App, Bounds, Context, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement, KeyDownEvent,
@@ -232,20 +234,66 @@ impl<T: Clone + 'static> Slider<T> {
                     .left(px(self.width * t - form.knob.x / 2.0))
                     .w(px(form.knob.x))
                     .h(px(form.knob.y))
-                    .rounded(px(form.knob.y / 2.0))
-                    .border_1()
-                    .dress(&knob)
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(
-                        div()
-                            .size(px(if self.dragging { 10.0 } else { 12.0 }))
-                            .rounded(px(6.0))
-                            .bg(knob.mark_or(p.accent)),
-                    ),
+                    .map(|d| match form.shape {
+                        KnobShape::Plate => d
+                            .rounded(px(form.knob.y / 2.0))
+                            .border_1()
+                            .dress(&knob)
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(
+                                div()
+                                    .size(px(if self.dragging { 10.0 } else { 12.0 }))
+                                    .rounded(px(6.0))
+                                    .bg(knob.mark_or(p.accent)),
+                            ),
+                        KnobShape::Pointer => d.child(pointer(knob)),
+                    }),
             )
     }
+}
+
+/// A knob that points down at its place, in `skin`, with a grip of its light and shade.
+fn pointer(skin: Surface) -> impl IntoElement {
+    canvas(
+        |_, _, _| {},
+        move |bounds, _, window, cx| {
+            /// The lines of the grip, how long they are, and how far apart.
+            const LINES: u8 = 3;
+            const LENGTH: f32 = 7.0;
+            const STEP: f32 = 3.0;
+            let r = Rect::from_bounds(bounds);
+            let middle = r.center().x;
+            // Down to the point it is as deep as half its width.
+            let shoulder = r.bottom() - r.width() / 2.0;
+            let outline = |d: f32| {
+                [
+                    v2(middle, r.bottom() - d * 1.5),
+                    v2(r.left() + d, shoulder),
+                    v2(r.left() + d, r.top() + d),
+                    v2(r.right() - d, r.top() + d),
+                    v2(r.right() - d, shoulder),
+                    v2(middle, r.bottom() - d * 1.5),
+                ]
+            };
+            let mut painter = Painter::new(window, cx);
+            painter.polygon(&outline(0.0), skin.solid_or(skin.border).into());
+            if let Some(Bevel { light, shade }) = skin.bevel {
+                let inner = outline(1.5);
+                painter.polyline(&inner[3..], 1.0, shade);
+                painter.polyline(&inner[..4], 1.0, light);
+                let first = (middle - f32::from(LINES) * STEP / 2.0).round();
+                for line in 0..LINES {
+                    let at = v2(first + f32::from(line) * STEP, r.top() + 4.0);
+                    painter.rect(Rect::from_min_size(at, v2(1.0, LENGTH)), 0.0, light);
+                    painter.rect(Rect::from_min_size(at + v2(1.0, 1.0), v2(1.0, LENGTH)), 0.0, shade);
+                }
+            }
+            painter.polyline(&outline(0.5), 1.0, skin.border);
+        },
+    )
+    .size_full()
 }
 
 impl<T: Clone + 'static> Render for Slider<T> {

@@ -6,11 +6,14 @@
 //! `FocusTrap`). Every dialog has a close button (X) in its top right corner that does what Esc does.
 
 use crate::glyphs::{Glyph, glyph};
-use filemar_ui_base::theme::look::{Dress as _, DressControl as _, Part, State, TitlePlace};
+use filemar_ui_base::theme::look::{
+    CaptionMarks, CaptionPlace, Dress as _, DressControl as _, Part, Pinstripes, State, TitlePlace,
+};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
-    AnyElement, AnyView, App, Div, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Rgba,
-    StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    AnyElement, AnyView, App, Bounds, Div, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Rgba,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Window, canvas, div, fill, point,
+    prelude::FluentBuilder as _, px, size,
 };
 use gpui_focus::FocusTrap;
 use gpui_popup::Layer;
@@ -118,10 +121,57 @@ fn title_bar(p: &Palette) -> impl IntoElement {
         .occlude()
         .text_color(skin.ink_or(p.text))
         .dress(&skin)
-        .child(filemar_core::APP_NAME)
+        .map(|d| match p.look.pinstripes(p) {
+            // The lines leave the corners to the buttons.
+            Some(_) => d.px(px(2.0 * form.inset.x + form.close.x)).child(titled(filemar_core::APP_NAME, p)),
+            None => d.child(filemar_core::APP_NAME),
+        })
 }
 
-/// The X in the dialog's top right corner, in its title bar or wholly inside the frame's padding: clear of the title, the content and a
+/// The middle of a title bar: `title` between the look's pinstripes, if it has some.
+pub(crate) fn titled(title: impl Into<SharedString>, p: &Palette) -> impl IntoElement {
+    /// Space between the title and the lines beside it.
+    const GAP: f32 = 7.0;
+    let lines = p.look.pinstripes(p);
+    let side = || div().flex_1().min_w(px(GAP)).children(lines.map(pinstripes));
+    div()
+        .flex()
+        .flex_1()
+        .min_w_0()
+        .items_center()
+        .gap(px(GAP))
+        .child(side())
+        .child(
+            div()
+                .min_w_0()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .font_weight(p.look.sizes().titles.weight)
+                .child(title.into()),
+        )
+        .child(side())
+}
+
+/// `lines` as wide as there is room.
+fn pinstripes(lines: Pinstripes) -> impl IntoElement {
+    canvas(
+        |_, _, _| {},
+        move |bounds, _, window, _| {
+            // The dark line of a pair ends one pixel further right than the light one.
+            let long = size(bounds.size.width - px(1.0), px(1.0));
+            for pair in 0..lines.pairs {
+                let y = px(2.0 * f32::from(pair));
+                window.paint_quad(fill(Bounds::new(bounds.origin + point(px(0.0), y), long), lines.light));
+                window.paint_quad(fill(Bounds::new(bounds.origin + point(px(1.0), y + px(1.0)), long), lines.shade));
+            }
+        },
+    )
+    .h(px(lines.height()))
+    .w_full()
+}
+
+/// The X in the dialog's top corner, in its title bar or wholly inside the frame's padding: clear of the title, the content and a
 /// scroll bar at the content's right edge.
 fn close_button(p: &Palette, on_close: impl Fn(&mut Window, &mut App) + 'static) -> impl IntoElement {
     let form = p.look.sizes().dialog;
@@ -130,7 +180,10 @@ fn close_button(p: &Palette, on_close: impl Fn(&mut Window, &mut App) + 'static)
         .id("modal-close")
         .absolute()
         .top(px(form.inset.y))
-        .right(px(form.inset.x))
+        .map(|d| match form.place {
+            CaptionPlace::AtEnd => d.right(px(form.inset.x)),
+            CaptionPlace::CloseFirst => d.left(px(form.inset.x)),
+        })
         .w(px(form.close.x))
         .h(px(form.close.y))
         .flex()
@@ -138,7 +191,10 @@ fn close_button(p: &Palette, on_close: impl Fn(&mut Window, &mut App) + 'static)
         .justify_center()
         .rounded(px(p.control_radius()))
         .dress_as(Part::DialogClose, State::Rest, p)
-        .child(glyph(Glyph::Close, form.close.y, ink))
+        .children(match p.look.sizes().caption.marks {
+            CaptionMarks::Symbols => Some(glyph(Glyph::Close, form.close.y, ink)),
+            CaptionMarks::Boxes => None,
+        })
         .tooltip(super::Tooltip::text(format!(
             "{}  {}",
             filemar_i18n::t("common.close"),

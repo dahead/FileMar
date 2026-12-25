@@ -254,7 +254,7 @@ impl Workspace {
         let send = tab_sender(wcx.cx);
         let entries = crate::tabs::list_menu::entries(&self.tabs, &send, wcx.cx);
         let x = f32::from(wcx.window.viewport_size().width) - m::CAPTION_BUTTON_WIDTH * 3.0 - 320.0;
-        let at = gpui::point(gpui::px(x.max(0.0)), gpui::px(m::TITLE_BAR_HEIGHT));
+        let at = gpui::point(gpui::px(x.max(0.0)), gpui::px(super::title_bar::height_in(wcx.window, wcx.cx)));
         wcx.request(WindowRequest::Menu(MenuRequest::Entries(
             entries,
             at,

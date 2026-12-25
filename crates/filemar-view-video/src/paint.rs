@@ -20,6 +20,7 @@ use filemar_ui_base::text::Painter;
 use filemar_view::media_tiles::{self, ButtonSign, Marks, Picture, Pointer, TileShape};
 use filemar_view::paint::{IconCtx, ItemState};
 use filemar_view::rows::{Frame, RowsCx};
+use filemar_view::scroll::IdleBar;
 use filemar_view::view_cx::ViewMut;
 use filemar_view::view_host::{Icon, ThumbStamp, with_icons};
 use gpui::{App, Bounds, Hitbox, Pixels, Window};
@@ -35,7 +36,12 @@ impl VideoWall {
     ) {
         let area = Rect::from_bounds(bounds);
         let pointer = Pointer { at: V2::from_point(window.mouse_position()), over: hitbox.is_hovered(window) };
-        let layout = media_tiles::tile_grid(vcx, area.width(), self.prefs.tile(), TileShape::WIDE);
+        let layout = media_tiles::tile_grid(
+            vcx,
+            filemar_view::scroll::beside_bars(area, 0.0, vcx.core.palette()).width(),
+            self.prefs.tile(),
+            TileShape::WIDE,
+        );
         let frame = media_tiles::lay_out(vcx, area, layout, pointer);
         let thumbnails = vcx.host().prefs(cx).thumbnails.shown();
         let now = filemar_ui_base::anim::now();
@@ -70,7 +76,7 @@ impl VideoWall {
                 rows.paint_group_heads(pt, &frame, &mut ic);
                 rows.paint_band(pt, &frame);
                 rows.empty_message(pt, area);
-                rows.paint_scroll_bar(pt, pointer.at);
+                rows.paint_scroll_bar(pt, pointer.at, IdleBar::Shown);
             });
             filemar_view::paint::icons_painted(vcx.core, &mut pt, &mut ic);
         });

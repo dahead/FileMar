@@ -28,9 +28,11 @@ pub use widths::arrange;
 use super::layout::Layout;
 use super::paint::IconCtx;
 use super::view_cx::ViewMut;
+use crate::scroll::IdleBar;
 use filemar_fs::listing::{self, Rows};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::Painter;
+use filemar_ui_base::theme::look::ListSheet;
 use filemar_ui_base::theme::metrics as m;
 use gpui::Rgba;
 
@@ -83,6 +85,8 @@ pub struct RowsStyle {
     pub icon: f32,
     /// Every other row is shaded (the setting "alternating row colors", details).
     pub stripes: bool,
+    /// The ruled sheet the rows lie on, in the looks that have one (details).
+    pub sheet: Option<ListSheet>,
 }
 
 impl<'v, 'a> RowsCx<'v, 'a> {
@@ -108,11 +112,11 @@ impl<'v, 'a> RowsCx<'v, 'a> {
         header::paint(self.header, &*self.vcx.core, painter, bar, left, pointer);
     }
 
-    /// Paints the scroll bar along the right edge of the body.
-    pub fn paint_scroll_bar(&mut self, painter: &mut Painter, pointer: V2) {
+    /// Paints the scroll bars along the edges of the body.
+    pub fn paint_scroll_bar(&mut self, painter: &mut Painter, pointer: V2, idle: IdleBar) {
         let core = &mut *self.vcx.core;
         let (body, palette) = (core.viewport().body(), core.palette());
-        core.viewport_mut().scroll_mut().paint(painter, body, pointer, palette);
+        core.viewport_mut().scroll_mut().paint(painter, body, pointer, idle, palette);
     }
 
     /// Paints the visible items of the details view (rows with the header's columns) or of a grid view, then the

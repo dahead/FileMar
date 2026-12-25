@@ -170,7 +170,7 @@ impl Board {
         let p = vcx.core.palette();
         let icon = m::ICON_SMALL;
         let row_h = (icon + m::ZOOM_ROW_PAD).max(m::LIST_ROW_HEIGHT);
-        let width = (board.width() - 2.0 * m::LIST_MARGIN - scroll::BAR).max(0.0);
+        let width = (board.width() - 2.0 * m::LIST_MARGIN - scroll::breadth(p)).max(0.0);
         let size = tm::BOARD_SIZE_COLUMN.min(width / 2.0);
         let cols = &mut self.header.cols;
         cols.clear();
@@ -204,13 +204,13 @@ impl Board {
         // The focus ring shows where the keyboard is: on the board or on the map.
         let keyboard = core.viewport().keyboard_focus();
         core.viewport_mut().set_keyboard_focus(keyboard && self.focus);
-        let style = RowsStyle { icon, stripes };
+        let style = RowsStyle { icon, stripes, sheet: None };
         let mut rows = RowsCx::of_view(vcx, &mut self.header);
         pt.clipped(body, |pt| rows.paint_items(pt, &frame, ic, style));
         rows.vcx.core.viewport_mut().set_keyboard_focus(keyboard);
         rows.paint_band(pt, &frame);
         rows.empty_message(pt, body);
-        rows.paint_scroll_bar(pt, pointer);
+        rows.paint_scroll_bar(pt, pointer, scroll::IdleBar::Hidden);
         paint_title(vcx.core.folder(), pt, c, board);
         pt.rect(Rect::from_min_size(board.min, v2(1.0, board.height())), 0.0, c.divider);
     }

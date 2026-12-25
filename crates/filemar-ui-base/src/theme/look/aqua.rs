@@ -7,9 +7,10 @@ use super::made::Made;
 use super::shade::{alpha, beside, hollow, inner, line_below, ring, shadow};
 use super::tint::{Step, accent, gray, menu_button, slope};
 use super::{
-    Caption, DialogCorner, DropMark, GroupForm, ItemForm, ItemSkin, ItemStanding, Look, MenuForm, PageListForm,
-    PairPlate, Part, PlaceMark, Radii, Rounding, RowForm, ScrollThumb, Seat, Sizes, SliderForm, SortMark, Stage, State,
-    Surface, TickForm, TitlePlace, Titles,
+    Caption, CaptionMarks, CaptionPlace, DialogCorner, DropMark, GroupForm, ItemForm, ItemSkin, ItemStanding,
+    KnobShape, Look, MenuForm, PageListForm, PairPlate, Part, PlaceMark, ProgressForm, Radii, Rounding, RowForm,
+    ScrollForm, ScrollThumb, Seat, Sizes, SliderForm, SortMark, Stage, State, Surface, SwitchForm, TabForm, TickForm,
+    TitleBarForm, TitlePlace, Titles,
 };
 use crate::color::{Oklch, RgbaExt as _, SIGNAL_RED, hex, hex_alpha};
 use crate::geom::{V2, v2};
@@ -394,6 +395,8 @@ impl Look for Aqua {
             Part::SideColumn => {
                 Self::pane(p, gray(p, p.layer, 0xE8E8E8, 0x34373D), 1.0 - self.see_through.share() * 0.8)
             }
+            Part::WindowBody | Part::ScrollTrack | Part::ScrollArrow | Part::ScrollBox => Surface::filled(CLEAR),
+            Part::Separator => Surface::filled(p.divider),
             Part::Reflection => {
                 let mirrored = |strength: f32| Hsla::from(alpha(p.content, strength * night(0.5, 0.45)));
                 Surface::filled(Bands::with_step([mirrored(1.0), mirrored(0.35)], 0.5, [mirrored(0.35), mirrored(0.0)]))
@@ -642,22 +645,29 @@ impl Look for Aqua {
     fn sizes(&self) -> Sizes {
         Sizes {
             radii: Radii { control: 4.0, overlay: 8.0, tab: 8.0, panel: 6.0, pill: ROUND },
+            title_bar: TitleBarForm::Joined,
             window_frame: 0.0,
             caption: Caption {
                 button: v2(m::CAPTION_BUTTON_WIDTH, m::TITLE_BAR_HEIGHT),
                 close: v2(m::CAPTION_BUTTON_WIDTH, m::TITLE_BAR_HEIGHT),
+                place: CaptionPlace::AtEnd,
+                marks: CaptionMarks::Symbols,
+                gap: 0.0,
                 drop: m::TAB_TOP_GAP / 2.0,
                 end: 0.0,
             },
             dialog: DialogCorner {
                 close: v2(20.0, 20.0),
+                place: CaptionPlace::AtEnd,
                 inset: v2(4.0, 4.0),
                 title_bar: 0.0,
                 frame: 0.0,
                 title: TitlePlace::Middle,
             },
-            slider: SliderForm { knob: v2(20.0, 20.0), groove: 4.0 },
-            scroll_thumb: ScrollThumb { width: 4.0, active_width: 7.0, radius: ROUND },
+            slider: SliderForm { knob: v2(20.0, 20.0), groove: 4.0, shape: KnobShape::Plate },
+            scroll: ScrollForm::Overlay(ScrollThumb { width: 4.0, active_width: 7.0, radius: ROUND }),
+            progress: ProgressForm::THIN,
+            tab: TabForm::Plate,
             titles: Titles {
                 weight: FontWeight::SEMIBOLD,
                 growth: 0.0,
@@ -675,7 +685,10 @@ impl Look for Aqua {
             menu: MenuForm::INSET,
             group: GroupForm::CARD,
             page_list: PageListForm::Divided,
-            switch: v2(m::SWITCH_WIDTH, m::SWITCH_HEIGHT),
+            switch: SwitchForm::Track {
+                track: v2(m::SWITCH_WIDTH, m::SWITCH_HEIGHT),
+                knob: v2(SWITCH_KNOB, SWITCH_KNOB),
+            },
             item_line: 0.0,
             focused_foot: 2.0,
             tool_button: TOOL_BUTTON,
@@ -684,9 +697,9 @@ impl Look for Aqua {
             nav_gap: 8.0,
             bar_field: TOOL_BUTTON,
             push_button: PUSH_BUTTON,
+            strip_button: m::NEW_TAB_BUTTON,
             small_button: 24.0,
             field: m::CONTROL_HEIGHT,
-            switch_knob: v2(SWITCH_KNOB, SWITCH_KNOB),
             head_inset: V2::ZERO,
             head_line_inset: 7.0,
             list_head: Some(Rounding::Top(PANE_RADIUS)),

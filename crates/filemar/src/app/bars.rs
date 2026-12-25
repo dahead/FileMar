@@ -9,6 +9,7 @@ use super::menus::Menus;
 use super::palette::PalettePart;
 use super::parts::{Kind, Parts};
 use super::status_bar::StatusBar;
+use filemar_ui_base::theme::Palette;
 use gpui::{AnyElement, AppContext as _, Context, Entity};
 
 pub(super) struct Bars {
@@ -62,8 +63,8 @@ impl Bars {
 
     /// The cached view of bar `kind`, made with the others at the first call (the navigation pane `sidebar_width`
     /// wide).
-    pub(super) fn view(&mut self, kind: Kind, sidebar_width: f32, cx: &mut Context<Root>) -> AnyElement {
-        self.views.get_or_insert_with(|| Parts::new(cx)).element(kind, sidebar_width)
+    pub(super) fn view(&mut self, kind: Kind, sidebar_width: f32, p: &Palette, cx: &mut Context<Root>) -> AnyElement {
+        self.views.get_or_insert_with(|| Parts::new(cx)).element(kind, sidebar_width, p)
     }
 
     /// The room behind the panes.

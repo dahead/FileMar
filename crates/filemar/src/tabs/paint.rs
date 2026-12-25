@@ -9,7 +9,9 @@ use filemar_core::folder_colors::Rgb;
 use filemar_core::settings::Settings;
 use filemar_ui_base::color::RgbExt;
 use filemar_ui_base::color::RgbaExt as _;
-use filemar_ui_base::theme::look::{Dress as _, DressControl as _, Part, State};
+use filemar_ui_base::geom::{Rect, v2};
+use filemar_ui_base::text::Painter;
+use filemar_ui_base::theme::look::{Dress as _, DressControl as _, Part, State, TabForm};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     Div, ElementId, InteractiveElement as _, IntoElement as _, ParentElement as _, Rgba, Stateful, Styled as _, div,
@@ -52,6 +54,72 @@ impl TabHighlight {
             _ => TabHighlight::None,
         }
     }
+}
+
+impl TabHighlight {
+    /// The state its tab is drawn in where every tab has an outline.
+    fn state(self) -> State {
+        match self {
+            TabHighlight::DropTarget => State::Focused,
+            TabHighlight::Active => State::Chosen,
+            TabHighlight::Hovered => State::Hovered,
+            TabHighlight::None => State::Rest,
+        }
+    }
+}
+
+/// The outline of a tab like the rider of a file folder.
+#[derive(Clone, Copy)]
+struct Rider {
+    /// How much narrower it is at the top, at each side.
+    slant: f32,
+    /// Space above it.
+    head: f32,
+    /// The front one is open to what lies below it.
+    front: bool,
+}
+
+/// `outline` in the skin of a tab in `state`, tinted by a group's or folder's color.
+fn rider(outline: Rider, state: State, tint: Option<Rgba>, p: &Palette) -> impl gpui::IntoElement {
+    let skin = p.surface(Part::Tab, state);
+    let mut fill: Rgba = skin.solid_or(p.window).into();
+    if let Some(tint) = tint {
+        fill = mix(fill, Rgba { a: 1.0, ..tint }, tint.a);
+    }
+    gpui::canvas(
+        |_, _, _| {},
+        move |bounds, _, window, cx| {
+            /// How far the upper corners are cut.
+            const CORNER: f32 = 3.0;
+            let Rider { slant, head, front } = outline;
+            let r = Rect::from_bounds(bounds);
+            let (left, right, top) = (r.left(), r.right(), r.top() + head);
+            // A tab behind stands on the line below the tabs, the front one covers it.
+            let foot = if front { r.bottom() } else { r.bottom() - 1.0 };
+            let lean = slant * CORNER / (foot - top);
+            // The edge from the lower left over the top to the lower right, `d` inside the outline.
+            let edge = |d: f32| {
+                [
+                    v2(left + d, foot),
+                    v2(left + slant - lean + d, top + CORNER + d / 2.0),
+                    v2(left + slant + CORNER, top + d),
+                    v2(right - slant - CORNER, top + d),
+                    v2(right - slant + lean - d, top + CORNER + d / 2.0),
+                    v2(right - d, foot),
+                ]
+            };
+            let mut painter = Painter::new(window, cx);
+            painter.polygon(&edge(0.5), fill);
+            if let Some(bevel) = skin.bevel {
+                let inner = edge(1.5);
+                painter.polyline(&inner[3..], 1.0, bevel.shade);
+                painter.polyline(&inner[..4], 1.0, bevel.light);
+            }
+            painter.polyline(&edge(0.5), 1.0, skin.border);
+        },
+    )
+    .absolute()
+    .inset_0()
 }
 
 /// The icon before a tab's title.
@@ -106,7 +174,13 @@ pub(crate) fn tab(tab: &Tab, look: &TabLook, w: f32, h: f32, p: &Palette, settin
         div().absolute().top(px(3.0)).bottom(px(3.0)).left(px(2.0)).right(px(2.0)).rounded(px(p.tab_radius())).bg(fill)
     };
     let mut body = div().relative().flex_none().w(px(w)).h(px(h)).overflow_hidden();
+    let form = p.look.sizes().tab;
     match look.highlight {
+        highlight if let TabForm::Rider { slant, head } = form => {
+            let state = highlight.state();
+            let tint = tint.filter(|_| highlight == TabHighlight::None);
+            body = body.child(rider(Rider { slant, head, front: state == State::Chosen }, state, tint, p));
+        }
         TabHighlight::DropTarget => {
             body = body.child(inner(mix(p.window, p.accent, 0.25)).border_1().border_color(p.accent));
         }
@@ -142,6 +216,7 @@ pub(crate) fn tab(tab: &Tab, look: &TabLook, w: f32, h: f32, p: &Palette, settin
     let content = div()
         .absolute()
         .inset_0()
+        .top(px(2.0 * form.drop()))
         .line_height(px(m::LINE_LABEL))
         .flex()
         .items_center()
@@ -274,13 +349,15 @@ pub(crate) fn group_line(x0: f32, x1: f32, top: f32, color: Rgba) -> Option<Div>
 
 /// A round button of the bar ("+", "List all tabs").
 pub(crate) fn bar_button(id: impl Into<ElementId>, p: &Palette) -> Stateful<Div> {
+    let side = p.look.sizes().strip_button;
     div()
         .id(id)
         .flex()
         .flex_none()
         .items_center()
         .justify_center()
-        .size(px(m::NEW_TAB_BUTTON))
+        .size(px(side))
+        .m(px((m::NEW_TAB_BUTTON - side) / 2.0))
         .rounded(px(p.control_radius()))
         .dress_as(Part::StripButton, State::Rest, p)
 }

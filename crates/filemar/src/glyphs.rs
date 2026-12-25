@@ -23,6 +23,10 @@ pub(crate) enum Glyph {
     Down,
     /// "›": a closed chevron.
     Right,
+    /// A small box in the upper left corner of a button's own box: larger, or back.
+    ZoomBox,
+    /// Two lines across a button's box: folded away.
+    FoldBox,
     /// The window's resize grip (three diagonal lines).
     Grip,
 }
@@ -54,10 +58,23 @@ pub(crate) fn glyph(g: Glyph, size: f32, color: Rgba) -> AnyElement {
             .child(picture)
             .into_any_element();
     }
+    if g == Glyph::ZoomBox || g == Glyph::FoldBox {
+        return boxed(g == Glyph::ZoomBox, color).into_any_element();
+    }
     canvas(|_, _, _| {}, move |bounds, _, window, _| paint(g, bounds, color, window))
         .size(px(size))
         .flex_none()
         .into_any_element()
+}
+
+/// The mark in a window button that is a box itself, from edge to edge of it.
+fn boxed(zoom: bool, color: Rgba) -> impl IntoElement {
+    let mark = div().absolute().border_color(color);
+    div().absolute().inset_0().overflow_hidden().child(if zoom {
+        mark.left(px(-1.0)).top(px(-1.0)).size(px(7.0)).border_1()
+    } else {
+        mark.left_0().right_0().top(px(4.0)).h(px(3.0)).border_t_1().border_b_1()
+    })
 }
 
 /// A folder icon (16×16 design) filled with `color`.
@@ -75,7 +92,7 @@ fn paint(g: Glyph, bounds: Bounds<Pixels>, color: Rgba, window: &mut Window) {
     };
     let at = |x: f32, y: f32| -> Point<Pixels> { point(c.x + px(x), c.y + px(y)) };
     let width = match g {
-        Glyph::Minimize | Glyph::Maximize | Glyph::Restore => return,
+        Glyph::Minimize | Glyph::Maximize | Glyph::Restore | Glyph::ZoomBox | Glyph::FoldBox => return,
         Glyph::Close => 1.0,
         Glyph::Grip => 1.2,
         _ => 1.4,
@@ -96,7 +113,7 @@ fn paint(g: Glyph, bounds: Bounds<Pixels>, color: Rgba, window: &mut Window) {
             line(&mut b, &[(-6.0, 0.0), (6.0, 0.0)]);
             line(&mut b, &[(0.0, -6.0), (0.0, 6.0)]);
         }
-        Glyph::Minimize | Glyph::Maximize | Glyph::Restore => {}
+        Glyph::Minimize | Glyph::Maximize | Glyph::Restore | Glyph::ZoomBox | Glyph::FoldBox => {}
         Glyph::Back | Glyph::Forward => {
             let d = if g == Glyph::Back { -1.0 } else { 1.0 };
             line(&mut b, &[(-6.0 * d, 0.0), (6.0 * d, 0.0)]);

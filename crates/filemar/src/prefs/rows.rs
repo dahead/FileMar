@@ -14,6 +14,7 @@ use crate::widgets::controls::{group_box, heading, help_styled, switch};
 use crate::widgets::dropdown::{OpenMenu, dropdown};
 use filemar_core::settings::Settings;
 use filemar_i18n::{Choice, t};
+use filemar_ui_base::theme::look::{HeadPlace, Titles};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, Context, Div, FontWeight, HighlightStyle, IntoElement, ParentElement as _, SharedString,
@@ -50,6 +51,8 @@ pub(crate) struct Rows<'a> {
     column: Vec<AnyElement>,
     /// The finished rows of the open section card.
     card: Option<Vec<AnyElement>>,
+    /// The heading of the open card, in the looks that write it into the card's upper line.
+    head: Option<Div>,
     /// Free elements of the card's row being built by [`Rows::add`] (lists, buttons, notes).
     block: Vec<AnyElement>,
     /// The open drop-down of the settings window.
@@ -69,6 +72,7 @@ impl<'a> Rows<'a> {
             first_section: true,
             column: Vec::new(),
             card: None,
+            head: None,
             block: Vec::new(),
             menus,
             anchor: Anchor::default(),
@@ -202,25 +206,38 @@ impl<'a> Rows<'a> {
         if section.is_some() && self.anchor.section == section {
             self.anchor.at = Some(self.column.len());
         }
-        self.column.push(
-            div()
-                .pt(px(gap))
-                .pb(px(m::SETTINGS_SPACE_M))
-                .text_size(px(form.head_size))
-                .font_weight(form.head_weight)
-                .child(self.marked(title))
-                .into_any_element(),
-        );
+        let title = div().text_size(px(form.head_size)).font_weight(form.head_weight).child(self.marked(title));
+        match form.head {
+            HeadPlace::Above => {
+                self.column.push(title.pt(px(gap)).pb(px(m::SETTINGS_SPACE_M)).into_any_element());
+            }
+            HeadPlace::InLine => {
+                self.column.push(div().h(px(gap)).into_any_element());
+                self.head = Some(title);
+            }
+        }
         self.card = Some(Vec::new());
     }
 
     /// Ends the open card (the next section, page or [`Self::finish`]).
     fn close_card(&mut self) {
         self.end_row();
-        let Some(rows) = self.card.take() else { return };
-        if !rows.is_empty() {
-            self.column.push(group_box(self.p).children(rows).into_any_element());
+        /// How far the heading in the upper line of a box stands from its corner, and its space at either end.
+        const HEAD_LEFT: f32 = 10.0;
+        const HEAD_PAD: f32 = 4.0;
+        let (head, Some(rows)) = (self.head.take(), self.card.take()) else { return };
+        if rows.is_empty() {
+            return;
         }
+        let p = self.p;
+        let Some(head) = head else {
+            self.column.push(group_box(p).children(rows).into_any_element());
+            return;
+        };
+        let line = p.look.sizes().group.head_size * Titles::LINE;
+        let head = head.absolute().top_0().left(px(HEAD_LEFT)).px(px(HEAD_PAD)).line_height(px(line)).bg(p.layer);
+        let boxed = group_box(p).pt(px(line / 2.0)).children(rows);
+        self.column.push(div().relative().pt(px(line / 2.0)).child(boxed).child(head).into_any_element());
     }
 
     /// The page column; call after the last page.

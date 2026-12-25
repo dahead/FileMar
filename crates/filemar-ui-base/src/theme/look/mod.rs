@@ -5,6 +5,7 @@
 
 mod aqua;
 mod flat;
+mod forms;
 mod made;
 mod shade;
 mod surface;
@@ -14,6 +15,10 @@ mod windows8;
 
 pub use aqua::Aqua;
 pub use flat::Flat;
+pub use forms::{
+    Bevel, CaptionMarks, CaptionPlace, HeadPlace, KnobShape, ListSheet, Pinstripes, ProgressForm, ScrollForm,
+    ScrollThumb, SliderForm, SwitchForm, TabForm, TitleBarForm,
+};
 pub use surface::{Dress, DressControl, Rounding, Surface};
 pub use windows8::Windows8;
 pub use windows10::Windows10;
@@ -29,6 +34,8 @@ pub enum Part {
     TabStrip,
     /// The line around the window.
     WindowEdge,
+    /// What lies below the title bar, all together, inside the window's frame.
+    WindowBody,
     /// The buttons that minimize and maximize the window.
     CaptionButton,
     /// The button that closes the window.
@@ -130,6 +137,14 @@ pub enum Part {
     DialogMaximize,
     /// The head of a column of the list.
     ColumnHead,
+    /// The line between two parts of a dialog.
+    Separator,
+    /// What the thumb of a scroll bar with arrows runs in; disabled: nothing scrolls.
+    ScrollTrack,
+    /// The box with the arrow at an end of such a bar.
+    ScrollArrow,
+    /// Its thumb; its bevel draws the grip.
+    ScrollBox,
 }
 
 /// Where a button sits in a row of joined buttons.
@@ -295,24 +310,29 @@ pub struct PlaceMark {
     pub radius: f32,
 }
 
-/// The buttons at the right end of the title bar.
+/// The window's own buttons in the title bar.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Caption {
     /// Minimize and maximize.
     pub button: V2,
     pub close: V2,
+    pub place: CaptionPlace,
+    pub marks: CaptionMarks,
+    /// Space between two buttons.
+    pub gap: f32,
     /// How far below the button's middle its glyph stands.
     pub drop: f32,
     /// Space between the last button and the window's edge.
     pub end: f32,
 }
 
-/// The close button in a dialog's upper right corner. It lies wholly in the dialog's padding, so it never covers the
+/// The close button in a dialog's upper corner. It lies wholly in the dialog's padding, so it never covers the
 /// content or a scroll bar at its edge.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DialogCorner {
     pub close: V2,
-    /// Its distance from the dialog's right and upper edge; negative: outside, in the title bar.
+    pub place: CaptionPlace,
+    /// Its distance from the dialog's side and upper edge; negative: outside, in the title bar.
     pub inset: V2,
     /// Height of the title bar above the dialog, 0 for none.
     pub title_bar: f32,
@@ -391,10 +411,12 @@ pub struct MenuForm {
     pub row_margin: f32,
     /// The ends of a separator.
     pub divider_margin: f32,
+    /// Whether menus wear the line and shadows of the other popups instead of a soft shadow of their own.
+    pub framed: bool,
 }
 
 impl MenuForm {
-    pub const INSET: MenuForm = MenuForm { row_margin: 4.0, divider_margin: 8.0 };
+    pub const INSET: MenuForm = MenuForm { row_margin: 4.0, divider_margin: 8.0, framed: false };
 }
 
 /// A box around related rows, with its heading.
@@ -411,6 +433,7 @@ pub struct GroupForm {
     pub head_weight: FontWeight,
     /// Space between a page's title and its first heading.
     pub below_title: f32,
+    pub head: HeadPlace,
 }
 
 impl GroupForm {
@@ -422,6 +445,7 @@ impl GroupForm {
         head_size: m::FONT_BODY,
         head_weight: FontWeight::SEMIBOLD,
         below_title: m::SETTINGS_SPACE_M,
+        head: HeadPlace::Above,
     };
 }
 
@@ -445,34 +469,20 @@ pub struct PairPlate {
     pub foot: f32,
 }
 
-/// The thumb of a scroll bar.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ScrollThumb {
-    pub width: f32,
-    /// Its width under the pointer and while it is dragged.
-    pub active_width: f32,
-    pub radius: f32,
-}
-
-/// A slider's sizes.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SliderForm {
-    pub knob: V2,
-    /// Height of the groove.
-    pub groove: f32,
-}
-
 /// Sizes that differ between the looks.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sizes {
     pub radii: Radii,
+    pub title_bar: TitleBarForm,
     /// The colored frame around what lies below the title bar, at the left, right and lower edge of a window that is
     /// not maximized.
     pub window_frame: f32,
     pub caption: Caption,
     pub dialog: DialogCorner,
     pub slider: SliderForm,
-    pub scroll_thumb: ScrollThumb,
+    pub scroll: ScrollForm,
+    pub progress: ProgressForm,
+    pub tab: TabForm,
     pub titles: Titles,
     pub pair_plate: PairPlate,
     /// Side of a check box and of a radio button.
@@ -485,8 +495,7 @@ pub struct Sizes {
     pub menu: MenuForm,
     pub group: GroupForm,
     pub page_list: PageListForm,
-    /// The track of a switch.
-    pub switch: V2,
+    pub switch: SwitchForm,
     /// Width of the line around a highlighted list item: a field over the item keeps clear of it.
     pub item_line: f32,
     /// The lower line of a text field that has the keyboard.
@@ -503,12 +512,12 @@ pub struct Sizes {
     pub bar_field: f32,
     /// Height of the push buttons and drop-downs in the content.
     pub push_button: f32,
+    /// Side of the buttons in the row of tabs.
+    pub strip_button: f32,
     /// Side of the small buttons beside the rows of a dialog.
     pub small_button: f32,
     /// Height of the text fields in the content.
     pub field: f32,
-    /// The knob of a switch.
-    pub switch_knob: V2,
     /// How much smaller than its column a column's head is drawn, at each side.
     pub head_inset: V2,
     /// How much shorter than the list head the line between two columns is, at each end.
@@ -543,6 +552,16 @@ pub trait Look: Sync {
 
     fn sizes(&self) -> Sizes;
 
+    /// The lines across the title bars; `None`: they are plain.
+    fn pinstripes(&self, _: &Palette) -> Option<Pinstripes> {
+        None
+    }
+
+    /// The ruled sheet of the details view; `None`: its rows lie on the content's ground.
+    fn list_sheet(&self, _: &Palette) -> Option<ListSheet> {
+        None
+    }
+
     /// Whether an inactive window is drawn differently.
     fn shows_activity(&self) -> bool;
 }
@@ -561,6 +580,11 @@ impl Palette {
     /// The corners of buttons, text fields and highlights.
     pub fn control_radius(&self) -> f32 {
         self.look.sizes().radii.control
+    }
+
+    /// Height of the title bar with the tabs.
+    pub fn title_bar_height(&self) -> f32 {
+        self.look.sizes().title_bar.height()
     }
 
     /// The corners of menus, tooltips and dialogs.

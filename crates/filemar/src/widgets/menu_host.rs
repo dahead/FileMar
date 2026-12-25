@@ -9,7 +9,7 @@ use filemar_ui_base::keys::{Pressed as _, keyboard};
 use filemar_ui_base::theme::look::{Part, State};
 use filemar_ui_base::theme::{self, metrics as m, mix};
 use filemar_view::registry::ModeIcon;
-use gpui::{AnyView, App, IntoElement as _, Keystroke, SharedString, Window, px};
+use gpui::{AnyView, App, BoxShadow, IntoElement as _, Keystroke, SharedString, Window, px};
 use gpui_popup_menu::{MenuColors, MenuHost, MenuIcon, MenuMetrics};
 
 /// The host of filemar's popup menus.
@@ -21,8 +21,14 @@ impl MenuHost for AppMenus {
         let highlight = p.surface(Part::MenuEntry, State::Hovered);
         MenuColors {
             surface: p.popup.into(),
-            border: mix(p.divider, p.text, 0.2).into(),
+            border: if p.look.sizes().menu.framed {
+                p.surface(Part::Popup, State::Rest).border
+            } else {
+                mix(p.divider, p.text, 0.2)
+            }
+            .into(),
             divider: p.divider_on(p.popup).into(),
+            divider_light: p.surface(Part::Separator, State::Rest).bevel.map(|bevel| bevel.light.into()),
             text: p.text.into(),
             secondary_text: p.text_secondary.into(),
             disabled_text: p.disabled_on(p.popup).into(),
@@ -34,6 +40,11 @@ impl MenuHost for AppMenus {
             button: p.surface(Part::MenuButton, State::Rest).solid_or(p.popup),
             button_highlight: p.surface(Part::MenuButton, State::Hovered).solid_or(p.popup),
         }
+    }
+
+    fn shadows(&self, window: &Window, cx: &App) -> Option<Vec<BoxShadow>> {
+        let p = theme::palette(theme::chosen(cx), window, cx);
+        p.look.sizes().menu.framed.then(|| p.surface(Part::Popup, State::Rest).shadows)
     }
 
     fn metrics(&self, window: &Window, cx: &App) -> MenuMetrics {

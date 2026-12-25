@@ -306,7 +306,7 @@ pub(super) fn key_anchor(ops_dialog: bool, read: WinRead<'_>, window: &Window, c
         return None;
     }
     use filemar_ui_base::theme::metrics as mt;
-    let y = mt::TITLE_BAR_HEIGHT + mt::NAV_BAR_HEIGHT + mt::LIST_HEADER_HEIGHT + 32.0;
+    let y = super::title_bar::height_in(window, cx) + mt::NAV_BAR_HEIGHT + mt::LIST_HEADER_HEIGHT + 32.0;
     let fallback = gpui::point(gpui::px(32.0), gpui::px(y));
     Some(read.active_pane().and_then(|p| p.read(cx).shown(cx).context_anchor()).unwrap_or(fallback))
 }

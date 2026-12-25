@@ -8,7 +8,7 @@ use super::Tooltip;
 use super::modal::{self, BACKDROP_PADDING};
 use crate::glyphs::{Glyph, glyph};
 use filemar_i18n::t;
-use filemar_ui_base::theme::look::{DressControl as _, Part, State};
+use filemar_ui_base::theme::look::{CaptionMarks, CaptionPlace, DressControl as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     Context, CursorStyle, Div, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _,
@@ -116,16 +116,20 @@ pub(crate) fn maximize_button<V: 'static>(
     let corner = p.look.sizes().dialog;
     let side = corner.close.y;
     let ink = p.surface(Part::DialogMaximize, State::Rest).ink_or(p.text_secondary);
-    let (g, tip) = if dialog.maximized() {
-        (Glyph::Restore, t("window.restore_down"))
-    } else {
-        (Glyph::Maximize, t("window.maximize"))
+    let tip = if dialog.maximized() { t("window.restore_down") } else { t("window.maximize") };
+    let g = match p.look.sizes().caption.marks {
+        CaptionMarks::Boxes => Glyph::ZoomBox,
+        CaptionMarks::Symbols if dialog.maximized() => Glyph::Restore,
+        CaptionMarks::Symbols => Glyph::Maximize,
     };
     div()
         .id(id)
         .absolute()
         .top(px(corner.inset.y))
-        .right(px(corner.inset.x + corner.close.x + 4.0))
+        .right(px(match corner.place {
+            CaptionPlace::AtEnd => corner.inset.x + corner.close.x + 4.0,
+            CaptionPlace::CloseFirst => corner.inset.x,
+        }))
         .size(px(side))
         .flex()
         .items_center()
