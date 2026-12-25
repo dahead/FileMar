@@ -5,8 +5,8 @@
 
 use super::bounded::Bounded;
 use super::{ForwardedKey, InputEvent, TextInput};
-use filemar_ui_base::theme::Tone;
-use filemar_ui_base::theme::{metrics as m, mix};
+use filemar_ui_base::surface::{Entry, Ground, Role, Surfaced as _};
+use filemar_ui_base::theme::metrics as m;
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Subscription, Window, div,
@@ -104,7 +104,7 @@ impl<T: Bounded> Render for NumberField<T> {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = filemar_ui_base::theme::chosen(cx);
         let p = filemar_ui_base::theme::palette(theme, window, cx);
-        let focused = self.input.read(cx).is_focused(window);
+        let entry = if self.invalid { Entry::Invalid } else { Entry::focused(self.input.read(cx).is_focused(window)) };
         let stepper = |id: &'static str, glyph: &'static str, delta: i64, enabled: bool| {
             div()
                 .id(id)
@@ -113,9 +113,8 @@ impl<T: Bounded> Render for NumberField<T> {
                 .justify_center()
                 .w(px(24.0))
                 .h_full()
-                .rounded(px(m::RADIUS_CONTROL as f32))
                 .text_color(if enabled { p.text_secondary } else { p.text_tertiary })
-                .when(enabled, |d| d.hover(|s| s.bg(mix(p.content, p.text, 0.08))))
+                .when(enabled, |d| d.hovering(Role::QuietButton(Ground::Content), p))
                 .child(glyph)
                 .on_click(cx.listener(move |this, _, _, cx| this.step(delta, cx)))
         };
@@ -128,11 +127,9 @@ impl<T: Bounded> Render for NumberField<T> {
             .pl(px(10.0))
             .pr(px(2.0))
             .py(px(2.0))
-            .rounded(px(m::RADIUS_CONTROL as f32))
-            .bg(p.content)
             .border_1()
-            .border_color(if self.invalid { Tone::Error.color(p) } else { mix(p.divider, p.text, 0.15) })
-            .when(focused && !self.invalid, |d| d.border_b_2().border_color(p.accent))
+            .surface(Role::Field(entry), p)
+            .when(entry == Entry::Focused, |d| d.border_b_2())
             .child(div().flex_1().min_w_0().child(self.input.clone()))
             .child(stepper("minus", "−", -1, self.value.number() > T::MIN))
             .child(stepper("plus", "+", 1, self.value.number() < T::MAX))

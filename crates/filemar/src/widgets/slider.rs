@@ -7,6 +7,7 @@
 use super::bounded::Bounded;
 use filemar_core::keys::Key;
 use filemar_ui_base::keys::Pressed;
+use filemar_ui_base::surface::{Role, Surfaced as _};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     App, Bounds, Context, EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement, KeyDownEvent,
@@ -219,9 +220,8 @@ impl<T: Clone + 'static> Slider<T> {
                     .left(px(self.width * t - 10.0))
                     .size(px(20.0))
                     .rounded(px(10.0))
-                    .bg(p.content)
                     .border_1()
-                    .border_color(mix(p.divider, p.text, 0.2))
+                    .surface(Role::Knob, p)
                     .flex()
                     .items_center()
                     .justify_center()

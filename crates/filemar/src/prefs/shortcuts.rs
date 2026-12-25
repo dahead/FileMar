@@ -16,8 +16,9 @@ use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_platform::MenuBarPlace;
 use filemar_ui_base::keys::keyboard;
+use filemar_ui_base::surface::{Latch, Role, Surfaced as _};
 use filemar_ui_base::theme::Tone;
-use filemar_ui_base::theme::{Palette, metrics as m, mix};
+use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     Context, FontWeight, InteractiveElement as _, ParentElement as _, SharedString, StatefulInteractiveElement as _,
     Styled as _, Window, div, prelude::FluentBuilder as _, px,
@@ -154,12 +155,9 @@ fn keycap(key: &CommandId, label: Option<&str>, recording: bool, p: &Palette) ->
         .justify_center()
         .w(px(m::KEYCAP_WIDTH))
         .h(px(m::MENU_ITEM_HEIGHT - 2.0))
-        .rounded(px(m::RADIUS_CONTROL as f32))
-        .bg(mix(p.layer, p.text, 0.04))
         .border_1()
-        .border_color(mix(p.divider, p.text, 0.12))
-        .when(recording, |d| d.border_color(p.accent).border_2())
-        .hover(|s| s.bg(mix(p.layer, p.text, 0.08)))
+        .hovering(Role::Opener(Latch::of(recording)), p)
+        .when(recording, |d| d.border_2())
         .text_color(color)
         .child(text)
         .tooltip(Tooltip::text(t("prefs.click_press_new_keys")));

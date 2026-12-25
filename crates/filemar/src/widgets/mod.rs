@@ -32,10 +32,11 @@ pub(crate) use key_context::KeyContext;
 pub(crate) use menu_host::{AppMenus, glyph_icon, mode_icon};
 pub(crate) use name_field::NameField;
 
-use filemar_ui_base::theme::{Palette, metrics as m, mix};
+use filemar_ui_base::surface::{Entry, Ground, Latch, Role, Surfaced as _};
+use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyView, App, AppContext as _, Context, Div, ElementId, Entity, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div, px,
+    ParentElement as _, Render, SharedString, Stateful, Styled as _, Window, div, px,
 };
 
 /// The frame of a text field: outlined box, accent line at the bottom while it has the focus.
@@ -46,11 +47,9 @@ pub(crate) fn text_field(input: &Entity<TextInput>, p: &Palette, window: &Window
         .items_center()
         .h(px(m::CONTROL_HEIGHT))
         .px(px(10.0))
-        .rounded(px(m::RADIUS_CONTROL as f32))
-        .bg(p.content)
         .border_1()
-        .border_color(mix(p.divider, p.text, 0.15))
-        .when(focused, |d| d.border_b_2().border_color(p.accent))
+        .surface(Role::Field(Entry::focused(focused)), p)
+        .when(focused, |d| d.border_b_2())
         .child(input.clone())
 }
 
@@ -66,29 +65,23 @@ pub(crate) fn text_area_field(input: &Entity<TextInput>, p: &Palette, window: &W
 
 /// A standard push button (secondary); a Tab stop that Enter and Space click.
 pub(crate) fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Control {
-    let (fill, hover, pressed) = (mix(p.layer, p.text, 0.04), mix(p.layer, p.text, 0.08), mix(p.layer, p.text, 0.02));
     let id = id.into();
-    let inner = button_base(id.clone(), label, p).bg(fill).hover(move |s| s.bg(hover)).active(move |s| s.bg(pressed));
+    let inner = button_base(id.clone(), label).pressable(Role::Button(Ground::Layer), p);
     focus::control(id, inner, Kind::Button, p)
 }
 
 /// The dialog's default button (accent fill).
 pub(crate) fn primary_button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Control {
-    let on_accent = p.on_accent();
-    let (hover, pressed) = (mix(p.accent, p.text, 0.1), mix(p.accent, p.content, 0.2));
     let id = id.into();
-    let inner = button_base(id.clone(), label, p)
-        .bg(p.accent)
-        .border_color(p.accent)
-        .text_color(on_accent)
-        .font_weight(FontWeight::MEDIUM)
-        .hover(move |s| s.bg(hover))
-        .active(move |s| s.bg(pressed));
+    let inner = button_base(id.clone(), label)
+        .pressable(Role::PrimaryButton, p)
+        .text_color(p.on_accent())
+        .font_weight(FontWeight::MEDIUM);
     focus::control(id, inner, Kind::Button, p)
 }
 
-/// Shape and frame shared by the push buttons (GPUI allows one hover and one active style per element).
-fn button_base(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Stateful<Div> {
+/// The layout shared by the push buttons; their look is their role's.
+fn button_base(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     div()
         .id(id)
         .flex()
@@ -98,9 +91,7 @@ fn button_base(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Pal
         .h(px(m::CONTROL_HEIGHT))
         .min_w(px(96.0))
         .px(px(12.0))
-        .rounded(px(m::RADIUS_CONTROL as f32))
         .border_1()
-        .border_color(mix(p.divider, p.text, 0.12))
         .child(label.into())
 }
 
@@ -129,8 +120,8 @@ pub(crate) fn check_box(state: CheckState, p: &Palette) -> Div {
         .size(px(18.0))
         .rounded(px(m::RADIUS_CONTROL as f32))
         .border_1()
-        .border_color(if mark.is_some() { p.accent } else { mix(p.divider, p.text, 0.35) })
-        .when_some(mark, |d, mark| d.bg(p.accent).text_color(on_accent).child(mark))
+        .surface(Role::Check(Latch::of(mark.is_some())), p)
+        .when_some(mark, |d, mark| d.text_color(on_accent).child(mark))
 }
 
 /// A check box with its label; the caller adds `on_click`. A Tab stop that Space toggles.
@@ -212,14 +203,11 @@ impl Render for Tooltip {
         div()
             .px(px(8.0))
             .py(px(4.0))
-            .rounded(px(m::RADIUS_CONTROL as f32))
-            .bg(p.popup)
             .border_1()
-            .border_color(mix(p.divider, p.text, 0.2))
+            .surface(Role::Tooltip, p)
             .text_color(p.text)
             .text_size(px(m::FONT_SMALL))
             .when_some(filemar_ui_base::theme::ui_font(), |d, font| d.font_family(font))
-            .shadow_md()
             .child(self.text.clone())
     }
 }
