@@ -45,7 +45,7 @@ pub(crate) fn text_field(input: &Entity<TextInput>, p: &Palette, window: &Window
     div()
         .flex()
         .items_center()
-        .h(px(m::CONTROL_HEIGHT))
+        .h(px(p.look.sizes().field))
         .px(px(10.0))
         .rounded(px(p.control_radius()))
         .border_1()

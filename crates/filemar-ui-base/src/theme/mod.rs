@@ -26,6 +26,7 @@ pub fn palette(theme: Theme, window: &Window, cx: &gpui::App) -> &'static Palett
     match appearance.look {
         InterfaceLook::Flat => colors,
         InterfaceLook::Aqua => look::Aqua::new(appearance.see_through, window.is_window_active()).palette(colors),
+        InterfaceLook::Windows8 => look::Windows8::new(window.is_window_active()).palette(colors),
     }
 }
 

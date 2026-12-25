@@ -272,6 +272,7 @@ impl Look for Flat {
             nav_gap: 2.0,
             bar_field: m::CONTROL_HEIGHT,
             push_button: m::CONTROL_HEIGHT,
+            field: m::CONTROL_HEIGHT,
             switch_knob: v2(SWITCH_KNOB, SWITCH_KNOB),
             head_inset: v2(1.0, 2.0),
             head_line_inset: 7.0,

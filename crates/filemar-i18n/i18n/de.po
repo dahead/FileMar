@@ -4993,7 +4993,10 @@ msgid "prefs.look_flat"
 msgstr "Flach"
 
 msgid "prefs.look_help"
-msgstr "Aqua: Metall und Glas, und Bereiche vor einem Hintergrund, der sich mit dem Mauszeiger verschiebt. Die Farben kommen vom Thema."
+msgstr "Aqua: Metall und Glas, und Bereiche vor einem Hintergrund, der sich mit dem Mauszeiger verschiebt. Windows 8: eckig und weiß, in einem Fenster mit farbigem Rahmen. Die Farben kommen vom Thema."
+
+msgid "prefs.look_windows8"
+msgstr "Windows 8"
 
 msgid "prefs.looking_installed_shells"
 msgstr "Installierte Shells werden gesucht …"

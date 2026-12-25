@@ -4995,6 +4995,9 @@ msgstr ""
 msgid "prefs.look_help"
 msgstr ""
 
+msgid "prefs.look_windows8"
+msgstr ""
+
 msgid "prefs.looking_installed_shells"
 msgstr ""
 

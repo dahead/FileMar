@@ -650,6 +650,7 @@ impl Look for Aqua {
             nav_gap: 8.0,
             bar_field: TOOL_BUTTON,
             push_button: PUSH_BUTTON,
+            field: m::CONTROL_HEIGHT,
             switch_knob: v2(SWITCH_KNOB, SWITCH_KNOB),
             head_inset: V2::ZERO,
             head_line_inset: 7.0,

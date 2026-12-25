@@ -42,6 +42,8 @@ pub(crate) enum Glyph {
     Chevron,
     /// Two small triangles, up and down (a drop-down in the Aqua look).
     UpDown,
+    /// One small triangle (a drop-down in the Windows 8 look).
+    DownTriangle,
     /// Arrows up and down (previous / next difference).
     ArrowUp,
     ArrowDown,
@@ -62,6 +64,7 @@ impl From<DropMark> for Glyph {
         match mark {
             DropMark::Down => Glyph::Chevron,
             DropMark::UpAndDown => Glyph::UpDown,
+            DropMark::Triangle => Glyph::DownTriangle,
         }
     }
 }
@@ -214,6 +217,7 @@ pub(crate) fn paint(p: &mut Pen, glyph: Glyph, filled: bool) {
             }
         }
         Glyph::Chevron => p.polyline(&[(-3.5, -1.75), (0.0, 1.75), (3.5, -1.75)]),
+        Glyph::DownTriangle => p.fill(&[(-3.5, -1.5), (3.5, -1.5), (0.0, 2.0)]),
         Glyph::UpDown => {
             p.fill(&[(-3.5, -1.5), (0.0, -5.5), (3.5, -1.5)]);
             p.fill(&[(-3.5, 1.5), (0.0, 5.5), (3.5, 1.5)]);

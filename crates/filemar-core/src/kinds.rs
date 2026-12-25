@@ -295,15 +295,18 @@ pub enum InterfaceLook {
     Flat,
     /// Metal bars, glass buttons and panes in front of a background of real depth, like Mac OS X Leopard.
     Aqua,
+    /// Everything square and white in a window with a colored frame, like the desktop of Windows 8.
+    Windows8,
 }
 
 impl Choice for InterfaceLook {
-    const ALL: &'static [InterfaceLook] = &[InterfaceLook::Flat, InterfaceLook::Aqua];
+    const ALL: &'static [InterfaceLook] = &[InterfaceLook::Flat, InterfaceLook::Aqua, InterfaceLook::Windows8];
 
     fn label(self) -> &'static str {
         match self {
             InterfaceLook::Flat => tr_mark!("prefs.look_flat"),
             InterfaceLook::Aqua => tr_mark!("prefs.look_aqua"),
+            InterfaceLook::Windows8 => tr_mark!("prefs.look_windows8"),
         }
     }
 }

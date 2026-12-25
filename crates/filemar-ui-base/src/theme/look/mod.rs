@@ -1,6 +1,7 @@
 //! How the interface is drawn: a control names the [`Part`] it is and the [`State`] it is in, and the palette's
-//! [`Look`] gives it the [`Surface`] to wear ([`Dress`]). The looks are [`Flat`] (plain surfaces) and [`Aqua`] (metal
-//! and glass in front of a [`Stage`] of real depth); no control knows which one is on.
+//! [`Look`] gives it the [`Surface`] to wear ([`Dress`]). The looks are [`Flat`] (plain surfaces), [`Aqua`]
+//! (metal and glass in front of a [`Stage`] of real depth) and [`Windows8`] (square, in a colored window frame); no
+//! control knows which one is on.
 
 mod aqua;
 mod flat;
@@ -8,10 +9,12 @@ mod made;
 mod shade;
 mod surface;
 mod tint;
+mod windows8;
 
 pub use aqua::Aqua;
 pub use flat::Flat;
 pub use surface::{Dress, DressControl, Rounding, Surface};
+pub use windows8::Windows8;
 
 use super::Palette;
 use crate::geom::V2;
@@ -236,6 +239,8 @@ pub enum DropMark {
     Down,
     /// Two small triangles.
     UpAndDown,
+    /// One small solid triangle.
+    Triangle,
 }
 
 /// Where a column's head shows the sort order.
@@ -314,6 +319,8 @@ pub struct Sizes {
     pub bar_field: f32,
     /// Height of the push buttons and drop-downs in the content.
     pub push_button: f32,
+    /// Height of the text fields in the content.
+    pub field: f32,
     /// The knob of a switch.
     pub switch_knob: V2,
     /// How much smaller than its column a column's head is drawn, at each side.
