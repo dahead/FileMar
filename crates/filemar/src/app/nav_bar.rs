@@ -18,7 +18,6 @@ use filemar_fs::path::Place;
 use filemar_i18n::t;
 use filemar_ui_base::color::RgbExt;
 use filemar_ui_base::place_label::PlaceLabel as _;
-use filemar_ui_base::surface::{Entry, Ground, Role, Surfaced as _};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, Context, CursorStyle, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
@@ -45,7 +44,7 @@ impl Navigator {
         wcx: &mut WinCx<'_, '_>,
     ) -> AnyElement {
         let width = f32::from(wcx.window.viewport_size().width);
-        let row = div().flex().flex_none().h(px(m::NAV_BAR_HEIGHT)).surface(Role::Bar(Ground::Layer), p);
+        let row = div().flex().flex_none().h(px(m::NAV_BAR_HEIGHT)).bg(p.layer);
         row.child(self.bar(width, search, font, p, wcx)).into_any_element()
     }
 
@@ -173,8 +172,10 @@ impl Navigator {
             .flex()
             .items_center()
             .h(px(m::CONTROL_HEIGHT))
+            .rounded(px(m::RADIUS_CONTROL as f32))
+            .bg(p.content)
             .border_1()
-            .surface(Role::BarField(Entry::focused(editing)), p);
+            .border_color(if editing { p.accent } else { p.divider });
         if editing {
             return frame.child(self.address_edit(p, cx)).into_any_element();
         }
@@ -215,7 +216,8 @@ impl Navigator {
             .justify_center()
             .w(px(RECENT_WIDTH))
             .h_full()
-            .hovering(Role::QuietButton(Ground::Content), p)
+            .rounded(px(m::RADIUS_CONTROL as f32))
+            .hover(|s| s.bg(mix(p.content, p.text, 0.09)))
             .tooltip(Tooltip::text(Command::get(Cmd::RecentFolders).tooltip_as(t("common.recent_folders"), cx)))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(|root, e: &gpui::ClickEvent, window, cx| {
@@ -231,8 +233,10 @@ impl Navigator {
             .justify_center()
             .w(px(REFRESH_WIDTH))
             .h_full()
+            .rounded(px(m::RADIUS_CONTROL as f32))
             .cursor(CursorStyle::Arrow)
-            .pressable(Role::QuietButton(Ground::Content), p)
+            .hover(|s| s.bg(mix(p.content, p.text, 0.09)))
+            .active(|s| s.bg(mix(p.content, p.text, 0.05)))
             .tooltip(Tooltip::text(Command::get(Cmd::Refresh).tooltip_as(t("common.refresh"), cx)))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(move |root, _, window, cx| Navigator::act(root, NavAction::Refresh, window, cx)))
@@ -259,11 +263,12 @@ impl Navigator {
         let last = crumbs.list().len().saturating_sub(1);
         let open = nav.picker().open().map(|o| o.crumb).filter(|_| menu_open);
         let mut out = Vec::with_capacity(crumbs.list().len() * 2 + 1);
+        let hover = mix(p.content, p.text, 0.09);
         if first > 0 {
             let hidden: Vec<(String, Place)> =
                 crumbs.list()[..first].iter().rev().map(|c| (c.label.clone(), c.place.clone())).collect();
             out.push(
-                crumb_box("crumb_overflow", p)
+                crumb_box("crumb_overflow", hover)
                     .w(px(OVERFLOW_WIDTH))
                     .justify_center()
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -300,7 +305,7 @@ impl Navigator {
             let color: Rgba = if i == last { p.text } else { p.text_secondary };
             // A file drag over a crumb drops into that folder.
             let drop_folder = crumb.takes_drops().then(|| crumb.place.clone());
-            let crumb_el = crumb_box(("crumb", i), p);
+            let crumb_el = crumb_box(("crumb", i), hover);
             out.push(
                 crate::drop::target(crumb_el, drop_folder, mix(p.content, p.accent, 0.25))
                     .when(squeezed, |d| d.w(px(room)))
@@ -325,7 +330,7 @@ impl Navigator {
             let folder = crumb.place.clone();
             let glyph = if open == Some(i) { Glyph::Down } else { Glyph::Right };
             out.push(
-                crumb_box(("crumb_chevron", i), p)
+                crumb_box(("crumb_chevron", i), hover)
                     .w(px(m::CRUMB_CHEVRON))
                     .justify_center()
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -365,15 +370,16 @@ fn address_path(
 }
 
 /// One clickable part of the breadcrumbs.
-fn crumb_box(id: impl Into<gpui::ElementId>, p: &Palette) -> gpui::Stateful<gpui::Div> {
+fn crumb_box(id: impl Into<gpui::ElementId>, hover: Rgba) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .flex()
         .flex_none()
         .items_center()
         .h(px(m::CONTROL_HEIGHT - 6.0))
+        .rounded(px(m::RADIUS_CONTROL as f32))
         .cursor(CursorStyle::Arrow)
-        .hovering(Role::QuietButton(Ground::Content), p)
+        .hover(move |s| s.bg(hover))
 }
 
 /// An icon-only button of the bar.
@@ -383,8 +389,13 @@ fn icon_button(id: &'static str, g: Glyph, enabled: bool, p: &Palette) -> gpui::
 
 /// The frame of an icon-only button of the bar (hover and pressed states).
 fn button_frame(id: &'static str, enabled: bool, p: &Palette) -> gpui::Stateful<gpui::Div> {
-    div().id(id).flex().flex_none().items_center().justify_center().size(px(m::NAV_BUTTON)).map(|d| {
-        let role = Role::QuietButton(Ground::Layer);
-        if enabled { d.pressable(role, p) } else { d.unavailable(role, p) }
-    })
+    div()
+        .id(id)
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(m::NAV_BUTTON))
+        .rounded(px(m::RADIUS_CONTROL as f32))
+        .when(enabled, |d| d.hover(|s| s.bg(mix(p.layer, p.text, 0.09))).active(|s| s.bg(mix(p.layer, p.text, 0.05))))
 }

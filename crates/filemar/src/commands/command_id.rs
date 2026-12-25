@@ -109,7 +109,6 @@ impl Cmd {
             Cmd::StatusBar => CommandId::new("StatusBar"),
             Cmd::CommandBar => CommandId::new("CommandBar"),
             Cmd::AlwaysShowMenuBar => CommandId::new("AlwaysShowMenuBar"),
-            Cmd::FloatingMode => CommandId::new("FloatingMode"),
             Cmd::FullScreen => CommandId::new("FullScreen"),
             Cmd::FullScreenCycle => CommandId::new("FullScreenCycle"),
             Cmd::CalculateFolderSizes => CommandId::new("CalculateFolderSizes"),

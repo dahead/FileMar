@@ -19,8 +19,7 @@ use crate::widgets::Tooltip;
 use filemar_fs::listing::{ExtCount, QuickFilter};
 use filemar_i18n::t;
 use filemar_ui_base::color::RgbExt as _;
-use filemar_ui_base::surface::{Ground, Latch, Role, Surfaced as _};
-use filemar_ui_base::theme::{Palette, metrics as m};
+use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, App, ClickEvent, Context, Div, Entity, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, StatefulInteractiveElement as _, Styled as _, div, point, prelude::FluentBuilder as _, px,
@@ -69,7 +68,7 @@ impl SearchUi {
             .flex_none()
             .h(px(m::CHIPS_BAR_HEIGHT * shown))
             .overflow_hidden()
-            .surface(Role::Bar(Ground::Layer), p)
+            .bg(p.layer)
             .on_hover(cx.listener(|root, hovered: &bool, window, cx| {
                 root.with_part(search_ui::at, window, cx, |s, wcx| s.bar_hovered(*hovered, wcx))
             }))
@@ -165,6 +164,7 @@ fn chip_element(
     let tail = div().flex().flex_none().items_center().justify_center().w(px(22.0)).h_full();
     if active {
         let remove_list = list.clone();
+        let hover = mix(p.layer, p.text, 0.08);
         frame = frame.child(
             tail.child(
                 div()
@@ -173,7 +173,8 @@ fn chip_element(
                     .items_center()
                     .justify_center()
                     .size(px(m::CHIP_HEIGHT - 6.0))
-                    .hovering(Role::SideButton(Ground::Layer), p)
+                    .rounded(px(m::RADIUS_CONTROL as f32))
+                    .hover(move |s| s.bg(hover))
                     .tooltip(Tooltip::text(chip.remove_tip()))
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(move |_, _, cx| {
@@ -251,6 +252,8 @@ fn chip_menu(chip: Chip, list: &Entity<FileList>, e: &ClickEvent, wcx: &mut WinC
 
 /// The rounded frame of a chip (and of the Stop button).
 pub(super) fn chip_frame(id: impl Into<gpui::ElementId>, active: bool, p: &Palette) -> gpui::Stateful<gpui::Div> {
+    let base = if active { mix(p.layer, p.accent, 0.14) } else { p.layer };
+    let (hover, pressed) = (mix(base, p.text, 0.06), mix(base, p.text, 0.12));
     div()
         .id(id)
         .flex()
@@ -258,6 +261,9 @@ pub(super) fn chip_frame(id: impl Into<gpui::ElementId>, active: bool, p: &Palet
         .items_center()
         .h(px(m::CHIP_HEIGHT))
         .rounded(px(m::CHIP_HEIGHT / 2.0))
+        .bg(base)
         .border_1()
-        .pressable(Role::Chip(Latch::of(active)), p)
+        .border_color(if active { mix(p.layer, p.accent, 0.6) } else { p.divider })
+        .hover(move |s| s.bg(hover))
+        .active(move |s| s.bg(pressed))
 }

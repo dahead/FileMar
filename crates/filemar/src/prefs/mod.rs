@@ -15,7 +15,6 @@ mod dates;
 mod dialog;
 mod favorites;
 mod files;
-mod floating;
 mod folder_apps;
 mod groups;
 mod hosts;

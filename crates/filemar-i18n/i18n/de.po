@@ -688,9 +688,6 @@ msgstr "Dateien zuerst"
 msgid "cmd.filter"
 msgstr "Filtern"
 
-msgid "cmd.floating_mode"
-msgstr "Schwebemodus"
-
 msgid "cmd.focus_other_half"
 msgstr "Andere Hälfte fokussieren"
 
@@ -2128,15 +2125,6 @@ msgid "find.unreadable_folders"
 msgid_plural "find.unreadable_folders"
 msgstr[0] "{} Ordner konnte nicht gelesen werden"
 msgstr[1] "{} Ordner konnten nicht gelesen werden"
-
-msgid "floating.glass"
-msgstr "Glas"
-
-msgid "floating.neon"
-msgstr "Neon"
-
-msgid "floating.plastic"
-msgstr "Plastik"
 
 msgid "format.hours_minutes"
 msgstr "{} h {} min"
@@ -4914,33 +4902,6 @@ msgstr "In Einstellungen suchen"
 
 msgid "prefs.first_selected_item_folder"
 msgstr "Das erste ausgewählte Element (der Ordner, wenn nichts ausgewählt ist)"
-
-msgid "prefs.floating_glow"
-msgstr "Schein"
-
-msgid "prefs.floating_height"
-msgstr "Höhe"
-
-msgid "prefs.floating_help"
-msgstr "Hebt die ganze Oberfläche vom Untergrund ab, in den Farben des Designs."
-
-msgid "prefs.floating_material"
-msgstr "Material"
-
-msgid "prefs.floating_parallax"
-msgstr "Parallaxe"
-
-msgid "prefs.floating_parallax_help"
-msgstr "Bedienelemente und Untergrund verschieben sich mit dem Mauszeiger gegeneinander. Aus bei „Animationen reduzieren“."
-
-msgid "prefs.floating_rounding"
-msgstr "Rundung"
-
-msgid "prefs.floating_see_through"
-msgstr "Durchsicht"
-
-msgid "prefs.floating_see_through_help"
-msgstr "Nur bei Glas und Neon; Plastik ist undurchsichtig."
 
 msgid "prefs.folder_placement"
 msgstr "Ordner und Dateien"

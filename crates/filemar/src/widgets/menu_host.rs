@@ -6,7 +6,6 @@ use super::Tooltip;
 use crate::toolbar::{Glyph, glyphs};
 use filemar_core::keys::KeyboardShortcut;
 use filemar_ui_base::keys::{Pressed as _, keyboard};
-use filemar_ui_base::surface::{Ground, Pick, Role, State};
 use filemar_ui_base::theme::{self, metrics as m, mix};
 use filemar_view::registry::ModeIcon;
 use gpui::{AnyView, App, IntoElement as _, Keystroke, SharedString, Window, px};
@@ -18,17 +17,15 @@ pub(crate) struct AppMenus;
 impl MenuHost for AppMenus {
     fn colors(&self, window: &Window, cx: &App) -> MenuColors {
         let p = theme::palette(theme::chosen(cx), window, cx);
-        let menu = p.surface(Role::Menu, State::Rest);
-        let row = p.surface(Role::Row(Ground::Popup, Pick::Marked), State::Rest);
         MenuColors {
-            surface: menu.color_on(p.popup).into(),
-            border: menu.edge().unwrap_or(p.divider).into(),
+            surface: p.popup.into(),
+            border: mix(p.divider, p.text, 0.2).into(),
             divider: p.divider.into(),
             text: p.text.into(),
             secondary_text: p.text_secondary.into(),
             disabled_text: p.text_tertiary.into(),
             accent: p.accent.into(),
-            highlight: row.color_on(p.popup).into(),
+            highlight: mix(p.popup, p.text, 0.08).into(),
             current: mix(p.popup, p.text, 0.05).into(),
             button: mix(p.popup, p.text, 0.08).into(),
             button_highlight: mix(p.popup, p.text, 0.2).into(),

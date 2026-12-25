@@ -9,11 +9,10 @@ use filemar_core::folder_colors::Rgb;
 use filemar_core::settings::Settings;
 use filemar_ui_base::color::RgbExt;
 use filemar_ui_base::color::RgbaExt as _;
-use filemar_ui_base::surface::{Ground, Latch, Role, State, Surfaced as _};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
-    Div, ElementId, InteractiveElement as _, IntoElement as _, ParentElement as _, Rgba, Stateful, Styled as _, div,
-    prelude::FluentBuilder as _, px,
+    Div, ElementId, InteractiveElement as _, IntoElement as _, ParentElement as _, Rgba, Stateful,
+    StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
 };
 
 pub(crate) struct TabLook {
@@ -100,20 +99,25 @@ pub(crate) fn tab(tab: &Tab, look: &TabLook, w: f32, h: f32, p: &Palette, settin
         (None, Some(c)) => Some(with_alpha(c, m::TAB_FOLDER_TINT)),
         (None, None) => None,
     };
-    let inner =
-        || div().absolute().top(px(3.0)).bottom(px(3.0)).left(px(2.0)).right(px(2.0)).rounded(px(m::TAB_RADIUS as f32));
+    let inner = |fill: Rgba| {
+        div()
+            .absolute()
+            .top(px(3.0))
+            .bottom(px(3.0))
+            .left(px(2.0))
+            .right(px(2.0))
+            .rounded(px(m::TAB_RADIUS as f32))
+            .bg(fill)
+    };
     let mut body = div().relative().flex_none().w(px(w)).h(px(h)).overflow_hidden();
     match look.highlight {
         TabHighlight::DropTarget => {
-            body = body.child(inner().bg(mix(p.window, p.accent, 0.25)).border_1().border_color(p.accent));
+            body = body.child(inner(mix(p.window, p.accent, 0.25)).border_1().border_color(p.accent));
         }
         // A lighter rounded fill with a thin edge, like Firefox; group membership shows by the chip and the line.
-        TabHighlight::Active => body = body.child(inner().border_1().surface(Role::Tab(Latch::On), p)),
-        // The tab strip follows the pointer itself, so the whole slot counts, not only the drawn tab.
-        TabHighlight::Hovered => {
-            body = body.child(p.surface(Role::Tab(Latch::Off), State::Hovered).tint(inner()));
-        }
-        TabHighlight::None => body = body.children(tint.map(|fill| inner().bg(fill))),
+        TabHighlight::Active => body = body.child(inner(p.layer).border_1().border_color(p.divider).shadow_sm()),
+        TabHighlight::Hovered => body = body.child(inner(mix(p.window, p.text, 0.07))),
+        TabHighlight::None => body = body.children(tint.map(inner)),
     }
     if look.separator {
         body = body.child(div().absolute().right_0().top(px(h * 0.25)).bottom(px(h * 0.25)).w(px(1.0)).bg(p.divider));
@@ -171,8 +175,9 @@ pub(crate) fn pair_container(w: f32, h: f32, p: &Palette) -> Div {
         .h(px((h - 4.0).max(0.0)))
         .w(px(w))
         .rounded(px(m::TAB_RADIUS as f32 + 1.0))
+        .bg(mix(p.window, p.text, 0.045))
         .border_1()
-        .surface(Role::Tile(Ground::Window), p)
+        .border_color(p.divider)
 }
 
 /// The handle of a split view in a slot `w` wide and `h` high: two panes side by side, the focused one filled when
@@ -257,7 +262,9 @@ pub(crate) fn bar_button(id: impl Into<ElementId>, p: &Palette) -> Stateful<Div>
         .items_center()
         .justify_center()
         .size(px(m::NEW_TAB_BUTTON))
-        .pressable(Role::QuietButton(Ground::Window), p)
+        .rounded(px(m::RADIUS_CONTROL as f32))
+        .hover(|s| s.bg(mix(p.window, p.text, 0.09)))
+        .active(|s| s.bg(mix(p.window, p.text, 0.05)))
 }
 
 /// Icon of a shell tab: a prompt (`>_`) in a rounded frame.

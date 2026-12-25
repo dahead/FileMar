@@ -4,11 +4,10 @@
 
 use crate::widgets::focus::{self, Control, Kind};
 use crate::widgets::pen::{self, Pen};
-use filemar_ui_base::surface::{Ground, Role, Surfaced as _};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     Div, ElementId, FontWeight, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Rgba,
-    SharedString, Stateful, Styled as _, div, px,
+    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, div, px,
 };
 
 /// An empty card: column layout, popup color, 8 px radius, a 1 px divider border and a shadow.
@@ -23,8 +22,11 @@ pub(crate) fn card(p: &Palette) -> Div {
         .pr(px(10.0))
         .pt(px(10.0))
         .pb(px(12.0))
+        .bg(p.popup)
+        .rounded(px(m::RADIUS_OVERLAY as f32))
         .border_1()
-        .surface(Role::Card, p)
+        .border_color(p.divider)
+        .shadow_md()
         .text_color(p.text)
         .text_size(px(m::FONT_BODY))
 }
@@ -63,19 +65,32 @@ pub(crate) fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, p
         .justify_center()
         .h(px(m::OPS_CARD_BUTTON))
         .px(px(12.0))
+        .rounded(px(m::RADIUS_CONTROL as f32))
         .border_1()
         .text_size(px(m::FONT_SMALL + 1.0))
         .child(label.into());
     let inner = if primary {
-        base.pressable(Role::PrimaryButton, p).text_color(p.on_accent()).font_weight(FontWeight::SEMIBOLD)
+        let (hover, pressed) = (mix(p.accent, p.text, 0.1), mix(p.accent, p.popup, 0.2));
+        base.bg(p.accent)
+            .border_color(p.accent)
+            .text_color(p.on_accent())
+            .font_weight(FontWeight::SEMIBOLD)
+            .hover(move |s| s.bg(hover))
+            .active(move |s| s.bg(pressed))
     } else {
-        base.pressable(Role::Button(Ground::Popup), p)
+        let (fill, hover, pressed) =
+            (mix(p.popup, p.text, 0.05), mix(p.popup, p.text, 0.1), mix(p.popup, p.text, 0.03));
+        base.bg(fill)
+            .border_color(mix(p.divider, p.text, 0.1))
+            .hover(move |s| s.bg(hover))
+            .active(move |s| s.bg(pressed))
     };
     focus::control(id, inner, Kind::Button, p).passive()
 }
 
 /// A square flat button with a line icon; the caller adds a tooltip and `on_click`.
 pub(crate) fn icon_button(id: impl Into<ElementId>, icon: Icon, p: &Palette) -> Stateful<Div> {
+    let (hover, pressed) = (mix(p.popup, p.text, 0.08), mix(p.popup, p.text, 0.04));
     div()
         .id(id)
         .flex()
@@ -83,8 +98,10 @@ pub(crate) fn icon_button(id: impl Into<ElementId>, icon: Icon, p: &Palette) -> 
         .items_center()
         .justify_center()
         .size(px(m::OPS_CARD_BUTTON))
+        .rounded(px(m::RADIUS_CONTROL as f32))
         .cursor_pointer()
-        .pressable(Role::QuietButton(Ground::Popup), p)
+        .hover(move |s| s.bg(hover))
+        .active(move |s| s.bg(pressed))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(icon.element(14.0, p.text_secondary))
 }

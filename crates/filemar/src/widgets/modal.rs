@@ -6,8 +6,7 @@
 //! `FocusTrap`). Every dialog has a close button (X) in its top right corner that does what Esc does.
 
 use crate::glyphs::{Glyph, glyph};
-use filemar_ui_base::surface::{Ground, Role, Surfaced as _};
-use filemar_ui_base::theme::{Palette, metrics as m};
+use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, AnyView, App, Div, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Rgba,
     StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -29,8 +28,11 @@ pub(crate) fn dialog_frame(width: f32, p: &Palette) -> Div {
         .w(px(width))
         .max_w_full()
         .p(px(m::DIALOG_PADDING as f32))
+        .rounded(px(m::RADIUS_OVERLAY as f32))
+        .bg(p.popup)
         .border_1()
-        .surface(Role::Dialog, p)
+        .border_color(mix(p.divider, p.text, 0.2))
+        .shadow_lg()
         .text_color(p.text)
         .text_size(px(m::FONT_BODY))
 }
@@ -89,6 +91,8 @@ pub(crate) fn overlay(
 /// scroll bar at the content's right edge.
 fn close_button(p: &Palette, on_close: impl Fn(&mut Window, &mut App) + 'static) -> impl IntoElement {
     let size = m::DIALOG_CLOSE_BUTTON;
+    let hover = mix(p.popup, p.text, 0.08);
+    let pressed = mix(p.popup, p.text, 0.14);
     div()
         .id("modal-close")
         .absolute()
@@ -98,7 +102,9 @@ fn close_button(p: &Palette, on_close: impl Fn(&mut Window, &mut App) + 'static)
         .flex()
         .items_center()
         .justify_center()
-        .pressable(Role::SideButton(Ground::Popup), p)
+        .rounded(px(m::RADIUS_CONTROL as f32))
+        .hover(move |s| s.bg(hover))
+        .active(move |s| s.bg(pressed))
         .child(glyph(Glyph::Close, size, p.text_secondary))
         .tooltip(super::Tooltip::text(format!(
             "{}  {}",

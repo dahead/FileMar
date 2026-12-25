@@ -14,8 +14,7 @@ use filemar_core::step::Step;
 use filemar_fs::time::Timestamp;
 use filemar_fs::transfer::JobId;
 use filemar_i18n::t;
-use filemar_ui_base::surface::{Ground, Pick, Role, Surfaced as _};
-use filemar_ui_base::theme::{Palette, metrics as m};
+use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, App, BorrowAppContext as _, ClipboardItem, Div, Entity, InteractiveElement as _, IntoElement,
     MouseButton, ParentElement as _, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div,
@@ -69,12 +68,12 @@ pub(super) fn bar_button(
 fn frame(id: JobId, ctx: &RowCtx) -> Stateful<Div> {
     let p = ctx.p;
     let selected = ctx.selected == Some(id);
-    let pick = match (selected, ctx.focused) {
-        (true, true) => Pick::Picked,
-        (true, false) => Pick::Marked,
-        (false, _) => Pick::Unpicked,
+    let fill = match (selected, ctx.focused) {
+        (true, true) => Some(mix(p.content, p.accent, 0.18)),
+        (true, false) => Some(mix(p.content, p.text, 0.08)),
+        (false, _) => None,
     };
-    let role = Role::Row(Ground::Content, pick);
+    let hover = mix(p.content, p.text, 0.05);
     let select = ctx.select.clone();
     div()
         .id(("job", id.get()))
@@ -83,7 +82,9 @@ fn frame(id: JobId, ctx: &RowCtx) -> Stateful<Div> {
         .gap(px(6.0))
         .px(px(12.0))
         .py(px(8.0))
-        .map(|d| if selected { d.surface(role, p) } else { d.hovering(role, p) })
+        .rounded(px(m::RADIUS_CONTROL as f32))
+        .when_some(fill, |d, fill| d.bg(fill))
+        .when(fill.is_none(), |d| d.hover(move |s| s.bg(hover)))
         .on_mouse_down(MouseButton::Left, move |_, window, cx| select(id, window, cx))
 }
 

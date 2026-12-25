@@ -11,8 +11,7 @@ use crate::commands::{Cmd, Command};
 use crate::widgets::Tooltip;
 use filemar_fs::path::Item;
 use filemar_i18n::t;
-use filemar_ui_base::surface::{Ground, Role, Surfaced as _};
-use filemar_ui_base::theme::{self, metrics as m};
+use filemar_ui_base::theme::{self, metrics as m, mix};
 use gpui::{
     AnyElement, Context, EventEmitter, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Render,
     StatefulInteractiveElement as _, Styled as _, Window, div, hsla, px, size,
@@ -115,7 +114,9 @@ impl QuickLook {
             .justify_center()
             .w(px(72.0))
             .h(px(28.0))
-            .hovering(Role::Button(Ground::Popup), p)
+            .rounded(px(m::RADIUS_CONTROL as f32))
+            .bg(mix(p.popup, p.text, 0.06))
+            .hover(|s| s.bg(mix(p.popup, p.text, 0.12)))
             .child(t("common.open"))
             .tooltip(Tooltip::text(Command::get(Cmd::Open).tooltip_as(t("common.open"), cx)))
             .on_click(cx.listener(|_, _, _, cx| cx.emit(QuickLookEvent::Open)));
@@ -125,7 +126,8 @@ impl QuickLook {
             .items_center()
             .justify_center()
             .size(px(30.0))
-            .hovering(Role::SideButton(Ground::Popup), p)
+            .rounded(px(m::RADIUS_CONTROL as f32))
+            .hover(|s| s.bg(mix(p.popup, p.text, 0.08)))
             .child("✕")
             .tooltip(Tooltip::text(Command::get(Cmd::QuickLook).tooltip_as(t("common.close"), cx)))
             .on_click(cx.listener(|_, _, _, cx| cx.emit(QuickLookEvent::Close)));
@@ -175,8 +177,11 @@ impl Render for QuickLook {
             .flex_col()
             .w(panel_size.width)
             .h(panel_size.height)
+            .rounded(px(m::RADIUS_OVERLAY as f32))
+            .bg(p.popup)
             .border_1()
-            .surface(Role::Sheet, p)
+            .border_color(p.divider)
+            .shadow_lg()
             .opacity(k)
             .text_color(p.text)
             .occlude()

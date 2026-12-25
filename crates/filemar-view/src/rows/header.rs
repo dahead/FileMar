@@ -9,9 +9,8 @@ use filemar_core::settings::ColumnId;
 use filemar_fs::listing::SortDirection;
 use filemar_i18n::t;
 use filemar_ui_base::geom::{Rect, V2, v2};
-use filemar_ui_base::surface::{Ground, Role, State};
 use filemar_ui_base::text::{Align, Painter, Size};
-use filemar_ui_base::theme::{Palette, metrics as m};
+use filemar_ui_base::theme::{Palette, metrics as m, mix};
 
 /// A shown column: its description, its offset from the left content edge and its width.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -145,7 +144,7 @@ pub(super) fn paint(h: &mut Header, core: &ListCore, painter: &mut Painter, bar:
     let p: &Palette = core.palette();
     h.bar = bar;
     h.left = left;
-    painter.surface(bar, &p.surface(Role::Inlay(Ground::Content), State::Rest));
+    painter.rect(bar, 0.0, p.content);
     painter.rect(Rect::from_min_max(v2(bar.left(), bar.bottom() - 1.0), bar.max), 0.0, p.divider);
     let (sort, direction) = (core.shown().sort().key, core.shown().sort().direction);
     let hovering = match h.gesture {
@@ -157,14 +156,16 @@ pub(super) fn paint(h: &mut Header, core: &ListCore, painter: &mut Painter, bar:
     painter.clipped(bar, |pt| {
         for &ShownColumn { column: c, spec, x, width: w } in &h.cols {
             let rect = Rect::from_min_size(v2(left + x, bar.top()), v2(w, m::LIST_HEADER_HEIGHT));
-            let state = if held == Some(c) {
-                State::Pressed
+            let fill = if held == Some(c) {
+                Some(mix(p.content, p.text, 0.10))
             } else if hover == Some(c) {
-                State::Hovered
+                Some(mix(p.content, p.text, 0.05))
             } else {
-                State::Rest
+                None
             };
-            pt.surface(rect.shrink2(v2(1.0, 2.0)), &p.surface(Role::ColumnHead, state));
+            if let Some(fill) = fill {
+                pt.rect(rect.shrink2(v2(1.0, 2.0)), m::RADIUS_CONTROL as f32, fill);
+            }
             // The sort chevron stays at the cell's right edge while the column is resized; the label ends before it.
             let arrow_x = rect.right() - m::CELL_PAD - m::SORT_ARROW_HALF;
             let sorted = c == sort;

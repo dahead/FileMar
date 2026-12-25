@@ -16,7 +16,6 @@ use filemar_i18n::t;
 use filemar_i18n::tn;
 use filemar_ui_base::anim::Anim;
 use filemar_ui_base::notice::Notice;
-use filemar_ui_base::surface::{Ground, Role, Surfaced as _};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, App, AppContext as _, Bounds, Context, Entity, EntityId, InteractiveElement as _, IntoElement,
@@ -224,10 +223,12 @@ impl ShelfPart {
             .items_center()
             .justify_center()
             .gap(px(m::ICON_GAP))
+            .rounded(px(m::RADIUS_OVERLAY as f32))
+            .bg(p.popup)
             .border_2()
             .border_dashed()
-            .surface(Role::Card, p)
             .border_color(mix(p.divider, p.accent, 0.6))
+            .shadow_md()
             .child(toolbar::glyphs::icon(Glyph::Shelf, p.accent, false))
             .child(t("shelf.drop_label"));
         Some(crate::drop::shelf_target(zone, mix(p.popup, p.accent, 0.22)).into_any_element())
@@ -252,7 +253,7 @@ impl ShelfPart {
             .flex()
             .flex_col()
             .min_h_0()
-            .surface(Role::Inlay(Ground::Layer), p)
+            .bg(p.layer)
             .when_some(height, |d, h| d.flex_none().h(px(h)))
             .when(height.is_none(), |d| d.flex_1())
             .child(self.view.clone())
@@ -401,8 +402,11 @@ impl ShelfPart {
             .flex()
             .flex_col()
             .overflow_hidden()
+            .rounded(px(m::RADIUS_OVERLAY as f32))
+            .bg(p.popup)
             .border_1()
-            .surface(Role::Menu, p)
+            .border_color(mix(p.divider, p.text, 0.2))
+            .shadow_lg()
             .on_mouse_down_out(cx.listener(move |root, e: &MouseDownEvent, window, cx| {
                 // A press on the button toggles it itself.
                 if spot.get().is_some_and(|b| b.contains(&e.position)) {

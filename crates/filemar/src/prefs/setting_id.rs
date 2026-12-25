@@ -15,8 +15,6 @@ pub(crate) enum AppSetting {
     DefaultFileManager,
     RunInBackground,
     AlwaysShowMenuBar,
-    FloatingMode,
-    FloatingMaterial,
     ConfirmCloseTabs,
     FullScreenTabs,
     TabTitleFullPath,

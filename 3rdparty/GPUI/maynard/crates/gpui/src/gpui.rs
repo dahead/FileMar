@@ -167,16 +167,15 @@ pub use elements::{__hash_text_macro_location_unstable_do_not_use, InteractiveTe
 pub use elements::{
     Anchored, AnchoredFitMode, AnchoredPositionMode, AnchoredState, Animation, AnimationElement,
     AnimationExt, Canvas, ContainerQuery, Deferred, DeferredScrollToItem, Div, DivFrameState,
-    DivInspectorState, DragMoveEvent, ElementClickedState, ElementHoverState, ElementPose,
-    FollowMode, GroupStyle, HoverListenerMode, ImageCacheElement, ImageStyle, Img, ImgLayoutState,
+    DivInspectorState, DragMoveEvent, ElementClickedState, ElementHoverState, FollowMode,
+    GroupStyle, HoverListenerMode, ImageCacheElement, ImageStyle, Img, ImgLayoutState,
     InteractiveElement, InteractiveElementState, InteractiveText, Interactivity, ItemSize,
     LOADING_DELAY, List, ListAlignment, ListHorizontalSizingBehavior, ListMeasuringBehavior,
-    ListOffset, ListPrepaintState, ListScrollEvent, ListSizingBehavior, ListState, PointerContact,
-    ScrollAnchor, ScrollHandle, ScrollStrategy, SpringAnimationElement, Stateful,
-    StatefulInteractiveElement, StyledImage, StyledText, Surface, SurfaceSource, Svg, Text,
-    TextLayout, UniformList, UniformListDecoration, UniformListFrameState, UniformListScrollHandle,
-    UniformListScrollState, anchored, canvas, container_query, deferred, div, image_cache, img,
-    list, svg, uniform_list,
+    ListOffset, ListPrepaintState, ListScrollEvent, ListSizingBehavior, ListState, ScrollAnchor,
+    ScrollHandle, ScrollStrategy, SpringAnimationElement, Stateful, StatefulInteractiveElement,
+    StyledImage, StyledText, Surface, SurfaceSource, Svg, Text, TextLayout, UniformList,
+    UniformListDecoration, UniformListFrameState, UniformListScrollHandle, UniformListScrollState,
+    anchored, canvas, container_query, deferred, div, image_cache, img, list, svg, uniform_list,
 };
 pub use executor::{
     BackgroundExecutor, DedicatedBuilder, DedicatedExecutor, FallibleTask, ForegroundExecutor,

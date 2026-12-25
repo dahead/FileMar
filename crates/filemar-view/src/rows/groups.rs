@@ -12,9 +12,8 @@ use crate::paint::IconCtx;
 use crate::view_host::ItemIcons;
 use filemar_fs::listing::{FileType, GroupLabel, Listing, Rows};
 use filemar_ui_base::geom::{Rect, V2, v2};
-use filemar_ui_base::surface::{Ground, Role, State};
 use filemar_ui_base::text::{Painter, Size};
-use filemar_ui_base::theme::{Palette, metrics as m};
+use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::Rgba;
 use std::fmt::Write as _;
 
@@ -167,8 +166,9 @@ impl GroupHead {
         }
         for (action, button) in self.buttons() {
             let over = hovered == Some(action);
-            let state = if over { State::Hovered } else { State::Rest };
-            painter.surface(button, &p.surface(Role::QuietButton(Ground::Content), state));
+            if over {
+                painter.rect(button, m::RADIUS_CONTROL as f32, mix(p.content, p.text, 0.08));
+            }
             let color = if over { p.text } else { p.text_secondary };
             match action {
                 GroupAction::InvertSelection => selection_icon(painter, button.center(), color),

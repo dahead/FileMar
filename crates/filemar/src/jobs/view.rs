@@ -9,7 +9,6 @@ use filemar_core::step::Step;
 use filemar_fs::transfer::JobId;
 use filemar_i18n::t;
 use filemar_ui_base::keys::Pressed;
-use filemar_ui_base::surface::{Ground, Role, Surfaced as _};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     App, AppContext as _, BorrowAppContext as _, Context, Entity, FocusHandle, Focusable, InteractiveElement as _,
@@ -204,7 +203,7 @@ impl Render for JobsView {
             .size_full()
             .flex()
             .flex_col()
-            .surface(Role::Inlay(Ground::Content), p)
+            .bg(p.content)
             .text_color(p.text)
             .text_size(px(m::FONT_BODY))
             .child(self.bar(p, cx))

@@ -17,7 +17,6 @@ use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_ui_base::format;
 use filemar_ui_base::notice::Notice;
-use filemar_ui_base::surface::{Ground, Role, Surfaced as _};
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
@@ -348,7 +347,7 @@ pub(crate) fn error_list(
         .px(px(10.0))
         .py(px(8.0))
         .rounded(px(6.0))
-        .surface(Role::Panel(Ground::Content), p)
+        .bg(p.content)
         .text_size(px(m::FONT_SMALL))
         .child(selectable::label(selection, ErrorsOf(id), shown, p, cx))
         .when(task.error_count() > MAX_ERROR_LINES, |d| {

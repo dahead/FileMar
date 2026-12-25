@@ -15,7 +15,6 @@ use filemar_platform::PlaceIcon;
 use filemar_ui_base::anim;
 use filemar_ui_base::color::RgbExt;
 use filemar_ui_base::geom::{Rect, V2, v2};
-use filemar_ui_base::surface::{Ground, Pick, Role, State};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::Rgba;
@@ -48,26 +47,6 @@ impl ItemState {
             inactive: core.viewport().inactive(),
         }
     }
-
-    /// How the row stands out. A folder a drag would drop into looks selected, and never gray like the selection of
-    /// a split view's unfocused half (Explorer's inactive selection).
-    fn pick(self) -> Pick {
-        match (self.drop_target, self.selected, self.inactive) {
-            (true, _, _) | (false, true, false) => Pick::Picked,
-            (false, true, true) => Pick::Dimmed,
-            (false, false, _) => Pick::Unpicked,
-        }
-    }
-
-    fn state(self) -> State {
-        if self.pressed {
-            State::Pressed
-        } else if self.hovered || self.drop_target {
-            State::Hovered
-        } else {
-            State::Rest
-        }
-    }
 }
 
 /// Fill of the shaded rows of the details view's alternating row colors: a trace of the text color, like the hover
@@ -80,12 +59,23 @@ pub fn stripe(p: &Palette) -> Rgba {
 /// the color under the item (for fading its icon).
 pub fn background(painter: &mut Painter, rect: Rect, st: ItemState, p: &Palette) -> Rgba {
     let radius = m::RADIUS_CONTROL as f32;
-    let surface = p.surface(Role::Row(Ground::Content, st.pick()), st.state());
-    painter.surface(rect, &surface);
+    // The selection of the unfocused half of a split view is gray, like Explorer's inactive selection.
+    let base = if st.inactive && !st.drop_target { p.text } else { p.accent };
+    let share = if st.inactive && !st.drop_target { 0.6 } else { 1.0 };
+    let tint = match (st.selected || st.drop_target, st.hovered || st.pressed || st.drop_target) {
+        (true, false) => Some(mix(p.content, base, 0.20 * share)),
+        (true, true) => Some(mix(p.content, base, 0.28 * share)),
+        (false, true) => Some(mix(p.content, p.text, 0.06)),
+        (false, false) => None,
+    };
+    let tint = if st.pressed { tint.map(|c| mix(c, p.text, 0.05)) } else { tint };
+    if let Some(fill) = tint {
+        painter.rect(rect, radius, fill);
+    }
     if st.focused || st.drop_target {
         painter.stroke(rect, radius, 1.0, p.accent);
     }
-    surface.color_on(p.content)
+    tint.unwrap_or(p.content)
 }
 
 /// What [`icon`] needs besides the item, and what a paint's icons were like ([`icons_painted`]).

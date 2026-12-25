@@ -8,8 +8,7 @@ use super::Tooltip;
 use super::modal::{self, BACKDROP_PADDING};
 use crate::glyphs::{Glyph, glyph};
 use filemar_i18n::t;
-use filemar_ui_base::surface::{Ground, Role, Surfaced as _};
-use filemar_ui_base::theme::{Palette, metrics as m};
+use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     Context, CursorStyle, Div, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _,
     Pixels, Point, Size, StatefulInteractiveElement as _, Styled as _, Window, div, px, size,
@@ -114,6 +113,7 @@ pub(crate) fn maximize_button<V: 'static>(
     toggle: fn(&mut V, &mut Context<V>),
 ) -> impl IntoElement {
     let side = m::DIALOG_CLOSE_BUTTON;
+    let (hover, pressed) = (mix(p.popup, p.text, 0.08), mix(p.popup, p.text, 0.14));
     let (g, tip) = if dialog.maximized() {
         (Glyph::Restore, t("window.restore_down"))
     } else {
@@ -128,7 +128,9 @@ pub(crate) fn maximize_button<V: 'static>(
         .flex()
         .items_center()
         .justify_center()
-        .pressable(Role::SideButton(Ground::Popup), p)
+        .rounded(px(m::RADIUS_CONTROL as f32))
+        .hover(move |s| s.bg(hover))
+        .active(move |s| s.bg(pressed))
         .child(glyph(g, side, p.text_secondary))
         .tooltip(Tooltip::text(tip))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())

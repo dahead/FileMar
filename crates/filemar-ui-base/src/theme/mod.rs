@@ -1,7 +1,6 @@
 //! Theme system: palettes ([`palettes`]) and sizes/durations ([`metrics`]). "System" follows the window's
 //! appearance (light or dark); the named themes pin their palette. The drawn views' themes live with the views.
 
-mod floated;
 pub mod metrics;
 pub mod mono;
 pub mod palettes;
@@ -9,21 +8,18 @@ mod source;
 mod tone;
 
 use crate::color::RgbExt as _;
-use crate::surface::Rise;
 use filemar_core::settings::Theme;
 use gpui::{Rgba, Window, WindowAppearance};
 pub use palettes::Palette;
 pub use source::{chosen, read_settings_with, settings};
 pub use tone::Tone;
 
-/// The palette in effect for `window` (System resolves to Light or Dark with the OS), with the material of the
-/// floating mode while that is on, or on its way.
+/// The palette in effect for `window` (System resolves to Light or Dark with the OS).
 pub fn palette(theme: Theme, window: &Window, cx: &gpui::App) -> &'static Palette {
-    let palette = palettes::of(theme, cx).unwrap_or(match window.appearance() {
+    palettes::of(theme, cx).unwrap_or(match window.appearance() {
         WindowAppearance::Dark | WindowAppearance::VibrantDark => palettes::dark(cx),
         WindowAppearance::Light | WindowAppearance::VibrantLight => palettes::light(cx),
-    });
-    floated::dressed(palette, settings(cx).map(|s| s.floating).unwrap_or_default(), Rise::now(cx))
+    })
 }
 
 /// Linear mix of two colors (`t` = 0 → `a`, 1 → `b`), opaque.

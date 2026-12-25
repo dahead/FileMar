@@ -24,7 +24,6 @@ use filemar_core::keys::Key;
 use filemar_core::toolbar::ToolbarGroup;
 use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::notice::Notice;
-use filemar_ui_base::surface::{self, Ground, Role, Surfaced as _};
 use filemar_ui_base::theme::{self, metrics as m};
 use gpui::{
     Context, DragMoveEvent, ExternalPaths, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
@@ -38,7 +37,6 @@ impl Render for Root {
         self.sync_chrome(window, cx);
         self.workspace.release_stray_pointer(window, cx);
         crate::drop::begin_frame(cx);
-        surface::follow_floating(window, cx);
         super::system_menu::follow(self.win_read(), window, cx);
         filemar_ui_base::trace::first_frame();
         let settings = SettingsStore::read(cx);
@@ -117,14 +115,10 @@ impl Render for Root {
             .size_full()
             .flex()
             .flex_col()
-            .surface(Role::Window, p)
+            .bg(p.window)
             .text_color(p.text)
             .text_size(px(m::FONT_BODY))
             .when_some(self.bars.frame().font(), |d, font| d.font_family(font));
-        let washes = p.material.washes(p);
-        root = root
-            .children(washes.into_iter().map(|wash| surface::sway_ground(div().absolute(), p, window, cx).bg(wash)))
-            .children(surface::follow_pointer(p, cx));
         if tab_bar {
             root = root.child(self.bars.view(Kind::TitleBar, self.panes.pane().sidebar_width(), cx));
         }
@@ -151,19 +145,19 @@ impl Render for Root {
         if bar_mode.side_panes() && show_sidebar {
             row = row.child(self.bars.view(Kind::Sidebar, self.panes.pane().sidebar_width(), cx));
         }
-        // The gaps lie inside the widths the panes had anyway, so their dividers stay where they are dragged.
-        let gap = p.material.gap();
         let main = div()
             .id("main_list")
             .relative()
-            .size_full()
-            .surface(Role::Panel(Ground::Content), p)
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .bg(p.content)
             .child(content)
             .children(self.workspace.split.edge_preview(p))
             .children(self.with_part(shelf::at, window, cx, |s, wcx| s.drop_zone(p, wcx.window, wcx.cx)))
             .child(self.workspace.split.area_probe())
             .children(self.with_part(file_ops::at, window, cx, |t, wcx| t.cards.render(p, t.undo.top(), wcx)));
-        row = row.child(div().flex_1().min_w_0().h_full().px(px(gap)).py(px(gap)).child(main));
+        row = row.child(main);
         if bar_mode.side_panes() {
             row = row.children(self.panes.side_column(p, window, cx));
         }

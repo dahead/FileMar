@@ -17,8 +17,7 @@ use crate::widgets::Tooltip;
 use filemar_core::step::Step;
 use filemar_fs::compare::{CompareMode, FilterMark, Progress};
 use filemar_i18n::t;
-use filemar_ui_base::surface::{Ground, Role, Surfaced as _};
-use filemar_ui_base::theme::{Palette, metrics as m};
+use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, div, point, prelude::FluentBuilder as _, px,
@@ -137,8 +136,9 @@ impl CompareSession {
             .flex_none()
             .h(px(m::CHIPS_BAR_HEIGHT * shown))
             .overflow_hidden()
+            .bg(p.layer)
             .border_b_1()
-            .surface(Role::Bar(Ground::Layer), p)
+            .border_color(p.divider)
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(row);
         Some(bar.into_any_element())
@@ -202,6 +202,7 @@ fn progress_chip(progress: Progress, p: &'static Palette, cx: &mut Context<Root>
 
 /// Ends comparing (View → Compare the two lists).
 fn close_button(p: &'static Palette, cx: &mut Context<Root>) -> impl IntoElement {
+    let (hover, pressed) = (mix(p.layer, p.text, 0.08), mix(p.layer, p.text, 0.14));
     div()
         .id("compare_close")
         .flex()
@@ -209,7 +210,9 @@ fn close_button(p: &'static Palette, cx: &mut Context<Root>) -> impl IntoElement
         .items_center()
         .justify_center()
         .size(px(m::CHIP_HEIGHT))
-        .pressable(Role::SideButton(Ground::Layer), p)
+        .rounded(px(m::RADIUS_CONTROL as f32))
+        .hover(move |s| s.bg(hover))
+        .active(move |s| s.bg(pressed))
         .tooltip(Tooltip::text(t("list.compare_end")))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(cx.listener(|root, _, window, cx| root.run_command(Cmd::CompareLists, window, cx)))

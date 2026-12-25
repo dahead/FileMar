@@ -16,8 +16,7 @@ use filemar_core::shelf::ShelfItem;
 use filemar_fs::path::{Item, Place};
 use filemar_i18n::t;
 use filemar_i18n::{tf, tn};
-use filemar_ui_base::surface::{Ground, Pick, Role, State, Surfaced as _};
-use filemar_ui_base::theme::{self, Palette, metrics as m};
+use filemar_ui_base::theme::{self, Palette, metrics as m, mix};
 use gpui::{
     AnyElement, App, ClickEvent, Context, FontWeight, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, Render, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
@@ -187,7 +186,7 @@ impl ShelfView {
         let missing = crate::shelf::is_missing(&item.path, cx);
         let icon = self.icon(&item.item(), window, cx);
         let tip = if missing { tf!("shelf.missing_tip", item.path) } else { item.path.to_string() };
-        let lit = p.surface(Role::RowButton(Ground::Popup), State::Hovered);
+        let hover = mix(p.popup, p.text, 0.07);
         let remove = {
             let path = item.path.clone();
             div()
@@ -201,7 +200,7 @@ impl ShelfView {
                 .text_color(p.text_secondary)
                 .opacity(0.0)
                 .group_hover("shelf-row", |s| s.opacity(1.0))
-                .hover(move |s| lit.tint(s).text_color(p.text))
+                .hover(move |s| s.bg(mix(p.popup, p.text, 0.14)).text_color(p.text))
                 .tooltip(Tooltip::text(t("shelf.remove_tip")))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(move |_, _, cx| crate::shelf::remove(std::slice::from_ref(&path), cx))
@@ -222,7 +221,8 @@ impl ShelfView {
             .mx(px(4.0))
             .pl(px(m::SHELF_PAD + 2.0))
             .pr(px(4.0))
-            .hovering(Role::Row(Ground::Popup, Pick::Unpicked), p)
+            .rounded(px(m::RADIUS_CONTROL as f32))
+            .hover(move |s| s.bg(hover))
             .tooltip(Tooltip::text(tip))
             .when(!missing, |d| {
                 d.on_mouse_down(

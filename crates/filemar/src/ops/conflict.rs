@@ -14,8 +14,7 @@ use filemar_fs::transfer::Resolution;
 use filemar_i18n::t;
 use filemar_i18n::tf;
 use filemar_ui_base::format;
-use filemar_ui_base::surface::{Ground, Role, Surfaced as _};
-use filemar_ui_base::theme::{Palette, metrics as m};
+use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, BorrowAppContext as _, InteractiveElement as _, IntoElement, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
@@ -120,7 +119,7 @@ fn side(
         .px(px(10.0))
         .py(px(8.0))
         .rounded(px(6.0))
-        .surface(Role::Tile(Ground::Popup), p)
+        .bg(mix(p.popup, p.text, 0.06))
         .tooltip(Tooltip::text(tip))
         .child(div().text_color(p.text_secondary).child(label.to_owned()))
         .child(

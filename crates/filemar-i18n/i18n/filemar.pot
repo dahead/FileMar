@@ -688,9 +688,6 @@ msgstr ""
 msgid "cmd.filter"
 msgstr ""
 
-msgid "cmd.floating_mode"
-msgstr ""
-
 msgid "cmd.focus_other_half"
 msgstr ""
 
@@ -2128,15 +2125,6 @@ msgid "find.unreadable_folders"
 msgid_plural "find.unreadable_folders"
 msgstr[0] ""
 msgstr[1] ""
-
-msgid "floating.glass"
-msgstr ""
-
-msgid "floating.neon"
-msgstr ""
-
-msgid "floating.plastic"
-msgstr ""
 
 msgid "format.hours_minutes"
 msgstr ""
@@ -4913,33 +4901,6 @@ msgid "prefs.find_settings"
 msgstr ""
 
 msgid "prefs.first_selected_item_folder"
-msgstr ""
-
-msgid "prefs.floating_glow"
-msgstr ""
-
-msgid "prefs.floating_height"
-msgstr ""
-
-msgid "prefs.floating_help"
-msgstr ""
-
-msgid "prefs.floating_material"
-msgstr ""
-
-msgid "prefs.floating_parallax"
-msgstr ""
-
-msgid "prefs.floating_parallax_help"
-msgstr ""
-
-msgid "prefs.floating_rounding"
-msgstr ""
-
-msgid "prefs.floating_see_through"
-msgstr ""
-
-msgid "prefs.floating_see_through_help"
 msgstr ""
 
 msgid "prefs.folder_placement"

@@ -33,7 +33,6 @@ use filemar_fs::compare::CompareMode;
 use filemar_fs::listing::GroupBy;
 use filemar_i18n::tr_mark;
 use filemar_i18n::{t, tf};
-use filemar_ui_base::surface::{self, Ground, Role, Surfaced as _};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use filemar_view::registry::ModeIcon;
 use gpui::{
@@ -441,8 +440,14 @@ impl Menus {
             .relative()
             .children(left)
             .child(fit.measure(Measure::LeftNeeded));
-        let left =
-            div().flex().min_w_0().items_center().relative().child(left_needed).child(fit.measure(Measure::LeftShown));
+        let left = div()
+            .flex()
+            .min_w_0()
+            .overflow_hidden()
+            .items_center()
+            .relative()
+            .child(left_needed)
+            .child(fit.measure(Measure::LeftShown));
         let right = div().flex().flex_none().items_center().gap(px(2.0)).children(right);
 
         div()
@@ -457,8 +462,8 @@ impl Menus {
             .h(px(m::COMMAND_BAR_HEIGHT))
             .px(px(6.0))
             .gap(px(8.0))
-            .surface(Role::Bar(Ground::Layer), p)
-            .child(surface::clipped(left))
+            .bg(p.layer)
+            .child(left)
             .children(middle)
             .child(right)
     }
@@ -851,7 +856,8 @@ fn group_edge(
         .justify_center()
         .w(px(13.0))
         .h(px(m::TOOL_BUTTON))
-        .hovering(Role::SideButton(Ground::Layer), p)
+        .rounded(px(m::RADIUS_CONTROL as f32))
+        .hover(|s| s.bg(filemar_ui_base::theme::mix(p.layer, p.text, 0.09)))
         .tooltip(crate::widgets::Tooltip::text(tip))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(cx.listener(move |_, _, _, cx| {

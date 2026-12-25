@@ -39,7 +39,7 @@ pub(crate) fn general(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &m
     r.choice_among(AppSetting::Language, label, "", choice, &options, |s, choice| s.appearance.language = choice, cx);
 }
 
-pub(crate) fn appearance(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
+pub(crate) fn appearance(r: &mut Rows, s: &Settings, cx: &mut Context<SettingsDialog>) {
     r.section(t("common.theme"));
     let names: Vec<&str> = Theme::ALL.iter().map(|&th| t(th.label())).collect();
     let mut texts = names.clone();
@@ -54,8 +54,6 @@ pub(crate) fn appearance(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx:
         }
         r.add(cards);
     }
-
-    super::floating::section(r, s, d, cx);
 
     // Where the system shows the menu bar, there is nothing to choose.
     let always_show = Command::get(Cmd::AlwaysShowMenuBar);

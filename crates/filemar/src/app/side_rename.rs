@@ -20,7 +20,6 @@ use filemar_fs::search::{self, SavedSearch, SavedSearchId};
 use filemar_fs::tags::TagId;
 use filemar_i18n::t;
 use filemar_ui_base::notice::Notice;
-use filemar_ui_base::surface::{Role, Surfaced as _};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, App, Focusable as _, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
@@ -273,8 +272,10 @@ impl NavPane {
                 .top(px(height + 2.0))
                 .px(px(6.0))
                 .py(px(3.0))
+                .rounded(px(m::RADIUS_CONTROL as f32))
+                .bg(p.popup)
                 .border_1()
-                .surface(Role::Note, p)
+                .border_color(p.divider)
                 .text_size(px(m::FONT_SMALL))
                 .text_color(crate::list::ERROR)
                 .child(problem.message());

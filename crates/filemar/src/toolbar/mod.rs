@@ -10,8 +10,7 @@ pub(crate) use glyphs::Glyph;
 use crate::widgets::Tooltip;
 use filemar_core::toolbar::GroupFold;
 use filemar_ui_base::pen;
-use filemar_ui_base::surface::{Ground, Latch, Role, Surfaced as _};
-use filemar_ui_base::theme::{Palette, metrics as m};
+use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use filemar_view::registry::ModeIcon;
 use gpui::{
     AnyElement, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
@@ -115,7 +114,8 @@ pub(crate) fn button(item: Item, p: &Palette) -> Stateful<Div> {
     let color = if item.enabled { p.text } else { p.text_tertiary };
     let accent = item.checked && item.enabled;
     let active = item.active && item.enabled;
-    let role = Role::Toggle(Ground::Layer, Latch::of(item.checked));
+    let base = if item.checked { Some(mix(p.layer, p.accent, 0.18)) } else { None };
+    let hover = if item.checked { mix(p.layer, p.accent, 0.26) } else { mix(p.layer, p.text, 0.09) };
     let mut el = div()
         .id(item.id)
         .flex()
@@ -126,9 +126,11 @@ pub(crate) fn button(item: Item, p: &Palette) -> Stateful<Div> {
         .h(px(m::TOOL_BUTTON))
         .min_w(px(m::TOOL_BUTTON))
         .px(px(m::TOOL_PADDING))
-        .map(|d| if item.enabled { d.pressable(role, p) } else { d.unavailable(role, p) })
+        .rounded(px(m::RADIUS_CONTROL as f32))
         .text_color(if active { p.accent } else { color })
-        .when(active, |d| d.font_weight(FontWeight::BOLD));
+        .when(active, |d| d.font_weight(FontWeight::BOLD))
+        .when_some(base, |d, fill| d.bg(fill))
+        .when(item.enabled, |d| d.hover(move |s| s.bg(hover)).active(|s| s.bg(mix(p.layer, p.text, 0.05))));
     match item.icon {
         Some(ToolIcon::Glyph(glyph)) => {
             el = el.child(glyphs::icon(glyph, if accent || active { p.accent } else { color }, accent));

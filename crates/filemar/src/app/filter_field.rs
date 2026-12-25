@@ -17,8 +17,7 @@ use crate::widgets::Tooltip;
 use filemar_core::keys::{Key, KeyboardShortcut};
 use filemar_fs::listing::QuickFilter;
 use filemar_i18n::t;
-use filemar_ui_base::surface::{Entry, Ground, Role, Surfaced as _};
-use filemar_ui_base::theme::{Palette, metrics as m};
+use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, Context, Entity, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, Window, div, px,
@@ -119,6 +118,7 @@ impl SearchUi {
         };
         let input = self.filter_input(&text, cx);
         let focused = input.read(cx).is_focused(window);
+        let (hover, pressed) = (mix(p.content, p.text, 0.07), mix(p.content, p.text, 0.12));
         let clear = (!text.is_empty()).then(|| {
             div()
                 .id("filter_clear")
@@ -128,7 +128,9 @@ impl SearchUi {
                 .justify_center()
                 .size(px(24.0))
                 .mr(px(2.0))
-                .pressable(Role::SideButton(Ground::Content), p)
+                .rounded(px(m::RADIUS_CONTROL as f32))
+                .hover(move |s| s.bg(hover))
+                .active(move |s| s.bg(pressed))
                 .tooltip(Tooltip::text(format!("{}  {}", t("find.clear"), Key::Escape.label())))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(cx.listener(move |_, _, _, cx| {
@@ -147,8 +149,10 @@ impl SearchUi {
             .w(px(width))
             .h(px(m::CONTROL_HEIGHT))
             .overflow_hidden()
+            .rounded(px(m::RADIUS_CONTROL as f32))
+            .bg(p.content)
             .border_1()
-            .surface(Role::BarField(Entry::focused(focused)), p)
+            .border_color(if focused { p.accent } else { p.divider })
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(|root, _, window, cx| {
                 root.with_part(search_ui::at, window, cx, |s, wcx| s.focus_filter_field(wcx.window, wcx.cx))

@@ -20,7 +20,6 @@ use filemar_fs::rename::{NameOrigin, Replacement, SearchMode};
 use filemar_i18n::{t, tf};
 use filemar_ui_base::keys::Pressed;
 use filemar_ui_base::notice::Severity;
-use filemar_ui_base::surface::{Entry, Ground, Pick, Role, Surfaced as _};
 use filemar_ui_base::theme::Tone;
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
@@ -441,8 +440,8 @@ fn preview_table(
         .mt(px(10.0))
         .p(px(6.0))
         .rounded(px(m::RADIUS_CONTROL as f32))
+        .bg(p.content)
         .border_1()
-        .surface(Role::Panel(Ground::Content), p)
         .border_color(if focused { p.accent } else { p.content })
         .child(header)
         .child(
@@ -561,7 +560,8 @@ fn preview_rows(
     let path = |name: &str| SharedString::from(folder.join(name).display().to_string());
     let (removed, added) = (behind(Tone::Warning.color(p)), behind(Tone::Success.color(p)));
     let focused = dialog.table_focus().is_focused(window);
-    let picked = if focused { Pick::Picked } else { Pick::Dimmed };
+    let selected_bg = if focused { mix(p.content, p.accent, 0.22) } else { mix(p.content, p.text, 0.10) };
+    let hover_bg = mix(p.content, p.text, 0.05);
     let old_w = Some(widths.width(SizedColumn::OldName));
     let new_w = Some(widths.width(SizedColumn::NewName));
     let editing = dialog.name_edit().map(|e| (e.index(), e.input().clone()));
@@ -637,13 +637,8 @@ fn preview_rows(
                 .w_full()
                 .items_center()
                 .h(px(m::LIST_ITEM_HEIGHT))
-                .map(|d| {
-                    if dialog.selected() == Some(ix) {
-                        d.surface(Role::Row(Ground::Content, picked), p)
-                    } else {
-                        d.hovering(Role::Row(Ground::Content, Pick::Unpicked), p)
-                    }
-                })
+                .rounded(px(m::RADIUS_CONTROL as f32))
+                .map(|d| if dialog.selected() == Some(ix) { d.bg(selected_bg) } else { d.hover(|s| s.bg(hover_bg)) })
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, _, window, cx| {
@@ -674,8 +669,10 @@ fn name_field(input: &gpui::Entity<TextInput>, width: Option<f32>, p: &Palette) 
                 .items_center()
                 .h(px(m::LIST_ITEM_HEIGHT - 2.0))
                 .px(px(CELL_PAD - 3.0))
+                .rounded(px(m::RADIUS_CONTROL as f32))
+                .bg(p.content)
                 .border_1()
-                .surface(Role::Field(Entry::Focused), p)
+                .border_color(p.accent)
                 .overflow_hidden()
                 .child(input.clone()),
         )

@@ -17,10 +17,10 @@ use filemar_fs::path::Place;
 use filemar_i18n::t;
 use filemar_ui_base::notice::Severity;
 use filemar_ui_base::place_label::PlaceLabel as _;
-use filemar_ui_base::surface::{Ground, Pick, Role, Surfaced as _};
-use filemar_ui_base::theme::{Palette, metrics as m};
+use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
-    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Point, Styled as _, div, px,
+    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Point, Styled as _, div,
+    prelude::FluentBuilder as _, px,
 };
 use gpui_popup::Layer;
 use gpui_popup_menu::{MenuEntry, MenuItem, MenuSize};
@@ -106,8 +106,11 @@ impl Navigator {
                 .flex()
                 .flex_col()
                 .p(px(4.0))
+                .rounded(px(m::RADIUS_OVERLAY as f32))
+                .bg(p.popup)
                 .border_1()
-                .surface(Role::Menu, p);
+                .border_color(mix(p.divider, p.text, 0.2))
+                .shadow_lg();
             let line = |text: String, color| {
                 div().flex().items_center().min_h(px(m::MENU_ITEM_HEIGHT)).px(px(8.0)).text_color(color).child(text)
             };
@@ -133,7 +136,9 @@ impl Navigator {
                         .items_center()
                         .h(px(m::MENU_ITEM_HEIGHT))
                         .px(px(8.0))
-                        .hovering(Role::Row(Ground::Popup, Pick::mark(selected)), p)
+                        .rounded(px(m::RADIUS_CONTROL as f32))
+                        .when(selected, |d| d.bg(mix(p.popup, p.text, 0.08)))
+                        .hover(|s| s.bg(mix(p.popup, p.text, 0.08)))
                         .on_mouse_down(
                             gpui::MouseButton::Left,
                             cx.listener(move |root, _, window, cx| {

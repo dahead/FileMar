@@ -20,7 +20,6 @@ use super::view_states::ViewStates;
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::{self, Tooltip};
 use filemar_ui_base::geom::{Rect, V2};
-use filemar_ui_base::surface::{Ground, Role, Surfaced as _};
 use filemar_ui_base::theme::{self, metrics as m};
 use filemar_view::view_link::ViewEnvelope;
 use gpui::{
@@ -96,7 +95,7 @@ impl Render for ListPane {
             .relative()
             .size_full()
             .overflow_hidden()
-            .surface(Role::Inlay(Ground::Content), p)
+            .bg(p.content)
             .text_color(p.text)
             .text_size(px(m::FONT_BODY))
             .child(Self::canvas(cx.entity()));
@@ -123,8 +122,10 @@ impl Render for ListPane {
                     .top(px(rect.bottom() - origin.y + 2.0))
                     .px(px(6.0))
                     .py(px(3.0))
+                    .rounded(px(m::RADIUS_CONTROL as f32))
+                    .bg(p.popup)
                     .border_1()
-                    .surface(Role::Note, p)
+                    .border_color(p.divider)
                     .text_size(px(m::FONT_SMALL))
                     .text_color(filemar_view::paint::ERROR)
                     .child(problem);

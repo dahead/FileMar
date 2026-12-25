@@ -9,8 +9,7 @@ use crate::widgets::Tooltip;
 use crate::widgets::drag::DragLabel;
 use filemar_core::settings::TerminalPlacement;
 use filemar_i18n::t;
-use filemar_ui_base::surface::{self, Ground, Latch, Role, Surfaced as _};
-use filemar_ui_base::theme::{Palette, metrics as m};
+use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, App, AppContext as _, Div, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
     ParentElement as _, Pixels, Point, SharedString, Stateful, StatefulInteractiveElement as _, StyleRefinement,
@@ -119,7 +118,9 @@ fn icon_button(id: impl Into<gpui::ElementId>, p: &Palette, size: f32) -> Statef
         .items_center()
         .justify_center()
         .size(px(size))
-        .pressable(Role::QuietButton(Ground::Layer), p)
+        .rounded(px(m::RADIUS_CONTROL as f32))
+        .hover(|s| s.bg(mix(p.layer, p.text, 0.10)))
+        .active(|s| s.bg(mix(p.layer, p.text, 0.05)))
 }
 
 /// The arrangement glyph: a frame split as `placement` places the terminals.
@@ -141,7 +142,7 @@ fn strip_bar(
     on: &OnAction,
 ) -> Div {
     let h = m::TERMINAL_STRIP_HEIGHT - 8.0;
-    let mut pills = div().flex().flex_1().min_w_0().items_center().gap(px(4.0));
+    let mut pills = div().flex().flex_1().min_w_0().items_center().gap(px(4.0)).overflow_hidden();
     let shells: Rc<[TermSessionId]> = terms.sessions().iter().map(|s| s.read(cx).id()).collect();
     for (i, s) in terms.sessions_ix() {
         let session = s.read(cx);
@@ -174,7 +175,9 @@ fn strip_bar(
                 .h(px(h))
                 .pl(px(m::TAB_PAD))
                 .pr(px(4.0))
-                .hovering(Role::Pill(Latch::of(active)), p)
+                .rounded(px(m::RADIUS_CONTROL as f32))
+                .when(active, |d| d.bg(p.content))
+                .when(!active, |d| d.hover(|s| s.bg(mix(p.layer, p.text, 0.08))))
                 .child(
                     div()
                         .max_w(px(m::TERMINAL_PILL_MAX_TEXT))
@@ -240,9 +243,10 @@ fn strip_bar(
         .gap(px(4.0))
         .h(px(m::TERMINAL_STRIP_HEIGHT))
         .px(px(6.0))
+        .bg(p.layer)
         .border_t_1()
-        .surface(Role::Bar(Ground::Layer), p)
+        .border_color(p.divider)
         .when(focused, |d| d.child(div().absolute().top_0().left_0().right_0().h(px(2.0)).bg(p.accent)))
-        .child(surface::clipped(pills).flex_1())
+        .child(pills)
         .child(right)
 }

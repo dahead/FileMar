@@ -2,7 +2,6 @@
 
 use crate::color::Brightness::{self, Dark, Light};
 use crate::color::hex;
-use crate::surface::{Flat, Material, Role, State, Surface};
 use filemar_core::settings::Theme;
 use gpui::{App, Rgba};
 
@@ -26,16 +25,9 @@ pub struct Palette {
     pub success: Rgba,
     /// Something to look at (compare: same time, other size); clearly apart from the accent and `success`.
     pub caution: Rgba,
-    /// What the controls are made of.
-    pub material: &'static dyn Material,
 }
 
 impl Palette {
-    /// The look of a control of `role` in `state`.
-    pub fn surface(&self, role: Role, state: State) -> Surface {
-        self.material.surface(self, role, state)
-    }
-
     /// The tint behind selected text and selected entries: the accent, see-through.
     pub fn selection_tint(&self) -> Rgba {
         Rgba { a: 0.35, ..self.accent }
@@ -55,7 +47,7 @@ const fn p(brightness: Brightness, window: u32, layer: u32, content: u32, popup:
         brightness,
         window: hex(window), layer: hex(layer), content: hex(content), popup: hex(popup), text: hex(text),
         text_secondary: hex(text2), text_tertiary: hex(text3), divider: hex(divider), accent: hex(accent),
-        success: hex(success), caution: hex(caution), material: &Flat,
+        success: hex(success), caution: hex(caution),
     }
 }
 
