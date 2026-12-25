@@ -904,6 +904,12 @@ msgstr "Einfügen und öffnen"
 msgid "cmd.paste_into_folder"
 msgstr "In Ordner einfügen"
 
+msgid "cmd.picture_tiles"
+msgstr "Bildkacheln"
+
+msgid "cmd.pictures"
+msgstr "Bilder"
+
 msgid "cmd.pin_shelf"
 msgstr "Ablage anheften"
 
@@ -4022,6 +4028,18 @@ msgstr "Befehl eingeben, z. B. design dunkel"
 
 msgid "palette.words_compare_files"
 msgstr "duplikate doppelt doppelte identisch gleich unterschied"
+
+msgid "picture.cropped"
+msgstr "Auf Quadrate zugeschnitten"
+
+msgid "picture.own_shape"
+msgstr "Eigenes Seitenverhältnis"
+
+msgid "picture.tiles_help"
+msgstr "Ob die Bilder auf gleiche Quadrate zugeschnitten werden, ganz darin zu sehen sind oder in Zeilen stehen, die das Seitenverhältnis jedes Bildes behalten"
+
+msgid "picture.whole"
+msgstr "Ganzes Bild"
 
 msgid "places.desktop"
 msgstr "Desktop"

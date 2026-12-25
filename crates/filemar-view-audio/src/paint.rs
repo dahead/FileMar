@@ -22,7 +22,7 @@ use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::notice::{self, Notice};
 use filemar_ui_base::text::{Painter, Size, faded};
 use filemar_ui_base::theme::metrics as m;
-use filemar_view::media_tiles::{self, ButtonSign, Marks, Pointer, TileShape};
+use filemar_view::media_tiles::{self, ButtonSign, Marks, PictureFit, Pointer, TileShape};
 use filemar_view::paint::{IconCtx, ItemState};
 use filemar_view::rows::{Frame, RowsCx};
 use filemar_view::scroll::IdleBar;
@@ -225,7 +225,7 @@ fn paint_tiles(
                     let length = info.and_then(|info| info.tags.length);
                     match look {
                         Look::Unread => {}
-                        Look::Cover(_, picture) => media_tiles::picture(pt, tile, picture, fade),
+                        Look::Cover(_, picture) => media_tiles::picture(pt, tile, picture, PictureFit::Cover, fade),
                         Look::Drawn(info) => {
                             let hue = Hue::of_album(info.tags.album.as_deref().unwrap_or(title));
                             paint_drawn(pt, tile, hue, title, artist, fade);

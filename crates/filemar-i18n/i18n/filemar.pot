@@ -904,6 +904,12 @@ msgstr ""
 msgid "cmd.paste_into_folder"
 msgstr ""
 
+msgid "cmd.picture_tiles"
+msgstr ""
+
+msgid "cmd.pictures"
+msgstr ""
+
 msgid "cmd.pin_shelf"
 msgstr ""
 
@@ -4021,6 +4027,18 @@ msgid "palette.type_command_e_g"
 msgstr ""
 
 msgid "palette.words_compare_files"
+msgstr ""
+
+msgid "picture.cropped"
+msgstr ""
+
+msgid "picture.own_shape"
+msgstr ""
+
+msgid "picture.tiles_help"
+msgstr ""
+
+msgid "picture.whole"
 msgstr ""
 
 msgid "places.desktop"

@@ -124,7 +124,9 @@ impl<'v, 'a> RowsCx<'v, 'a> {
     pub fn paint_items(&mut self, painter: &mut Painter, frame: &Frame, ic: &mut IconCtx, style: RowsStyle) -> Rows {
         let rows = match frame.layout {
             Layout::Details { .. } => details::paint(self, painter, frame, ic, style),
-            Layout::List { .. } | Layout::Grid { .. } => grid::paint(self, painter, frame, ic, style.icon),
+            Layout::List { .. } | Layout::Grid { .. } | Layout::Lines(_) => {
+                grid::paint(self, painter, frame, ic, style.icon)
+            }
         };
         groups::paint_heads(self, painter, frame, ic);
         rows

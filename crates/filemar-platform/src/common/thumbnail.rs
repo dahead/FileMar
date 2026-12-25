@@ -50,9 +50,15 @@ fn decode_file(path: &Path, size: u32, gate: &Gate) -> Option<Image> {
     let mut limits = image::Limits::default();
     limits.max_alloc = Some(gate.budget + DECODER_SLACK);
     reader.limits(limits);
-    let decoder = reader.into_decoder().ok()?;
+    let mut decoder = reader.into_decoder().ok()?;
+    // A photo taken upright lies on its side in the file and notes how to turn it.
+    let orientation = image::ImageDecoder::orientation(&mut decoder).ok();
     let _permit = gate.enter(image::ImageDecoder::total_bytes(&decoder))?;
-    Some(from_dynamic(image::DynamicImage::from_decoder(decoder).ok()?, size))
+    let mut picture = image::DynamicImage::from_decoder(decoder).ok()?;
+    if let Some(orientation) = orientation {
+        picture.apply_orientation(orientation);
+    }
+    Some(from_dynamic(picture, size))
 }
 
 /// The shared decode budget: bytes of pixels held by running decodes. Waiting decodes go in turn (first come,

@@ -1,9 +1,9 @@
-//! The tiles of the media views (videos, music): large tiles that touch each other and the list's edges, one per
+//! The tiles of the media views (pictures, videos, music): large tiles that touch each other and the list's edges, one per
 //! shown item, laid out as the list's own grid, so selecting, the rubber band, dragging, the keyboard and scrolling
 //! are the list's rows', and so are the groups of "Group by" with their heads. Shared is the code only: the grid of a
 //! tile width and shape ([`tile_grid`]), one paint's
 //! set-up of the list's viewport for it ([`lay_out`]), stepping through a view's own table of tile widths
-//! ([`TileSizes`]), a picture that fills its tile ([`picture`]), the plain tile of a folder or another file
+//! ([`TileSizes`]), an item's thumbnail ([`thumbnail`]), a picture in its tile ([`picture`]), the plain tile of a folder or another file
 //! ([`plain_tile`]), where a tile's name is edited ([`rename_field`]), a tile's states ([`state_marks`]), the line
 //! of text over a hovered tile ([`hover_row`]), the
 //! line that shows a place in what the tile plays ([`progress_line`]), the place a click on that line means
@@ -14,6 +14,7 @@ use crate::layout::Layout;
 use crate::paint::{IconCtx, ItemState};
 use crate::rows::Frame;
 use crate::view_cx::{ViewMut, ViewRead};
+use crate::view_host::{Icon, ThumbStamp};
 use crate::view_roles::RenameAt;
 use filemar_core::zoom::{ZoomChange, ZoomStep};
 use filemar_fs::listing::{FileItem, ItemIx, row_of};
@@ -142,15 +143,47 @@ pub struct Picture<'a> {
     pub height: u32,
 }
 
-/// Paints `picture` scaled to cover `tile`, the rest cropped, at opacity `fade`. The caller clips to the tile.
-pub fn picture(pt: &mut Painter, tile: Rect, picture: Picture<'_>, fade: f32) {
+/// How a picture fills a tile of another shape.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PictureFit {
+    /// It covers the tile, the rest is cropped.
+    Cover,
+    /// All of it shows, the tile's ground beside it.
+    Whole,
+}
+
+impl PictureFit {
+    /// How much a picture of `size` is scaled for a tile of `tile`.
+    fn scale(self, size: V2, tile: V2) -> f32 {
+        let (across, down) = (tile.x / size.x, tile.y / size.y);
+        match self {
+            PictureFit::Cover => across.max(down),
+            PictureFit::Whole => across.min(down),
+        }
+    }
+}
+
+/// Paints `picture` into `tile` as `fit` says, at opacity `fade`. The caller clips to the tile.
+pub fn picture(pt: &mut Painter, tile: Rect, picture: Picture<'_>, fit: PictureFit, fade: f32) {
     let size = v2(picture.width.max(1) as f32, picture.height.max(1) as f32);
-    let scale = (tile.width() / size.x).max(tile.height() / size.y);
+    let scale = fit.scale(size, tile.size());
     pt.image(Rect::from_center_size(tile.center(), size * scale), picture.image);
     if fade < 1.0 {
         // GPUI images have no opacity of their own: blend towards the tile below.
         pt.rect(tile, 0.0, faded(TILE, 1.0 - fade));
     }
+}
+
+/// The thumbnail of `item` with its longer side `px` pixels, if it is a file on this computer whose content is here
+/// and its thumbnail is made (else it is asked for and the list repaints when it arrives).
+pub fn thumbnail(vcx: &ViewMut<'_>, ic: &mut IconCtx, item: ItemIx, it: &FileItem, px: u32) -> Option<Icon> {
+    if it.is_cloud_only() {
+        return None;
+    }
+    let generation = vcx.core.content().icon_id()?;
+    let read = vcx.read();
+    let local = read.local_item(item)?;
+    ic.icons.thumbnail(local, ThumbStamp::of(it), px, generation)
 }
 
 /// Paints the plain tile of a folder or a file without a picture: the item's icon above its name, both centered,

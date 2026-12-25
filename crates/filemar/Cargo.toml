@@ -28,6 +28,7 @@ filemar-view-timeline.workspace = true
 filemar-view-space.workspace = true
 filemar-view-library.workspace = true
 filemar-view-calendar.workspace = true
+filemar-view-picture.workspace = true
 filemar-view-video.workspace = true
 filemar-view-audio.workspace = true
 filemar-view-columns.workspace = true

@@ -1823,6 +1823,7 @@ dependencies = [
  "filemar-view-library",
  "filemar-view-metro",
  "filemar-view-office",
+ "filemar-view-picture",
  "filemar-view-plat",
  "filemar-view-scape",
  "filemar-view-space",
@@ -2093,6 +2094,19 @@ dependencies = [
  "gpui",
  "gpui_gltf",
  "gpui_text_input",
+ "serde",
+]
+
+[[package]]
+name = "filemar-view-picture"
+version = "0.1.27-alpha"
+dependencies = [
+ "filemar-core",
+ "filemar-fs",
+ "filemar-i18n",
+ "filemar-ui-base",
+ "filemar-view",
+ "gpui",
  "serde",
 ]
 

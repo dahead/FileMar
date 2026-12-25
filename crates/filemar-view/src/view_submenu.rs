@@ -6,7 +6,7 @@ use filemar_i18n::tr_mark;
 /// A submenu of the View menu holding views' modes or a view's commands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ViewSubmenu {
-    /// The views for folders of videos and music.
+    /// The views for folders of pictures, videos and music.
     MediaViews,
     /// The views to walk or travel through a folder in.
     ExploreViews,
@@ -14,6 +14,8 @@ pub enum ViewSubmenu {
     DataViews,
     /// The date the calendar counts the items by.
     CalendarDate,
+    /// The shape of the picture view's tiles.
+    PictureTiles,
 }
 
 impl ViewSubmenu {
@@ -24,6 +26,7 @@ impl ViewSubmenu {
             ViewSubmenu::ExploreViews => tr_mark!("cmd.explore_views"),
             ViewSubmenu::DataViews => tr_mark!("cmd.data_views"),
             ViewSubmenu::CalendarDate => tr_mark!("cmd.calendar_date"),
+            ViewSubmenu::PictureTiles => tr_mark!("cmd.picture_tiles"),
         }
     }
 }

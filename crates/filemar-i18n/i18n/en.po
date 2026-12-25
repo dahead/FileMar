@@ -904,6 +904,12 @@ msgstr "Paste and go"
 msgid "cmd.paste_into_folder"
 msgstr "Paste into folder"
 
+msgid "cmd.picture_tiles"
+msgstr "Picture tiles"
+
+msgid "cmd.pictures"
+msgstr "Pictures"
+
 msgid "cmd.pin_shelf"
 msgstr "Pin shelf"
 
@@ -4022,6 +4028,18 @@ msgstr "Type a command, e.g. theme dark"
 
 msgid "palette.words_compare_files"
 msgstr "duplicates duplicate identical same equal difference"
+
+msgid "picture.cropped"
+msgstr "Cropped to squares"
+
+msgid "picture.own_shape"
+msgstr "Own aspect ratio"
+
+msgid "picture.tiles_help"
+msgstr "Whether the pictures are cropped to equal squares, shown whole in them, or stand in lines that keep each picture's aspect ratio"
+
+msgid "picture.whole"
+msgstr "Whole picture"
 
 msgid "places.desktop"
 msgstr "Desktop"

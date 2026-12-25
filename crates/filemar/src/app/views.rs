@@ -7,6 +7,7 @@ use filemar_view::registry::ViewRegistry;
 static VIEWS: ViewRegistry = ViewRegistry::new(&[
     list::view_states::CLASSIC,
     filemar_view_columns::SPEC,
+    filemar_view_picture::SPEC,
     filemar_view_video::SPEC,
     filemar_view_audio::SPEC,
     filemar_view_space::SPEC,

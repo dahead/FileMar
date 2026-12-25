@@ -1,6 +1,7 @@
 //! Geometry of the views in content coordinates (origin = top left of the scrollable content): where a [`Row`]
 //! is, which rows are visible, which row is under the pointer, and where the arrow keys lead. Everything is
-//! computed from the row – no per-item layout state – so 100,000 items cost nothing until they are seen.
+//! computed from the row – no per-item layout state – so 100,000 items cost nothing until they are seen; only the
+//! lines of pictures in their own shapes ([`PictureLines`]) are built ahead, as each depends on those before it.
 //! Grouped ("Group by"), every layout leaves room for a head before each group ([`Layout::group_head`]): above the
 //! group's first row in the details, above a new line of cells in a grid, above the group's block of columns in the
 //! list view. Only the groups' first rows are kept (and the lines before each group where rows wrap), and a row's
@@ -9,8 +10,10 @@
 //! scroll down, until the next group's head pushes it out; at the left in the list view, which scrolls sideways.
 
 mod groups;
+mod lines;
 
 pub use groups::{GridGroups, GroupIx, GroupStarts, ListGroups};
+pub use lines::{Aspect, PictureLines};
 
 use filemar_fs::listing::{Row, Rows};
 use filemar_ui_base::geom::{Rect, V2, v2};
@@ -55,6 +58,9 @@ pub enum Layout {
     /// `margin` is the room around all cells, `gap` the room between two cells; both are zero where the cells
     /// touch each other and the edges (the media views' tiles).
     Grid { cell: V2, cols: usize, groups: GridGroups, margin: f32, gap: f32 },
+    /// Pictures in their own shapes, filled left to right into lines as wide as the list, scrolling down; each group
+    /// starts a new line below its head.
+    Lines(PictureLines),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,6 +91,7 @@ impl Layout {
             Layout::Details { groups, .. } => groups,
             Layout::List { groups, .. } => groups.0.starts(),
             Layout::Grid { groups, .. } => groups.0.starts(),
+            Layout::Lines(lines) => lines.groups(),
         }
     }
 
@@ -107,6 +114,7 @@ impl Layout {
                 let y = margin + at * GROUP_HEAD + block.before as f32 * (cell.y + gap);
                 Rect::from_min_size(v2(margin, y), v2(cols as f32 * (cell.x + gap) - gap, GROUP_HEAD))
             }
+            Layout::Lines(ref lines) => lines.head(g),
         }
     }
 
@@ -120,6 +128,7 @@ impl Layout {
             Layout::Grid { cell, ref groups, margin, gap, .. } => {
                 groups.0.line_at(seen.top() - margin, GROUP_HEAD, cell.y + gap, n).0.group()?
             }
+            Layout::Lines(ref lines) => lines.group_at(seen.top())?,
             Layout::List { col_w, ref groups, .. } => {
                 let g = groups.0.line_at(seen.left() - M, 0.0, col_w, n).0.group()?;
                 let head = self.group_head(g, n);
@@ -177,6 +186,7 @@ impl Layout {
             Layout::Grid { cell, ref groups, margin, gap, .. } => {
                 groups.0.line_at(p.y - margin, GROUP_HEAD, cell.y + gap, n).0.group()?
             }
+            Layout::Lines(ref lines) => lines.group_at(p.y)?,
         };
         self.group_head(g, n).contains(p).then_some(g)
     }
@@ -259,6 +269,7 @@ impl Layout {
                 let heads = groups.0.starts().len() as f32 * GROUP_HEAD;
                 v2(viewport.x, heads + groups.0.lines(cols, n) as f32 * (cell.y + gap) + 2.0 * margin)
             }
+            Layout::Lines(ref lines) => v2(viewport.x, lines.bottom()),
         }
     }
 
@@ -279,6 +290,7 @@ impl Layout {
                 let y = margin + place.heads as f32 * GROUP_HEAD + place.line as f32 * (cell.y + gap);
                 Rect::from_min_size(v2(margin + place.slot as f32 * (cell.x + gap), y), cell)
             }
+            Layout::Lines(ref lines) => lines.rect(row),
         }
     }
 
@@ -287,7 +299,7 @@ impl Layout {
     pub fn reveal_rect(&self, row: Row) -> Rect {
         let rect = self.item_rect(row);
         let pins_above = match self {
-            Layout::Details { .. } | Layout::Grid { .. } => !self.groups().is_empty(),
+            Layout::Details { .. } | Layout::Grid { .. } | Layout::Lines(_) => !self.groups().is_empty(),
             Layout::List { .. } => false,
         };
         if pins_above { Rect::from_min_max(v2(rect.left(), rect.top() - GROUP_HEAD), rect.max) } else { rect }
@@ -313,6 +325,10 @@ impl Layout {
             }
             Layout::Grid { cell, cols, ref groups, margin, gap } => {
                 lines(&groups.0, area.min.y - margin, area.max.y - margin, GROUP_HEAD, cell.y + gap, cols)
+            }
+            Layout::Lines(ref lines) => {
+                let rows = lines.between(area.min.y, area.max.y);
+                Rows::new(rows.start().min(end), rows.end().min(end))
             }
         }
     }
@@ -349,6 +365,7 @@ impl Layout {
                 let (block, line) = groups.0.line_at(p.y - margin, GROUP_HEAD, cell.y + gap, n);
                 block.line(line, cols).start().forward(col)
             }
+            Layout::Lines(ref lines) => lines.near(p)?,
         };
         (row < Row::new(n) && self.item_rect(row).contains(p)).then_some(row)
     }
@@ -370,6 +387,7 @@ impl Layout {
         match *self {
             Layout::Details { row_h, .. } | Layout::List { row_h, .. } => row_h * lines,
             Layout::Grid { cell, gap, .. } => (cell.y + gap) * lines / 3.0,
+            Layout::Lines(ref pictures) => pictures.pitch() * lines / 3.0,
         }
     }
 
@@ -379,6 +397,7 @@ impl Layout {
             Layout::Details { row_h, top, .. } => (((viewport.y - top) / row_h).floor() as usize).max(1),
             Layout::List { rows, .. } => rows,
             Layout::Grid { cell, cols, gap, .. } => ((viewport.y / (cell.y + gap)).floor() as usize).max(1) * cols,
+            Layout::Lines(ref lines) => lines.page(viewport.y),
         }
     }
 
@@ -405,12 +424,14 @@ impl Layout {
             (Layout::List { rows, groups, .. }, Nav::Right) => {
                 groups.0.across(row, *rows, Toward::Forward, n).unwrap_or(last)
             }
-            (Layout::Grid { .. }, Nav::Left) => back(1),
-            (Layout::Grid { .. }, Nav::Right) => forward(1),
+            (Layout::Grid { .. } | Layout::Lines(_), Nav::Left) => back(1),
+            (Layout::Grid { .. } | Layout::Lines(_), Nav::Right) => forward(1),
             (Layout::Grid { cols, groups, .. }, Nav::Up) => groups.0.across(row, *cols, Toward::Back, n).unwrap_or(row),
             (Layout::Grid { cols, groups, .. }, Nav::Down) => {
                 groups.0.across(row, *cols, Toward::Forward, n).unwrap_or(row)
             }
+            (Layout::Lines(lines), Nav::Up) => lines.across(row, Toward::Back).unwrap_or(row),
+            (Layout::Lines(lines), Nav::Down) => lines.across(row, Toward::Forward).unwrap_or(row).min(last),
         };
         Some(target)
     }

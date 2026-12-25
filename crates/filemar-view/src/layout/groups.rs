@@ -25,7 +25,7 @@ impl GroupIx {
 
 /// The first row of each group of the shown order, in display order (none: the order is not grouped). Groups
 /// without rows (collapsed) start at the same row as the group after them.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct GroupStarts(Arc<[Row]>);
 
 impl GroupStarts {

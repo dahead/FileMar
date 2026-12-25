@@ -14,15 +14,15 @@ use crate::model::{Tile, VideoKey, facts_text};
 use crate::player::Playback;
 use crate::preview::{Look, Preview};
 use crate::theme as ts;
-use filemar_fs::listing::{FileItem, ItemIx, Row, row_of};
+use filemar_fs::listing::{Row, row_of};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::Painter;
-use filemar_view::media_tiles::{self, ButtonSign, Marks, Picture, Pointer, TileShape};
+use filemar_view::media_tiles::{self, ButtonSign, Marks, Picture, PictureFit, Pointer, TileShape};
 use filemar_view::paint::{IconCtx, ItemState};
 use filemar_view::rows::{Frame, RowsCx};
 use filemar_view::scroll::IdleBar;
 use filemar_view::view_cx::ViewMut;
-use filemar_view::view_host::{Icon, ThumbStamp, with_icons};
+use filemar_view::view_host::{ThumbStamp, with_icons};
 use gpui::{App, Bounds, Hitbox, Pixels, Window};
 
 impl VideoWall {
@@ -143,7 +143,7 @@ fn paint_tiles(
         let st = ItemState::of(&*vcx.core, item, row);
         let it = *vcx.core.listing().item(item);
         let thumbnail = match Tile::of(&vcx.core.listing().file_type(item)) {
-            Tile::Video | Tile::Picture if thumbnails => thumbnail(vcx, ic, item, &it),
+            Tile::Video | Tile::Picture if thumbnails => media_tiles::thumbnail(vcx, ic, item, &it, ts::THUMB_PX),
             Tile::Video | Tile::Picture | Tile::Plain => None,
         };
         let playback = playback.filter(|playback| playback.item == item);
@@ -166,11 +166,12 @@ fn paint_tiles(
                 media_tiles::plain_tile(vcx, pt, ic, tile, item, &it, st);
             } else {
                 if let Some(picture) = below {
-                    media_tiles::picture(pt, tile, picture, vcx.fade(item, &it));
+                    media_tiles::picture(pt, tile, picture, PictureFit::Cover, vcx.fade(item, &it));
                 }
                 if let Some(shown) = played {
                     let (width, height) = (shown.size.width(), shown.size.height());
-                    media_tiles::picture(pt, tile, Picture { image: &shown.image, width, height }, 1.0);
+                    let frame = Picture { image: &shown.image, width, height };
+                    media_tiles::picture(pt, tile, frame, PictureFit::Cover, 1.0);
                 }
                 if st.hovered {
                     let facts = look.facts.as_ref().map(facts_text).unwrap_or_default();
@@ -200,16 +201,4 @@ fn paint_tiles(
             media_tiles::state_marks(pt, tile, st, ic.palette, marks);
         });
     }
-}
-
-/// The thumbnail of the video or picture `item`, if it is a file on this computer and its thumbnail is made (else it is asked
-/// for and the list repaints when it arrives).
-fn thumbnail(vcx: &ViewMut<'_>, ic: &mut IconCtx, item: ItemIx, it: &FileItem) -> Option<Icon> {
-    if it.is_cloud_only() {
-        return None;
-    }
-    let generation = vcx.core.content().icon_id()?;
-    let read = vcx.read();
-    let local = read.local_item(item)?;
-    ic.icons.thumbnail(local, ThumbStamp::of(it), ts::THUMB_PX, generation)
 }

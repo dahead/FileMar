@@ -73,15 +73,6 @@ Reported on 2026-12-24 on macOS; it is the same on Linux and Windows. Meant for 
 - **Integration:** the office shows the same room whatever folder the tab is in, so it does not quite fit in as a view
   of a folder. How it belongs into filemar better is still open and to be discussed first.
 
-## 103. Image view: a media view for pictures
-
-Wished for on 2026-12-25: a view of its own for folders of pictures, a media view like the video view and the audio
-view.
-
-- So far pictures only appear in the video view, as tiles filled by their thumbnail that do nothing on a click.
-- Open: what a tile does on hover and click (videos and tracks play there), whether tiles are cropped to one shape or
-  keep the picture's own, and whether the video view goes on showing pictures.
-
 ## 104. Native close, minimize and maximize buttons on each system
 
 Wished for on 2026-12-25: windows and dialogs show the close, minimize and maximize buttons the way each system does,

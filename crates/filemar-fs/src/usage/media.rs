@@ -1,5 +1,5 @@
 //! Facts for the "Dimensions" and "Duration" columns, read from the file headers only (a few KB, never the
-//! whole file): the pixel size of images (`imagesize`) and videos (`tkhd`), and the playing time of MP4 / MOV /
+//! whole file): the pixel size of images (`imagesize`, a photo's as it is turned for viewing) and videos (`tkhd`), and the playing time of MP4 / MOV /
 //! M4A (the `mvhd` box), WAV, FLAC and MP3 (the Xing / Info frame count, else the bit rate of a constant bit
 //! rate file).
 
@@ -36,11 +36,18 @@ impl MediaFormat {
     }
 }
 
-/// A pixel size.
+/// A pixel size, of a photo as it is shown: turned as its camera noted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Dimensions {
     pub width: u32,
     pub height: u32,
+}
+
+impl Dimensions {
+    /// The size after a quarter turn.
+    fn turned(self) -> Dimensions {
+        Dimensions { width: self.height, height: self.width }
+    }
 }
 
 /// What the header of a media file says.
@@ -56,7 +63,9 @@ pub fn read(path: &Path, format: MediaFormat) -> MediaInfo {
     let (seconds, dimensions) = match format {
         MediaFormat::Image => {
             let size = imagesize::size(path).ok();
-            (None, size.map(|s| Dimensions { width: s.width as u32, height: s.height as u32 }))
+            let size = size.map(|s| Dimensions { width: s.width as u32, height: s.height as u32 });
+            let on_its_side = || open().and_then(|mut r| jpeg_on_its_side(&mut r)).unwrap_or(false);
+            (None, size.map(|size| if on_its_side() { size.turned() } else { size }))
         }
         MediaFormat::Mp4 => open().map_or((None, None), |mut r| mp4(&mut r)),
         MediaFormat::Wav => (open().and_then(|mut r| wav(&mut r)), None),
@@ -76,6 +85,55 @@ pub fn format_duration(duration: Duration, out: &mut String) {
     } else {
         write!(out, "{}:{:02}", s / 60, s % 60)
     };
+}
+
+/// Whether a JPEG photo is to be shown a quarter turn from how its pixels lie: its Exif orientation is one of the
+/// four turned ones (5 to 8). `None`: not a JPEG file, or it says nothing.
+fn jpeg_on_its_side(r: &mut (impl Read + Seek)) -> Option<bool> {
+    const START: [u8; 2] = [0xff, 0xd8];
+    const APP1: u8 = 0xe1;
+    const SCAN: u8 = 0xda;
+    if read_n::<2>(r).ok()? != START {
+        return None;
+    }
+    loop {
+        let [mark, kind, high, low] = read_n::<4>(r).ok()?;
+        let len = u16::from_be_bytes([high, low]).checked_sub(2)?;
+        if mark != 0xff || kind == SCAN {
+            return None;
+        }
+        if kind == APP1 {
+            let mut segment = vec![0; usize::from(len)];
+            r.read_exact(&mut segment).ok()?;
+            if let Some(tiff) = segment.strip_prefix(b"Exif\0\0") {
+                return exif_orientation(tiff).map(|orientation| (5..=8).contains(&orientation));
+            }
+        } else {
+            r.seek_relative(i64::from(len)).ok()?;
+        }
+    }
+}
+
+/// The orientation tag in the first directory of the TIFF block `tiff`.
+fn exif_orientation(tiff: &[u8]) -> Option<u16> {
+    const ORIENTATION: u16 = 0x0112;
+    const ENTRY: usize = 12;
+    let big = match tiff.get(..2)? {
+        b"MM" => true,
+        b"II" => false,
+        _ => return None,
+    };
+    let short = |at: usize| {
+        let b = [*tiff.get(at)?, *tiff.get(at.checked_add(1)?)?];
+        Some(if big { u16::from_be_bytes(b) } else { u16::from_le_bytes(b) })
+    };
+    let first = tiff.get(4..8)?;
+    let directory = if big { u32_be(first) } else { u32_le(first) } as usize;
+    let entries = directory.checked_add(2)?;
+    (0..usize::from(short(directory)?))
+        .map(|i| entries.saturating_add(i * ENTRY))
+        .find(|&entry| short(entry) == Some(ORIENTATION))
+        .and_then(|entry| short(entry.checked_add(8)?))
 }
 
 fn u32_be(b: &[u8]) -> u32 {
