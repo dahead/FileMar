@@ -4992,9 +4992,6 @@ msgstr ""
 msgid "prefs.look_flat"
 msgstr ""
 
-msgid "prefs.look_help"
-msgstr ""
-
 msgid "prefs.look_macos8"
 msgstr ""
 

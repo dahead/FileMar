@@ -4992,9 +4992,6 @@ msgstr "Controls and panes"
 msgid "prefs.look_flat"
 msgstr "Flat"
 
-msgid "prefs.look_help"
-msgstr "Aqua: metal and glass, and panes in front of a background that shifts with the pointer. Windows 8: square and white, in a window with a colored frame. Windows 10: flat panes and plain blocks below a title bar in the accent color. Mac OS 8: gray plates in black lines, pinstripes, tabs like file folders and scroll bars with arrows. The colors come from the theme."
-
 msgid "prefs.look_macos8"
 msgstr "Mac OS 8"
 

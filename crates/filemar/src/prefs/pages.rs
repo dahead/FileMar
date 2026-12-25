@@ -50,7 +50,7 @@ fn look(r: &mut Rows, s: &Settings, d: &mut SettingsDialog, cx: &mut Context<Set
     r.choice(
         AppSetting::InterfaceLook,
         t("prefs.look_controls"),
-        t("prefs.look_help"),
+        "",
         s.appearance.look,
         |s, v: InterfaceLook| s.appearance.look = v,
         cx,
