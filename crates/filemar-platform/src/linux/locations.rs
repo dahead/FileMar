@@ -203,14 +203,18 @@ fn gvfs_mounts() -> Vec<Location> {
 
 pub(crate) fn gvfs_location(name: &str, path: LocalPath) -> Location {
     let (scheme, params) = name.split_once(':').unwrap_or((name, ""));
-    let param = |key: &str| params.split(',').find_map(|p| p.strip_prefix(key)?.strip_prefix('='));
+    // GVfs writes what a file name or its own form cannot hold (spaces, commas) in the percent form.
+    let param = |key: &str| {
+        let value = params.split(',').find_map(|p| p.strip_prefix(key)?.strip_prefix('='))?;
+        Some(percent_encoding::percent_decode_str(value).decode_utf8_lossy())
+    };
     let display = match (param("share"), param("host").or(param("server"))) {
         (Some(share), Some(server)) => format!("{share} on {server}"),
-        (None, Some(server)) => server.to_owned(),
+        (None, Some(server)) => server.into_owned(),
         _ => name.to_owned(),
     };
     let mut loc = Location::new(display, path, LocationGroup::Network, LocationKind::NetworkDrive { connected: true });
-    let host = param("host").or(param("server")).and_then(HostName::new);
+    let host = param("host").or(param("server")).and_then(|host| HostName::new(&host));
     loc.network =
         Some(NetworkSource::Gvfs { scheme: scheme.trim_end_matches("-share").to_ascii_lowercase().into(), host });
     loc
