@@ -5212,6 +5212,9 @@ msgstr "Empty: filemar looks for rsync itself."
 msgid "prefs.rsync_program_placeholder"
 msgstr "Found automatically"
 
+msgid "prefs.rsync_show_in_pane"
+msgstr "Show in the Cloud section"
+
 msgid "prefs.saved"
 msgstr "Saved to {}"
 

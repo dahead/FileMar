@@ -1,15 +1,17 @@
 //! Settings → Cloud, rsync: the program (empty: looked up in the `PATH` and, on Windows, where cwRsync and MSYS2
 //! install it), its version or "not found" with where to get it, and the sync pairs with Add, Edit and Remove
-//! (the window's pair dialog and question, [`SyncHost`]; the settings open again afterwards).
+//! (the window's pair dialog and question, [`SyncHost`]; the settings open again afterwards) and a switch each that
+//! shows the pair in the navigation pane.
 
 use super::dialog::{SettingsDialog, SettingsEvent};
 use super::hosts::SyncHost;
 use super::rows::Rows;
+use crate::app_state::settings_store::SettingsStore;
 use crate::network::NetworkMonitor;
-use crate::widgets::controls::{help_text, small_button};
+use crate::widgets::controls::{help_text, small_button, switch};
 use crate::widgets::modal;
 use crate::widgets::{InputEvent, TextInput, text_field};
-use filemar_core::cloud::RsyncProgram;
+use filemar_core::cloud::{CloudSectionEntry, RsyncProgram};
 use filemar_core::settings::Settings;
 use filemar_i18n::t;
 use filemar_ui_base::theme::Tone;
@@ -49,7 +51,8 @@ pub(crate) fn rows(
     let Some(host) = d.hosts().sync.clone() else { return };
     let titles: Vec<String> = s.tools.cloud.rsync.pairs.iter().map(|p| p.title()).collect();
     let mut texts: Vec<&str> = titles.iter().map(String::as_str).collect();
-    texts.extend([t("prefs.rsync_pairs"), t("cloud.add_pair")]);
+    let show_label = t("prefs.rsync_show_in_pane");
+    texts.extend([t("prefs.rsync_pairs"), t("cloud.add_pair"), show_label]);
     if !r.visible(&texts) {
         return;
     }
@@ -62,6 +65,11 @@ pub(crate) fn rows(
         let remove = small_button(("pair-remove", i), t("cloud.remove"), true, p)
             .on_click(move |_, window, cx| remove_host.remove(id, window, cx));
         r.setting(&pair.title(), &pair.route().to_string(), div().flex().gap(px(8.0)).child(edit).child(remove));
+        let entry = CloudSectionEntry::Pair(id);
+        let shown = s.tools.cloud.is_shown(&entry);
+        let show = switch(("pair-shown", i), shown, true, p)
+            .on_click(move |_, _, cx| SettingsStore::update(cx, |s| s.tools.cloud.set_entry_hidden(&entry, shown)));
+        r.setting_under(show_label, "", show);
     }
     if s.tools.cloud.rsync.pairs.is_empty() {
         r.add(help_text(t("prefs.rsync_no_pairs"), p));

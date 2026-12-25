@@ -5212,6 +5212,9 @@ msgstr ""
 msgid "prefs.rsync_program_placeholder"
 msgstr ""
 
+msgid "prefs.rsync_show_in_pane"
+msgstr ""
+
 msgid "prefs.saved"
 msgstr ""
 
