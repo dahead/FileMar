@@ -131,8 +131,8 @@ impl Places for LinuxPlatform {
         udisks::watch(changed);
     }
 
-    fn system_pinned_folders(&self) -> Vec<PathBuf> {
-        locations::bookmarks().into_iter().map(|l| l.path.into_path_buf()).collect()
+    fn system_pinned_folders(&self) -> io::Result<Vec<PathBuf>> {
+        Ok(locations::bookmarks().into_iter().map(|l| l.path.into_path_buf()).collect())
     }
 
     fn locations(&self) -> Vec<Location> {

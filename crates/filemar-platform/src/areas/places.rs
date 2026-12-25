@@ -28,9 +28,10 @@ pub trait Places: Send + Sync {
     /// Cloud Files API's sync roots, …): the network monitor reads them anew every
     /// round.
     fn cloud_sources(&self) -> CloudSources;
-    /// Folders pinned in the system's file manager (Explorer's Quick access; GTK bookmarks on Linux), for
+    /// Folders pinned in the system's file manager (Explorer's Quick access; GTK bookmarks on Linux; the
+    /// favorites in the Finder's sidebar), for
     /// "Import from the system" in Settings → Favorites. Blocking: call it from a worker.
-    fn system_pinned_folders(&self) -> Vec<PathBuf>;
+    fn system_pinned_folders(&self) -> io::Result<Vec<PathBuf>>;
     /// Size and free space of the volume holding `path`. May block on network paths.
     fn disk_space(&self, path: &LocalPath) -> Option<DiskSpace>;
 }

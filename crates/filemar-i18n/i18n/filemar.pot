@@ -4489,6 +4489,9 @@ msgstr ""
 msgid "platform.file_version"
 msgstr ""
 
+msgid "platform.finder_favorites_unreadable"
+msgstr ""
+
 msgid "platform.full_control"
 msgstr ""
 

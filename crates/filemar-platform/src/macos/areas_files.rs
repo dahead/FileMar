@@ -2,8 +2,8 @@
 
 use super::trash::FileManagerTrash;
 use super::{
-    MacPlatform, accounts, alias, clipboard, cloud_storage, connect, icons, locations, netwatch, thumbnails, trash,
-    volumes,
+    MacPlatform, accounts, alias, clipboard, cloud_storage, connect, finder_favorites, icons, locations, netwatch,
+    thumbnails, trash, volumes,
 };
 use crate::areas::{Clipboard, Icons, Items, Network, Places, Platform, TrashBin};
 use crate::common::cloud_clients;
@@ -148,8 +148,8 @@ impl Places for MacPlatform {
         CloudSources::new(self.path_case(), sources)
     }
 
-    fn system_pinned_folders(&self) -> Vec<PathBuf> {
-        Vec::new()
+    fn system_pinned_folders(&self) -> io::Result<Vec<PathBuf>> {
+        finder_favorites::folders()
     }
 
     fn disk_space(&self, path: &LocalPath) -> Option<DiskSpace> {

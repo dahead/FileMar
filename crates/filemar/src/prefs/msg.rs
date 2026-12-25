@@ -3,7 +3,7 @@
 use super::parts::os_switch::OsSetting;
 use filemar_core::navigation::Favorite;
 use filemar_core::settings::{ImportError, LeftOut, Settings};
-use filemar_i18n::tf;
+use filemar_i18n::{t, tf};
 use futures::channel::mpsc::UnboundedSender;
 use gpui::Task;
 use std::fmt;
@@ -63,6 +63,8 @@ pub(crate) enum TransferFailure {
     FileDialog(Box<dyn std::error::Error + Send + Sync>),
     /// The file could not be read or written.
     File(io::Error),
+    /// The system did not give what it keeps itself.
+    System(io::Error),
     /// The file holds no settings this version can read.
     Import(ImportError),
 }
@@ -72,6 +74,10 @@ impl fmt::Display for TransferFailure {
         match self {
             TransferFailure::FileDialog(e) => f.write_str(&tf!("prefs.file_dialog_could_not", e)),
             TransferFailure::File(e) => e.fmt(f),
+            TransferFailure::System(e) => match filemar_platform::current().system().missing_grant(e) {
+                Some(grant) => f.write_str(t(grant.hint())),
+                None => e.fmt(f),
+            },
             TransferFailure::Import(e) => e.fmt(f),
         }
     }

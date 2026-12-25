@@ -18,6 +18,7 @@ mod dir_reader;
 mod ffmpeg_host;
 mod ffmpeg_sandbox;
 mod file_url;
+mod finder_favorites;
 mod icons;
 mod installation;
 mod language;

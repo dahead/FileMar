@@ -131,8 +131,8 @@ impl Places for WindowsPlatform {
         drive_watch::watch(changed);
     }
 
-    fn system_pinned_folders(&self) -> Vec<PathBuf> {
-        pins::pinned_folders()
+    fn system_pinned_folders(&self) -> io::Result<Vec<PathBuf>> {
+        Ok(pins::pinned_folders())
     }
 
     fn locations(&self) -> Vec<Location> {

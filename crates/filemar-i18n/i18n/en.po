@@ -4489,6 +4489,9 @@ msgstr "File Explorer"
 msgid "platform.file_version"
 msgstr "File version"
 
+msgid "platform.finder_favorites_unreadable"
+msgstr "The list of the Finder's favorites is in a form filemar does not know"
+
 msgid "platform.full_control"
 msgstr "Full control"
 
@@ -4915,7 +4918,7 @@ msgid "prefs.import_system"
 msgstr "Import from the system"
 
 msgid "prefs.import_system_adds_folders"
-msgstr "“Import from the system” adds the folders pinned in the system's file manager: Explorer's Quick access on Windows, the GTK bookmarks (Nautilus) on Linux."
+msgstr "“Import from the system” adds the folders pinned in the system's file manager: Explorer's Quick access on Windows, the favorites in the Finder's sidebar on macOS, the GTK bookmarks (Nautilus) on Linux."
 
 msgid "prefs.installed"
 msgstr "Installed: {}"

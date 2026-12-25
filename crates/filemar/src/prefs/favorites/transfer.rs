@@ -86,18 +86,23 @@ pub(crate) fn import(d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
     cx.notify();
 }
 
-/// Reads the folders pinned in the system's file manager (Explorer's Quick access, the GTK bookmarks) and adds them.
+/// Reads the folders pinned in the system's file manager (Explorer's Quick access, the GTK bookmarks, the
+/// favorites in the Finder's sidebar) and adds them.
 pub(crate) fn import_system(d: &mut SettingsDialog, cx: &mut Context<SettingsDialog>) {
     d.parts_mut().favorites.start();
     let (platform, tx) = (filemar_platform::current(), d.sender());
     filemar_ui_base::worker::spawn("favorites-system", move || {
-        let found = platform.places().system_pinned_folders();
-        let favorites = found
-            .iter()
-            .filter_map(|p| crate::archive::favorite_target(p, ItemKind::Folder))
-            .map(Favorite::new)
-            .collect();
-        let _ = tx.unbounded_send(Msg::Favorites(Done::Imported(favorites)));
+        let done = match platform.places().system_pinned_folders() {
+            Ok(found) => Done::Imported(
+                found
+                    .iter()
+                    .filter_map(|p| crate::archive::favorite_target(p, ItemKind::Folder))
+                    .map(Favorite::new)
+                    .collect(),
+            ),
+            Err(e) => Done::Failed(TransferFailure::System(e)),
+        };
+        let _ = tx.unbounded_send(Msg::Favorites(done));
     });
     cx.notify();
 }

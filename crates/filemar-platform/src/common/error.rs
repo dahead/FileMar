@@ -63,6 +63,8 @@ pub enum PlatformError {
     SocketFolderNotPrivate(std::path::PathBuf),
     /// A message between filemar processes is larger than any they send.
     MessageTooLarge,
+    /// The list of the Finder's favorites is not in a form filemar knows.
+    FinderFavoritesUnreadable,
     /// The item to open is not there.
     NoSuchItem(std::path::PathBuf),
 }
@@ -88,7 +90,7 @@ impl PlatformError {
             E::WrongLogin | E::SymlinkPrivilege | E::PeerOfOtherUser | E::SocketFolderNotPrivate(_) => {
                 io::ErrorKind::PermissionDenied
             }
-            E::MessageTooLarge => io::ErrorKind::InvalidData,
+            E::MessageTooLarge | E::FinderFavoritesUnreadable => io::ErrorKind::InvalidData,
             E::DragRunning => io::ErrorKind::ResourceBusy,
             E::DesktopEntryNoCommand
             | E::DriveInUse
@@ -124,6 +126,7 @@ impl fmt::Display for PlatformError {
             E::NotSocketName => t("platform.not_socket_name"),
             E::SocketPathTooLong => t("platform.socket_path_too_long"),
             E::MessageTooLarge => t("platform.message_too_large"),
+            E::FinderFavoritesUnreadable => t("platform.finder_favorites_unreadable"),
             E::NotSupported => t("common.not_supported_system"),
             E::NoOpenWithDialog => t("platform.no_open_with_dialog"),
             E::NoFileManagerHandOff => t("platform.no_file_manager_hand_off"),

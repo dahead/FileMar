@@ -1,9 +1,12 @@
-//! Property lists, the format macOS keeps tags in and its tools answer in, read into [`Plist`] through Foundation.
+//! Property lists, the format macOS keeps tags in and its tools answer in, and the archives
+//! its programs keep objects in, both read into [`Plist`] through Foundation.
 
+use objc2::ClassType;
 use objc2::rc::autoreleasepool;
-use objc2::runtime::AnyObject;
+use objc2::runtime::{AnyClass, AnyObject};
 use objc2_foundation::{
-    NSArray, NSData, NSDictionary, NSNumber, NSPropertyListMutabilityOptions, NSPropertyListSerialization, NSString,
+    NSArray, NSData, NSDate, NSDictionary, NSKeyedUnarchiver, NSNull, NSNumber, NSPropertyListMutabilityOptions,
+    NSPropertyListSerialization, NSSet, NSString, NSURL, NSUUID,
 };
 use std::collections::HashMap;
 
@@ -14,7 +17,8 @@ pub(super) enum Plist {
     Number(u64),
     List(Vec<Plist>),
     Table(HashMap<String, Plist>),
-    /// A date or data.
+    Data(Vec<u8>),
+    /// A date, and what only archives hold (an identifier, a URL).
     Other,
 }
 
@@ -35,6 +39,30 @@ impl Plist {
         })
     }
 
+    /// The value whose objects `archive` holds, as `NSKeyedArchiver` writes them; `None` when it is no archive or holds
+    /// objects of classes a list or table does not have.
+    pub(super) fn unarchive(archive: &[u8]) -> Option<Plist> {
+        let classes: [&AnyClass; 9] = [
+            NSArray::<AnyObject>::class(),
+            NSData::class(),
+            NSDate::class(),
+            NSDictionary::<AnyObject, AnyObject>::class(),
+            NSNull::class(),
+            NSNumber::class(),
+            NSString::class(),
+            NSURL::class(),
+            NSUUID::class(),
+        ];
+        autoreleasepool(|_| {
+            let classes = NSSet::from_slice(&classes);
+            // SAFETY: the classes are those of plain values, which can be read from an archive safely.
+            let value = unsafe {
+                NSKeyedUnarchiver::unarchivedObjectOfClasses_fromData_error(&classes, &NSData::with_bytes(archive))
+            };
+            value.ok().map(|value| Plist::of(&value))
+        })
+    }
+
     fn of(value: &AnyObject) -> Plist {
         if let Some(text) = value.downcast_ref::<NSString>() {
             Plist::Text(text.to_string())
@@ -48,6 +76,8 @@ impl Plist {
             Plist::Table(
                 named.filter_map(|(k, v)| Some((k.downcast_ref::<NSString>()?.to_string(), Plist::of(v)))).collect(),
             )
+        } else if let Some(data) = value.downcast_ref::<NSData>() {
+            Plist::Data(data.to_vec())
         } else {
             Plist::Other
         }
@@ -56,14 +86,21 @@ impl Plist {
     pub(super) fn text(&self) -> Option<&str> {
         match self {
             Plist::Text(text) => Some(text),
-            Plist::Number(_) | Plist::List(_) | Plist::Table(_) | Plist::Other => None,
+            Plist::Number(_) | Plist::List(_) | Plist::Table(_) | Plist::Data(_) | Plist::Other => None,
         }
     }
 
     pub(super) fn number(&self) -> Option<u64> {
         match self {
             Plist::Number(number) => Some(*number),
-            Plist::Text(_) | Plist::List(_) | Plist::Table(_) | Plist::Other => None,
+            Plist::Text(_) | Plist::List(_) | Plist::Table(_) | Plist::Data(_) | Plist::Other => None,
+        }
+    }
+
+    pub(super) fn data(&self) -> Option<&[u8]> {
+        match self {
+            Plist::Data(data) => Some(data),
+            Plist::Text(_) | Plist::Number(_) | Plist::List(_) | Plist::Table(_) | Plist::Other => None,
         }
     }
 
@@ -71,7 +108,7 @@ impl Plist {
     pub(super) fn items(&self) -> &[Plist] {
         match self {
             Plist::List(items) => items,
-            Plist::Text(_) | Plist::Number(_) | Plist::Table(_) | Plist::Other => &[],
+            Plist::Text(_) | Plist::Number(_) | Plist::Table(_) | Plist::Data(_) | Plist::Other => &[],
         }
     }
 
@@ -79,7 +116,7 @@ impl Plist {
     pub(super) fn get(&self, key: &str) -> Option<&Plist> {
         match self {
             Plist::Table(table) => table.get(key),
-            Plist::Text(_) | Plist::Number(_) | Plist::List(_) | Plist::Other => None,
+            Plist::Text(_) | Plist::Number(_) | Plist::List(_) | Plist::Data(_) | Plist::Other => None,
         }
     }
 }

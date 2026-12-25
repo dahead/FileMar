@@ -4489,6 +4489,9 @@ msgstr "Explorer"
 msgid "platform.file_version"
 msgstr "Dateiversion"
 
+msgid "platform.finder_favorites_unreadable"
+msgstr "Die Liste der Finder-Favoriten hat eine Form, die filemar nicht kennt"
+
 msgid "platform.full_control"
 msgstr "Vollzugriff"
 
@@ -4915,7 +4918,7 @@ msgid "prefs.import_system"
 msgstr "Aus dem System importieren"
 
 msgid "prefs.import_system_adds_folders"
-msgstr "„Aus dem System importieren“ fügt die im Dateimanager des Systems angehefteten Ordner hinzu: den Schnellzugriff des Explorers unter Windows, die GTK-Lesezeichen (Nautilus) unter Linux."
+msgstr "„Aus dem System importieren“ fügt die im Dateimanager des Systems angehefteten Ordner hinzu: den Schnellzugriff des Explorers unter Windows, die Favoriten in der Seitenleiste des Finders unter macOS, die GTK-Lesezeichen (Nautilus) unter Linux."
 
 msgid "prefs.installed"
 msgstr "Installiert: {}"

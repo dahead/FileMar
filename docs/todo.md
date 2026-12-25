@@ -101,10 +101,6 @@ makes the thumbnails so far; it could fill the preview as well.
 "Open folders with filemar" is not supported. To find out first: whether macOS lets another program take the Finder's
 place for folders at all.
 
-## 93. macOS: import favorites from the Finder
-
-"Import from the system" in the favorites' settings finds nothing, as the folders in the Finder's sidebar are not read.
-
 ## 95. macOS: list a server's shares
 
 Only Windows lists the disk shares of a server; on macOS the share has to be named. Linux lacks this too.
