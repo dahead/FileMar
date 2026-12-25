@@ -127,15 +127,6 @@ Only Windows can start a file or a custom command as administrator. Linux lacks 
 Windows starts filemar again with its windows after a system restart. On macOS only starting at login is there. Linux
 lacks this too.
 
-## 100. Cloud: rsync pairs apart from the sync clients, icons on the provider
-
-Tidying in the code, without a change in what is shown; found on 2026-12-25.
-
-- An rsync pair counts as a cloud provider (`CloudProvider::Rsync`), although no sync client stands behind it. So the
-  sidebar, the settings and the icons each need an exception for it. It should be a kind of its own.
-- What a provider's icon looks like is decided outside the provider, in the drawn place icons and in the Linux icon
-  names. A new provider has to be added in both places.
-
 ## 101. Cloud: show the sync state on macOS and Linux
 
 The Status column says only on Windows whether a file lies on the disk or only online. macOS and Linux should show it as

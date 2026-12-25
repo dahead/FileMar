@@ -469,9 +469,6 @@ msgstr ""
 msgid "cloud.provider_owncloud"
 msgstr ""
 
-msgid "cloud.provider_rsync"
-msgstr ""
-
 msgid "cloud.refresh"
 msgstr ""
 

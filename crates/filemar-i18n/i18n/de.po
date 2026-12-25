@@ -469,9 +469,6 @@ msgstr "Andere Sync-Clients"
 msgid "cloud.provider_owncloud"
 msgstr "ownCloud"
 
-msgid "cloud.provider_rsync"
-msgstr "rsync-Sync-Paare"
-
 msgid "cloud.refresh"
 msgstr "Aktualisieren"
 

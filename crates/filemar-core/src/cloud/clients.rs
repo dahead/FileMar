@@ -2,7 +2,8 @@
 //! Nextcloud's `nextcloud.cfg` and ownCloud's `owncloud.cfg` (Qt settings with the accounts and their synced
 //! folders) and Dropbox's `info.json` (the personal and business folders).
 
-use super::model::{CloudFolder, CloudId, CloudProvider, DropboxAccount};
+use super::model::{CloudFolder, CloudId, DropboxAccount};
+use super::provider::CloudProvider;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 

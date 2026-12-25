@@ -1,6 +1,6 @@
 //! The pane's rows: what a row shows and does, the headers and the actions of the pane's rows and menus.
 
-use filemar_core::cloud::{CloudId, CloudProvider, SyncPairId};
+use filemar_core::cloud::{CloudSectionEntry, SyncPairId};
 use filemar_core::folder_colors::Rgb;
 use filemar_core::navigation::FavoriteTarget;
 use filemar_core::navigation::SidebarSection as Section;
@@ -32,8 +32,8 @@ pub(crate) enum SideAction {
     /// Disconnect a network drive, unmount a network mount (a folder on this computer) or end a server's
     /// connection (a server's folder).
     Disconnect(Place),
-    /// Leave a cloud account or entry out of the navigation pane.
-    HideCloud(filemar_core::cloud::CloudId),
+    /// Leave a cloud account or an rsync pair out of the navigation pane.
+    HideCloud(CloudSectionEntry),
     /// Read the sync clients' folders again.
     RefreshCloud,
     /// Mount the volume of a row that is not mounted (its device), then show it.
@@ -225,7 +225,7 @@ impl Row {
         match &self.kind {
             RowKind::Place { icon, .. } => *icon,
             RowKind::Cloud { account, .. } => Some(PlaceIcon::Cloud(account.id.provider())),
-            RowKind::Pair { .. } => Some(PlaceIcon::Cloud(CloudProvider::Rsync)),
+            RowKind::Pair { .. } => Some(PlaceIcon::SyncPair),
             RowKind::Mount(_) => Some(PlaceIcon::FixedDrive),
             RowKind::Connect(_) => Some(PlaceIcon::NetworkDriveOff),
             RowKind::Subfolder(_)
@@ -236,11 +236,11 @@ impl Row {
         }
     }
 
-    /// What the settings hide a cloud row by: its account or pair, which name the provider.
-    pub(crate) fn cloud_id(&self) -> Option<CloudId> {
+    /// What the settings hide a row of the Cloud section by: its account or pair.
+    pub(crate) fn cloud_entry(&self) -> Option<CloudSectionEntry> {
         match &self.kind {
-            RowKind::Cloud { account, .. } => Some(account.id.clone()),
-            RowKind::Pair { state, .. } => Some(CloudId::Rsync(state.id)),
+            RowKind::Cloud { account, .. } => Some(CloudSectionEntry::Client(account.id.clone())),
+            RowKind::Pair { state, .. } => Some(CloudSectionEntry::Pair(state.id)),
             _ => None,
         }
     }

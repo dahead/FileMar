@@ -4,15 +4,16 @@
 //! trash is the command bar's Delete glyph.
 
 use crate::widgets::pen::{self, Pen};
-use filemar_platform::{CloudProvider, PlaceIcon};
+use filemar_core::cloud::CloudSign;
+use filemar_platform::PlaceIcon;
 use gpui::{AnyElement, IntoElement as _, ParentElement as _, Rgba, Styled as _, div, px};
 
 /// The glyph of `place` in a `size` × `size` box: `folder` fills folder-shaped places, `line` draws the others.
 pub(crate) fn glyph(place: PlaceIcon, size: f32, folder: Rgba, line: Rgba) -> AnyElement {
-    if let PlaceIcon::Cloud(provider) = place {
+    if let Some(badge) = Badge::of(place) {
         // The badge sits on the folder's lower right, in the line color over a small plate of the folder color.
-        let badge = size * 0.62;
-        let mark = pen::icon(badge, line, move |p| paint_badge(p, provider, badge / 16.0));
+        let side = size * 0.62;
+        let mark = pen::icon(side, line, move |p| badge.paint(p, side / 16.0));
         return div()
             .relative()
             .size(px(size))
@@ -27,32 +28,58 @@ pub(crate) fn glyph(place: PlaceIcon, size: f32, folder: Rgba, line: Rgba) -> An
     pen::icon(size, line, move |p| paint(p, place, size / 16.0)).into_any_element()
 }
 
-/// A provider's badge in a 16 × 16 design box scaled by `k`: a cloud with the provider's sign, rsync two arrows.
-fn paint_badge(p: &mut Pen, provider: CloudProvider, k: f32) {
-    p.set_width(1.6 * k);
-    let at = |x: f32, y: f32| (x * k, y * k);
-    if provider == CloudProvider::Rsync {
-        // Two arrows chasing each other (sync).
-        p.polyline(&[at(-5.5, -1.0), at(-4.0, -5.0), at(4.0, -5.0)]);
-        p.polyline(&[at(2.0, -7.0), at(4.5, -5.0), at(2.0, -3.0)]);
-        p.polyline(&[at(5.5, 1.0), at(4.0, 5.0), at(-4.0, 5.0)]);
-        p.polyline(&[at(-2.0, 7.0), at(-4.5, 5.0), at(-2.0, 3.0)]);
-        return;
+/// What marks a folder glyph as one that is kept in sync.
+#[derive(Clone, Copy)]
+enum Badge {
+    /// A sync client's: a cloud with the provider's sign.
+    Cloud(CloudSign),
+    /// An rsync pair's: two arrows chasing each other.
+    Arrows,
+}
+
+impl Badge {
+    fn of(place: PlaceIcon) -> Option<Badge> {
+        match place {
+            PlaceIcon::Cloud(provider) => Some(Badge::Cloud(provider.sign())),
+            PlaceIcon::SyncPair => Some(Badge::Arrows),
+            _ => None,
+        }
     }
-    // The cloud: a flat base and two bumps.
+
+    /// Draws in a 16 × 16 design box scaled by `k`.
+    fn paint(self, p: &mut Pen, k: f32) {
+        p.set_width(1.6 * k);
+        match self {
+            Badge::Cloud(sign) => paint_cloud(p, sign, k),
+            Badge::Arrows => paint_arrows(p, k),
+        }
+    }
+}
+
+fn paint_arrows(p: &mut Pen, k: f32) {
+    let at = |x: f32, y: f32| (x * k, y * k);
+    p.polyline(&[at(-5.5, -1.0), at(-4.0, -5.0), at(4.0, -5.0)]);
+    p.polyline(&[at(2.0, -7.0), at(4.5, -5.0), at(2.0, -3.0)]);
+    p.polyline(&[at(5.5, 1.0), at(4.0, 5.0), at(-4.0, 5.0)]);
+    p.polyline(&[at(-2.0, 7.0), at(-4.5, 5.0), at(-2.0, 3.0)]);
+}
+
+/// The cloud, a flat base and two bumps, with `sign` in it.
+fn paint_cloud(p: &mut Pen, sign: CloudSign, k: f32) {
+    let at = |x: f32, y: f32| (x * k, y * k);
     p.polyline(&[at(-6.5, 4.5), at(6.5, 4.5)]);
     p.circle(-3.0 * k, 1.5 * k, 3.0 * k);
     p.circle(2.0 * k, 0.0, 4.5 * k);
-    match provider {
-        CloudProvider::Dropbox => p.rect(0.0, 1.5 * k, 3.0 * k, 3.0 * k),
-        CloudProvider::GoogleDrive => p.outline(&[at(0.0, -1.0), at(2.0, 3.0), at(-2.0, 3.0)]),
-        CloudProvider::Nextcloud | CloudProvider::OwnCloud => {
+    match sign {
+        CloudSign::Blank => {}
+        CloudSign::Square => p.rect(0.0, 1.5 * k, 3.0 * k, 3.0 * k),
+        CloudSign::Triangle => p.outline(&[at(0.0, -1.0), at(2.0, 3.0), at(-2.0, 3.0)]),
+        CloudSign::TwoDots => {
             p.fill_circle(-1.8 * k, 2.0 * k, 0.9 * k);
             p.fill_circle(1.8 * k, 2.0 * k, 0.9 * k);
         }
-        CloudProvider::Box => p.fill_rect(0.0, 2.0 * k, 3.0 * k, 2.0 * k),
-        CloudProvider::ICloud => p.fill_circle(0.0, 2.0 * k, 1.0 * k),
-        CloudProvider::OneDrive | CloudProvider::Rsync | CloudProvider::Other => {}
+        CloudSign::Bar => p.fill_rect(0.0, 2.0 * k, 3.0 * k, 2.0 * k),
+        CloudSign::Dot => p.fill_circle(0.0, 2.0 * k, 1.0 * k),
     }
 }
 

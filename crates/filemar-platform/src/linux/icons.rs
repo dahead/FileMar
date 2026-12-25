@@ -4,7 +4,7 @@ use super::desktop_entry::DesktopEntry;
 use super::mime::{DIRECTORY, MimeDb, MimeType, UNKNOWN};
 use super::read::read_regular;
 use crate::common::image_util::from_dynamic;
-use crate::types::{CloudProvider, Image, PlaceIcon};
+use crate::types::{Image, PlaceIcon};
 use filemar_fs::listing::{Ext, FileType};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -135,29 +135,15 @@ pub(super) fn place_icon_names(place: PlaceIcon) -> &'static [&'static str] {
         PlaceIcon::Pictures => &["folder-pictures", "folder-images", "folder"],
         PlaceIcon::Music => &["folder-music", "folder-sound", "folder"],
         PlaceIcon::Videos => &["folder-videos", "folder-video", "folder"],
-        PlaceIcon::Cloud(provider) => cloud_icon_names(provider),
+        PlaceIcon::Cloud(provider) => provider.theme_icons(),
+        // filemar draws its own.
+        PlaceIcon::SyncPair => &[],
         PlaceIcon::FixedDrive => &["drive-harddisk", "drive-harddisk-system"],
         PlaceIcon::RemovableDrive => &["drive-removable-media-usb", "drive-removable-media", "drive-harddisk"],
         PlaceIcon::OpticalDrive => &["drive-optical", "media-optical", "drive-removable-media"],
         PlaceIcon::NetworkDrive | PlaceIcon::NetworkDriveOff => {
             &["folder-remote", "network-server", "network-workgroup"]
         }
-    }
-}
-
-/// Icon theme names of a cloud folder: the provider's own folder (Papirus, Breeze and others ship them), then the
-/// generic cloud folder. An rsync pair has none (filemar draws its own).
-fn cloud_icon_names(provider: CloudProvider) -> &'static [&'static str] {
-    match provider {
-        CloudProvider::OneDrive => &["folder-onedrive", "folder-cloud", "folder-remote", "folder"],
-        CloudProvider::GoogleDrive => &["folder-gdrive", "folder-google-drive", "folder-cloud", "folder"],
-        CloudProvider::Nextcloud => &["folder-nextcloud", "folder-cloud", "folder-remote", "folder"],
-        CloudProvider::OwnCloud => &["folder-owncloud", "folder-cloud", "folder-remote", "folder"],
-        CloudProvider::Dropbox => &["folder-dropbox", "folder-cloud", "folder-remote", "folder"],
-        CloudProvider::ICloud => &["folder-icloud", "folder-cloud", "folder-remote", "folder"],
-        CloudProvider::Box => &["folder-box", "folder-cloud", "folder-remote", "folder"],
-        CloudProvider::Rsync => &[],
-        CloudProvider::Other => &["folder-cloud", "folder-remote", "folder"],
     }
 }
 

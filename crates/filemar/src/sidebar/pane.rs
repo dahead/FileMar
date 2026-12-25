@@ -174,8 +174,8 @@ impl Sidebar {
                     let mut rows = location_rows(section, group, locations, net);
                     match group {
                         LocationGroup::Cloud => {
+                            rows = cloud::client_rows(rows, settings, home.as_deref());
                             rows.extend(cloud::pair_rows(settings, sources));
-                            rows = cloud::arrange(rows, settings, home.as_deref());
                         }
                         LocationGroup::Network => rows.extend(servers::rows(settings, net)),
                         _ => {}

@@ -1,107 +1,16 @@
-//! The cloud clients (providers, accounts, synced folders) and what the settings keep about them.
+//! The cloud clients' accounts and synced folders, and what the settings keep about them and the rsync pairs.
 
+use super::provider::CloudProvider;
 use super::rsync::{SyncPair, SyncPairId};
 use super::server;
 use filemar_fs::path::{LocalPath, PathCase};
 use filemar_fs::server::{ServerAddress, UserName};
-use filemar_i18n::tr_mark;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::path::PathBuf;
 
-/// Who keeps a cloud folder in sync.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
-pub enum CloudProvider {
-    OneDrive,
-    GoogleDrive,
-    Nextcloud,
-    OwnCloud,
-    Dropbox,
-    ICloud,
-    Box,
-    /// An rsync sync pair (filemar runs it).
-    Rsync,
-    /// A sync client filemar does not know by name (a Cloud Files API sync root or macOS cloud storage folder of
-    /// another provider).
-    Other,
-}
-
-impl CloudProvider {
-    pub const ALL: [CloudProvider; 9] = [
-        CloudProvider::OneDrive,
-        CloudProvider::GoogleDrive,
-        CloudProvider::Nextcloud,
-        CloudProvider::OwnCloud,
-        CloudProvider::Dropbox,
-        CloudProvider::ICloud,
-        CloudProvider::Box,
-        CloudProvider::Rsync,
-        CloudProvider::Other,
-    ];
-
-    /// Whether its entries come after every other provider's in the navigation pane (rsync pairs, which the user
-    /// made, below the sync clients' folders).
-    pub fn sorts_last(self) -> bool {
-        self == CloudProvider::Rsync
-    }
-
-    /// Whether the navigation pane groups an account's single folders below a row of their common folder. OneDrive
-    /// comes grouped from the platform; rsync pairs have no account.
-    pub fn groups_accounts(self) -> bool {
-        !matches!(self, CloudProvider::OneDrive | CloudProvider::Rsync)
-    }
-
-    /// The provider's name (message id, translated with `t`; product names stay as they are in every language).
-    pub fn title(self) -> &'static str {
-        match self {
-            CloudProvider::OneDrive => tr_mark!("cloud.provider_onedrive"),
-            CloudProvider::GoogleDrive => tr_mark!("cloud.provider_google_drive"),
-            CloudProvider::Nextcloud => tr_mark!("cloud.provider_nextcloud"),
-            CloudProvider::OwnCloud => tr_mark!("cloud.provider_owncloud"),
-            CloudProvider::Dropbox => tr_mark!("cloud.provider_dropbox"),
-            CloudProvider::ICloud => tr_mark!("cloud.provider_icloud"),
-            CloudProvider::Box => tr_mark!("cloud.provider_box"),
-            CloudProvider::Rsync => tr_mark!("cloud.provider_rsync"),
-            CloudProvider::Other => tr_mark!("cloud.provider_other"),
-        }
-    }
-
-    /// The provider of a Cloud Files API sync root id (`OneDrive!S-1-5-…!Business1`, `GoogleDriveFS!…`,
-    /// `Nextcloud-…`, `Dropbox!…`, `iCloudDrive!…`, `Box!…`) or of a client's name in macOS' cloud storage
-    /// (`GoogleDrive`): its first word, compared without case.
-    fn from_client_name(id: &str) -> CloudProvider {
-        let head = id.split(['!', '-', '_', ' ']).next().unwrap_or_default().to_ascii_lowercase();
-        match head.as_str() {
-            "onedrive" | "sharepoint" => CloudProvider::OneDrive,
-            "googledrivefs" | "googledrive" => CloudProvider::GoogleDrive,
-            "nextcloud" => CloudProvider::Nextcloud,
-            "owncloud" => CloudProvider::OwnCloud,
-            "dropbox" => CloudProvider::Dropbox,
-            "iclouddrive" | "icloud" => CloudProvider::ICloud,
-            "box" | "boxdrive" => CloudProvider::Box,
-            _ => CloudProvider::Other,
-        }
-    }
-
-    /// The settings name of the provider (`hidden_providers`).
-    pub fn key(self) -> &'static str {
-        match self {
-            CloudProvider::OneDrive => "onedrive",
-            CloudProvider::GoogleDrive => "googledrive",
-            CloudProvider::Nextcloud => "nextcloud",
-            CloudProvider::OwnCloud => "owncloud",
-            CloudProvider::Dropbox => "dropbox",
-            CloudProvider::ICloud => "icloud",
-            CloudProvider::Box => "box",
-            CloudProvider::Rsync => "rsync",
-            CloudProvider::Other => "other",
-        }
-    }
-}
-
-/// A stable id of one account or entry, for hiding it and for its actions. Stored as `<kind>:<rest>`:
-/// `onedrive:<account>`, `nextcloud:<user>@<server>`, `syncroot:<id>`, `cloudstorage:<folder>`, `dropbox:<personal|business>`,
-/// `rsync:<pair id>`.
+/// A stable id of one sync client's account or folder. Written as `<kind>:<rest>`:
+/// `onedrive:<account>`, `nextcloud:<user>@<server>`, `syncroot:<id>`, `cloudstorage:<folder>`, `dropbox:<personal|business>`.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum CloudId {
     /// An account of a provider with accounts of its own (OneDrive, Google Drive by drive letter, Nextcloud,
@@ -115,7 +24,6 @@ pub enum CloudId {
     /// A folder in macOS' `~/Library/CloudStorage`.
     CloudStorage(StorageFolder),
     Dropbox(DropboxAccount),
-    Rsync(SyncPairId),
 }
 
 /// The two folders Dropbox's client can keep.
@@ -179,7 +87,6 @@ impl CloudId {
             CloudId::SyncRoot(id) => CloudProvider::from_client_name(id),
             CloudId::CloudStorage(folder) => folder.provider(),
             CloudId::Dropbox(_) => CloudProvider::Dropbox,
-            CloudId::Rsync(_) => CloudProvider::Rsync,
         }
     }
 }
@@ -193,7 +100,6 @@ impl fmt::Display for CloudId {
             CloudId::SyncRoot(id) => write!(f, "{SYNC_ROOT_KIND}:{id}"),
             CloudId::CloudStorage(folder) => write!(f, "{CLOUD_STORAGE_KIND}:{}", folder.as_str()),
             CloudId::Dropbox(account) => write!(f, "{}:{}", CloudProvider::Dropbox.key(), account.key()),
-            CloudId::Rsync(pair) => write!(f, "{}:{pair}", CloudProvider::Rsync.key()),
         }
     }
 }
@@ -215,7 +121,6 @@ impl std::str::FromStr for CloudId {
             CloudProvider::Dropbox => {
                 CloudId::Dropbox(DropboxAccount::ALL.into_iter().find(|a| a.key() == rest).ok_or(not_an_id)?)
             }
-            CloudProvider::Rsync => CloudId::Rsync(rest.parse()?),
             CloudProvider::OneDrive
             | CloudProvider::GoogleDrive
             | CloudProvider::Nextcloud
@@ -229,14 +134,57 @@ impl std::str::FromStr for CloudId {
     }
 }
 
-impl Serialize for CloudId {
+/// An entry of the navigation pane's Cloud section, by which the settings hide it. Stored as the [`CloudId`] of a sync
+/// client's, `rsync:<pair id>` for a pair.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum CloudSectionEntry {
+    /// The folders of a sync client's account.
+    Client(CloudId),
+    /// An rsync pair, which filemar runs itself: no sync client stands behind it.
+    Pair(SyncPairId),
+}
+
+/// Kind of a stored rsync pair, next to the kinds of [`CloudId`].
+const PAIR_KIND: &str = "rsync";
+
+impl CloudSectionEntry {
+    /// The sync client behind the entry; none for an rsync pair.
+    fn provider(&self) -> Option<CloudProvider> {
+        match self {
+            CloudSectionEntry::Client(id) => Some(id.provider()),
+            CloudSectionEntry::Pair(_) => None,
+        }
+    }
+}
+
+impl fmt::Display for CloudSectionEntry {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            CloudSectionEntry::Client(id) => id.fmt(f),
+            CloudSectionEntry::Pair(pair) => write!(f, "{PAIR_KIND}:{pair}"),
+        }
+    }
+}
+
+impl std::str::FromStr for CloudSectionEntry {
+    type Err = filemar_fs::ids::NotAnId;
+
+    fn from_str(text: &str) -> Result<CloudSectionEntry, Self::Err> {
+        match text.split_once(':') {
+            Some((PAIR_KIND, pair)) => pair.parse().map(CloudSectionEntry::Pair),
+            _ => text.parse().map(CloudSectionEntry::Client),
+        }
+    }
+}
+
+impl Serialize for CloudSectionEntry {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.collect_str(self)
     }
 }
 
-impl<'de> Deserialize<'de> for CloudId {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<CloudId, D::Error> {
+impl<'de> Deserialize<'de> for CloudSectionEntry {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<CloudSectionEntry, D::Error> {
         String::deserialize(deserializer)?.parse().map_err(serde::de::Error::custom)
     }
 }
@@ -259,8 +207,8 @@ pub struct CloudFolder {
 pub struct CloudSettings {
     /// Providers whose entries the navigation pane leaves out.
     pub hidden_providers: Vec<CloudProvider>,
-    /// Accounts and entries ([`CloudId`]) the navigation pane leaves out.
-    pub hidden_accounts: Vec<CloudId>,
+    /// Accounts and rsync pairs the navigation pane leaves out.
+    pub hidden_accounts: Vec<CloudSectionEntry>,
     pub rsync: RsyncSettings,
     /// Servers "Connect to server" remembers (address and user, no password).
     pub servers: Vec<server::RememberedServer>,
@@ -317,9 +265,10 @@ impl fmt::Display for RsyncProgram {
 }
 
 impl CloudSettings {
-    /// Whether the navigation pane shows the account or entry `id`.
-    pub fn is_shown(&self, id: &CloudId) -> bool {
-        !self.hidden_providers.contains(&id.provider()) && !self.hidden_accounts.contains(id)
+    /// Whether the navigation pane shows `entry`.
+    pub fn is_shown(&self, entry: &CloudSectionEntry) -> bool {
+        let provider_hidden = entry.provider().is_some_and(|p| self.hidden_providers.contains(&p));
+        !provider_hidden && !self.hidden_accounts.contains(entry)
     }
 
     /// Hides (`true`) or shows a provider.
@@ -331,12 +280,12 @@ impl CloudSettings {
         }
     }
 
-    /// Hides (`true`) or shows an account or entry.
-    pub fn set_account_hidden(&mut self, id: &CloudId, hidden: bool) {
-        self.hidden_accounts.retain(|a| a != id);
+    /// Hides (`true`) or shows an account or an rsync pair.
+    pub fn set_entry_hidden(&mut self, entry: &CloudSectionEntry, hidden: bool) {
+        self.hidden_accounts.retain(|a| a != entry);
         if hidden {
-            self.hidden_accounts.push(id.clone());
-            self.hidden_accounts.sort_by_cached_key(CloudId::to_string);
+            self.hidden_accounts.push(entry.clone());
+            self.hidden_accounts.sort_by_cached_key(CloudSectionEntry::to_string);
         }
     }
 
@@ -372,7 +321,7 @@ impl CloudSettings {
 
     pub fn remove_pair(&mut self, id: SyncPairId) {
         self.rsync.pairs.retain(|p| p.id != id);
-        self.hidden_accounts.retain(|a| *a != CloudId::Rsync(id));
+        self.hidden_accounts.retain(|a| *a != CloudSectionEntry::Pair(id));
     }
 
     /// The pair whose local folder holds `folder` (the deepest one when pairs are nested).

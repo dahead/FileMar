@@ -1,8 +1,8 @@
 //! The Cloud section of the navigation pane: the sync clients' folders without the providers and accounts the
-//! user hid (`Settings.cloud`), grouped per account and sorted by name. OneDrive's organizations come grouped from
-//! the platform (an organization folder with its libraries below); an account of another client with several
-//! folders gets a row of its own when its folders share a parent folder (that row opens it), else its folders stand
-//! side by side. The account is in each row's tooltip.
+//! user hid (`Settings.cloud`), then the rsync pairs. The clients' folders are grouped per account and sorted by
+//! name. OneDrive's organizations come grouped from the platform (an organization folder with its libraries below);
+//! an account of another client with several folders gets a row of its own when its folders share a parent folder
+//! (that row opens it), else its folders stand side by side. The account is in each row's tooltip.
 
 use super::row::{PairState, Row, RowKind, Sources};
 use filemar_core::navigation::SidebarSection as Section;
@@ -11,7 +11,8 @@ use filemar_fs::path::LocalPath;
 use filemar_platform::CloudEntry;
 use std::path::Path;
 
-/// One row per rsync pair (local folder missing: dimmed; not entered yet: a click edits the pair).
+/// One row per shown rsync pair, sorted by name (local folder missing: dimmed; not entered yet: a click edits the
+/// pair).
 pub(super) fn pair_rows(settings: &Settings, sources: &Sources) -> Vec<Row> {
     let missing = &sources.net.missing_folders;
     let row = |pair: &filemar_core::cloud::SyncPair| {
@@ -26,26 +27,29 @@ pub(super) fn pair_rows(settings: &Settings, sources: &Sources) -> Vec<Row> {
         row.state.dim = pair.local.as_ref().is_some_and(|local| missing.iter().any(|m| m == local.as_path()));
         row
     };
-    settings.tools.cloud.rsync.pairs.iter().map(row).collect()
+    let mut rows: Vec<Row> =
+        settings.tools.cloud.rsync.pairs.iter().map(row).filter(|r| is_shown(r, settings)).collect();
+    rows.sort_by_cached_key(|r| r.name.to_lowercase());
+    rows
 }
 
-/// The shown cloud rows, grouped and sorted.
-pub(super) fn arrange(rows: Vec<Row>, settings: &Settings, home: Option<&Path>) -> Vec<Row> {
-    let shown = |r: &Row| r.cloud_id().is_none_or(|id| settings.tools.cloud.is_shown(&id));
+/// Whether the user left the row in the pane.
+fn is_shown(row: &Row, settings: &Settings) -> bool {
+    row.cloud_entry().is_none_or(|entry| settings.tools.cloud.is_shown(&entry))
+}
+
+/// The shown rows of the sync clients' folders, grouped and sorted.
+pub(super) fn client_rows(rows: Vec<Row>, settings: &Settings, home: Option<&Path>) -> Vec<Row> {
     // Blocks: a top row and the rows indented below it (OneDrive's organization and its libraries).
     let mut blocks: Vec<Vec<Row>> = Vec::new();
-    for row in rows.into_iter().filter(shown) {
+    for row in rows.into_iter().filter(|r| is_shown(r, settings)) {
         match blocks.last_mut() {
             Some(block) if row.indent > 0 => block.push(row),
             _ => blocks.push(vec![row]),
         }
     }
-    let blocks = group_accounts(blocks, home);
-    let mut blocks = blocks;
-    blocks.sort_by_cached_key(|b| {
-        let last = b[0].cloud_id().is_some_and(|id| id.provider().sorts_last());
-        (last, b[0].name.to_lowercase())
-    });
+    let mut blocks = group_accounts(blocks, home);
+    blocks.sort_by_cached_key(|b| b[0].name.to_lowercase());
     blocks.into_iter().flatten().collect()
 }
 

@@ -47,7 +47,8 @@ fn stock_id(place: PlaceIcon) -> SHSTOCKICONID {
         | PlaceIcon::Pictures
         | PlaceIcon::Music
         | PlaceIcon::Videos
-        | PlaceIcon::Cloud(_) => SIID_FOLDER,
+        | PlaceIcon::Cloud(_)
+        | PlaceIcon::SyncPair => SIID_FOLDER,
     }
 }
 

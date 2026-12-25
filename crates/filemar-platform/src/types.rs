@@ -369,7 +369,7 @@ pub enum LocationKind {
     Music,
     Videos,
     Folder,
-    /// A folder a sync client keeps (or an rsync pair's local folder).
+    /// A folder a sync client keeps.
     Cloud(CloudProvider),
     FixedDrive,
     RemovableDrive,
@@ -420,6 +420,8 @@ pub enum PlaceIcon {
     Music,
     Videos,
     Cloud(CloudProvider),
+    /// An rsync pair's folder on this computer.
+    SyncPair,
     FixedDrive,
     RemovableDrive,
     OpticalDrive,
@@ -449,7 +451,7 @@ impl PlaceIcon {
         })
     }
 
-    /// Folder-shaped places, which a folder color the user chose paints over (user folders, cloud roots); drives,
+    /// Folder-shaped places, which a folder color the user chose paints over (user folders, cloud roots, rsync pairs); drives,
     /// This PC and the trash always show their own icon.
     pub fn is_folder(self) -> bool {
         matches!(
@@ -462,6 +464,7 @@ impl PlaceIcon {
                 | Self::Music
                 | Self::Videos
                 | Self::Cloud(_)
+                | Self::SyncPair
         )
     }
 
@@ -473,7 +476,7 @@ impl PlaceIcon {
 
     /// The system has no icon of this place: filemar always draws its own (an rsync pair's folder).
     pub(crate) fn own_glyph(self) -> bool {
-        self == Self::Cloud(CloudProvider::Rsync)
+        self == Self::SyncPair
     }
 }
 

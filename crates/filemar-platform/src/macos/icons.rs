@@ -78,6 +78,7 @@ pub(super) fn place_icon(place: PlaceIcon, path: &Path, size: u32) -> Option<Ima
         | PlaceIcon::Music
         | PlaceIcon::Videos
         | PlaceIcon::Cloud(_)
+        | PlaceIcon::SyncPair
         | PlaceIcon::FixedDrive => item_icon(path, size),
     }
 }

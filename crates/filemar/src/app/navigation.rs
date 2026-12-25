@@ -75,7 +75,7 @@ impl NavPane {
             SideAction::Disconnect(Place::Remote(at)) => filemar_remote::hub().disconnect(&at.server),
             SideAction::Disconnect(Place::Folder(path)) => NetworkMonitor::get(wcx.cx).disconnect(path),
             SideAction::Disconnect(_) => {}
-            SideAction::HideCloud(id) => settings(wcx.cx, &|s| s.tools.cloud.set_account_hidden(&id, true)),
+            SideAction::HideCloud(entry) => settings(wcx.cx, &|s| s.tools.cloud.set_entry_hidden(&entry, true)),
             SideAction::RefreshCloud => NetworkMonitor::get(wcx.cx).check_now(),
             // A volume that is not mounted is mounted, then shown.
             SideAction::Mount(device) => super::volumes::volume_op(super::volumes::VolumeOp::Mount(device), wcx),
