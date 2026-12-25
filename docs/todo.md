@@ -106,3 +106,12 @@ showing it in the process list has to be tried on a Mac.
 
 Windows can show the system's own context menu. The counterpart on macOS would be the services and the Finder's quick
 actions. Linux has no such menu either.
+
+## 103. Image view: a media view for pictures
+
+Wished for on 2026-12-25: a view of its own for folders of pictures, a media view like the video view and the audio
+view.
+
+- So far pictures only appear in the video view, as tiles filled by their thumbnail that do nothing on a click.
+- Open: what a tile does on hover and click (videos and tracks play there), whether tiles are cropped to one shape or
+  keep the picture's own, and whether the video view goes on showing pictures.
