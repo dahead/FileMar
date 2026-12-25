@@ -3,19 +3,21 @@
 //! thumbnail is not cached yet and has to be asked for. A thumbnail's key also holds what the file was like
 //! ([`ThumbStamp`]). The subfolders of a folder that are places with an icon of their own ([`PlacesIn`]). How the
 //! icons of a list that shows other items come into view ([`IconReveal`]): those that arrive ([`Arrival`]) are
-//! held back briefly and fade in together, later ones each on their own.
+//! held back briefly and fade in together, later ones in groups; [`Entrance`] says for one paint how visible
+//! each is.
 
 use filemar_fs::listing::{FileItem, ItemMeta};
 use filemar_fs::path::{LocalPath, PathCase};
 use filemar_fs::time::Timestamp;
 use filemar_platform::PlaceIcon;
-use filemar_ui_base::anim::Anim;
+use filemar_ui_base::anim::Motion;
 use filemar_ui_base::theme::metrics;
 use gpui::RenderImage;
 use std::ffi::{OsStr, OsString};
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 filemar_fs::serial_type!(
     /// The icon cache's requests for the items of one folder a list shows: dropped when the list shows other items,
@@ -50,91 +52,320 @@ pub struct Icon {
     pub arrived: Arrival,
 }
 
-/// When an image came into the icon cache: a time of the animation clock (seconds since the process start).
+/// When a thumbnail was asked for: a time of the animation clock (seconds since the process start).
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
-pub struct Arrival(f64);
+pub struct Asked(f64);
+
+impl Asked {
+    /// Asked for at the animation clock's time `now`.
+    pub fn at(now: f64) -> Asked {
+        Asked(now)
+    }
+
+    fn after(self, delay: Duration) -> f64 {
+        self.0 + delay.as_secs_f64()
+    }
+}
+
+/// When an image came into the icon cache: a time of the animation clock (seconds since the process start).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Arrival {
+    came: f64,
+    /// When a thumbnail was asked for, as its type's icon may have stood in for it since; other images have none.
+    asked: Option<Asked>,
+}
 
 impl Arrival {
     /// An arrival at the animation clock's time `now`.
     pub fn at(now: f64) -> Arrival {
-        Arrival(now)
+        Arrival { came: now, asked: None }
+    }
+
+    /// This arrival, of the thumbnail asked for at `asked`.
+    pub fn of_thumbnail(self, asked: Asked) -> Arrival {
+        Arrival { asked: Some(asked), ..self }
+    }
+}
+
+/// What the icon cache has of a file's thumbnail.
+#[derive(Clone, Default)]
+pub enum Thumbnail {
+    Here(Icon),
+    /// It is being made.
+    Coming(Asked),
+    /// The answer that came is that there is none.
+    Refused(Arrival),
+    /// None was asked for.
+    #[default]
+    Unasked,
+}
+
+impl Thumbnail {
+    pub fn into_icon(self) -> Option<Icon> {
+        match self {
+            Thumbnail::Here(icon) => Some(icon),
+            Thumbnail::Coming(_) | Thumbnail::Refused(_) | Thumbnail::Unasked => None,
+        }
+    }
+
+    pub fn is_here(&self) -> bool {
+        matches!(self, Thumbnail::Here(_))
+    }
+}
+
+/// Why the icons of a list come into view anew.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Occasion {
+    /// The list shows other items.
+    #[default]
+    OtherItems,
+    /// Another view shows the same items, whose icons were on screen just before.
+    OtherView,
+}
+
+impl Occasion {
+    /// How long arriving icons are held back at most.
+    fn hold(self) -> Duration {
+        match self {
+            Occasion::OtherItems => metrics::ICON_GATHER,
+            Occasion::OtherView => metrics::VIEW_GATHER,
+        }
+    }
+
+    /// How long after a thumbnail was asked for something stands in for it. Where the types' icons were on screen
+    /// just before, they come back with the others.
+    fn stand_in_delay(self) -> Duration {
+        match self {
+            Occasion::OtherItems => metrics::STAND_IN_DELAY,
+            Occasion::OtherView => metrics::VIEW_GATHER,
+        }
     }
 }
 
 /// How the icons of the items a list shows come into view once it shows other items. Icons the cache already had
-/// are there at once. Those that arrive afterwards are held back until the icons in view are all there, at most
-/// [`metrics::ICON_GATHER`], and then fade in together; one that arrives later still fades in when it arrives. The
-/// drawn fallback of an icon that is not there stays away while the list gathers and fades in with the others.
-/// Times are those of the animation clock.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+/// are there at once. Those that arrive afterwards are held back until the icons in view are all there, for a limited
+/// time, and then fade in together; those that arrive later fade in in groups ([`metrics::ICON_BEAT`]). The drawn
+/// fallback of an icon that is not there stays away while the list gathers and fades in with the others. What stands
+/// in for a thumbnail waits longer ([`metrics::STAND_IN_DELAY`]), so it does not flash up before a picture that comes
+/// soon. Times are those of the animation clock.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum IconReveal {
     /// No icon of these items was painted yet.
-    #[default]
-    Unshown,
+    Unshown(Occasion),
     /// Icons that arrive after `since` are held back.
-    Gathering { since: f64 },
-    /// The icons held back since `since` fade in from `at`, later ones from their arrival.
-    Revealed { since: f64, at: f64 },
+    Gathering { occasion: Occasion, since: f64 },
+    /// The icons held back since `since` fade in from `at`, later ones from the beat after their arrival.
+    Revealed { occasion: Occasion, since: f64, at: f64 },
+}
+
+impl Default for IconReveal {
+    fn default() -> Self {
+        IconReveal::Unshown(Occasion::default())
+    }
 }
 
 impl IconReveal {
-    /// The state after a paint at `now`. `drew`: it painted icons of these items; `missed`: one of them was not
-    /// ready.
+    /// The state after a paint at `now`, whose next paint is at `next` (`now` where that is not known yet): icons held
+    /// back start to fade in there, as the first frame of a window may be shown long after it was painted. `drew`:
+    /// the paint showed icons of these items; `missed`: one of them was not ready.
     #[must_use]
-    pub fn painted(self, drew: bool, missed: bool, now: f64) -> IconReveal {
+    pub fn painted(self, drew: bool, missed: bool, now: f64, next: f64) -> IconReveal {
         match self {
-            IconReveal::Unshown if !drew => IconReveal::Unshown,
-            IconReveal::Unshown if missed => IconReveal::Gathering { since: now },
-            IconReveal::Unshown => IconReveal::Revealed { since: now, at: now },
-            IconReveal::Gathering { since } if !missed || now - since >= metrics::ICON_GATHER.as_secs_f64() => {
-                IconReveal::Revealed { since, at: now }
+            IconReveal::Unshown(_) if !drew => self,
+            IconReveal::Unshown(occasion) if missed => IconReveal::Gathering { occasion, since: now },
+            IconReveal::Unshown(occasion) => IconReveal::Revealed { occasion, since: now, at: now },
+            IconReveal::Gathering { occasion, since } if !missed || next - since >= occasion.hold().as_secs_f64() => {
+                IconReveal::Revealed { occasion, since, at: next }
             }
             IconReveal::Gathering { .. } | IconReveal::Revealed { .. } => self,
         }
     }
 
-    /// Whether the state changes or icons fade at `now` without anything arriving, so the list has to paint again.
-    pub fn in_motion(self, now: f64) -> bool {
+    /// The state for the first paint of a list whose window holds back the icons that arrived after `since`:
+    /// the list holds back the same ones, so an icon does not show in the list before it does beside it.
+    #[must_use]
+    pub fn along_with(self, since: Option<f64>) -> IconReveal {
+        match (self, since) {
+            (IconReveal::Unshown(occasion), Some(since)) => IconReveal::Gathering { occasion, since },
+            (IconReveal::Unshown(_), None) | (IconReveal::Gathering { .. } | IconReveal::Revealed { .. }, _) => self,
+        }
+    }
+
+    /// The time since when arriving icons are held back or fade in, while at `now` some still may.
+    pub fn coming_since(self, now: f64) -> Option<f64> {
         match self {
-            IconReveal::Unshown => false,
+            IconReveal::Gathering { since, .. } | IconReveal::Revealed { since, .. } if self.in_motion(now) => {
+                Some(since)
+            }
+            IconReveal::Unshown(_) | IconReveal::Gathering { .. } | IconReveal::Revealed { .. } => None,
+        }
+    }
+
+    /// Whether the state changes or icons fade at `now` without anything arriving, so what shows them has to paint
+    /// again.
+    fn in_motion(self, now: f64) -> bool {
+        match self {
+            IconReveal::Unshown(_) => false,
             IconReveal::Gathering { .. } => true,
             IconReveal::Revealed { at, .. } => Self::faded_in(at, now) < 1.0,
         }
     }
 
     /// How visible (0…1) an image that arrived at `arrived` is at `time`.
-    pub fn image(self, arrived: Arrival, time: f64) -> f32 {
+    fn image(self, arrived: Arrival, time: f64) -> f32 {
+        self.shown_since(arrived.came, self.fade_start(arrived), time)
+    }
+
+    /// How visible (0…1) at `time` is what stands in for `missing`, which is not there.
+    fn stand_in(self, missing: &Thumbnail, time: f64) -> f32 {
+        match missing {
+            Thumbnail::Coming(_) if matches!(self, IconReveal::Unshown(_)) => 0.0,
+            Thumbnail::Coming(asked) => {
+                let start = self.stand_in_from(*asked);
+                self.shown_since(start, start, time)
+            }
+            Thumbnail::Refused(answer) => {
+                let start = self.fade_start(*answer);
+                let start = answer.asked.map_or(start, |asked| start.min(self.stand_in_from(asked)));
+                self.shown_since(answer.came, start, time)
+            }
+            Thumbnail::Here(_) | Thumbnail::Unasked => match self {
+                IconReveal::Unshown(_) | IconReveal::Gathering { .. } => 0.0,
+                IconReveal::Revealed { at, .. } => Self::faded_in(at, time),
+            },
+        }
+    }
+
+    /// How visible (0…1) at `time` is what there is since `event` and fades in from `start`.
+    fn shown_since(self, event: f64, start: f64, time: f64) -> f32 {
         match self {
-            IconReveal::Unshown => 1.0,
-            IconReveal::Gathering { since } | IconReveal::Revealed { since, .. } if arrived.0 <= since => 1.0,
+            IconReveal::Unshown(_) => 1.0,
+            IconReveal::Gathering { since, .. } | IconReveal::Revealed { since, .. } if event <= since => 1.0,
             IconReveal::Gathering { .. } => 0.0,
-            IconReveal::Revealed { at, .. } => Self::faded_in(at.max(arrived.0), time),
+            IconReveal::Revealed { at, .. } => Self::faded_in(at.max(start), time),
         }
     }
 
-    /// How visible (0…1) the drawn fallback of an icon that is not there is at `time`.
-    pub fn fallback(self, time: f64) -> f32 {
+    /// When something begins to stand in for the thumbnail asked for at `asked`, if it has not come by then. The
+    /// occasion counts for the first icons only, not for those scrolled into view later. The first ones wait at least
+    /// as long after the reveal as if it had not been late: a window may be shown long after its icons were asked for.
+    fn stand_in_from(self, asked: Asked) -> f64 {
         match self {
-            IconReveal::Unshown | IconReveal::Gathering { .. } => 0.0,
-            IconReveal::Revealed { at, .. } => Self::faded_in(at, time),
+            IconReveal::Unshown(occasion) | IconReveal::Gathering { occasion, .. } => {
+                asked.after(occasion.stand_in_delay())
+            }
+            IconReveal::Revealed { occasion, at, .. } if asked.0 <= at => {
+                let left = occasion.stand_in_delay().saturating_sub(occasion.hold());
+                asked.after(occasion.stand_in_delay()).max(at + left.as_secs_f64())
+            }
+            IconReveal::Revealed { .. } => asked.after(Occasion::OtherItems.stand_in_delay()),
         }
     }
 
-    /// When an image that arrived at `arrived` began to come into view, for what it replaced; `now` for one that
-    /// is held back or did not have to come in.
-    pub fn shown_from(self, arrived: Arrival, now: f64) -> f64 {
+    /// When an image that arrived at `arrived` begins to fade in: with those held back, or at the next beat.
+    fn fade_start(self, arrived: Arrival) -> f64 {
         match self {
-            IconReveal::Revealed { since, at } if arrived.0 > since => at.max(arrived.0).min(now),
-            IconReveal::Unshown | IconReveal::Gathering { .. } | IconReveal::Revealed { .. } => now,
+            IconReveal::Unshown(_) | IconReveal::Gathering { .. } => arrived.came,
+            IconReveal::Revealed { at, .. } => {
+                let beat = metrics::ICON_BEAT.as_secs_f64();
+                at + ((arrived.came - at) / beat).ceil().max(0.0) * beat
+            }
         }
     }
 
-    /// The share (0…1) of a fade that began at `start` done at `time`.
+    /// The share (0…1) of a fade that began at `start` done at `time`. It starts and ends slowly: the decelerating
+    /// curve of things that move would show half of an image within two frames.
     fn faded_in(start: f64, time: f64) -> f32 {
-        let mut fade = Anim::new(0.0);
-        let duration = metrics::ICON_FADE.as_secs_f32();
-        fade.set(1.0, start, duration);
-        fade.get(time, duration)
+        let t = ((time - start) / metrics::ICON_FADE.as_secs_f64()).clamp(0.0, 1.0) as f32;
+        t * t * (3.0 - 2.0 * t)
+    }
+}
+
+/// How visible the icons and pictures of one paint are: as far as an [`IconReveal`] has brought them into view at the
+/// time of the paint, or wholly from the start where nothing fades (reduced motion).
+#[derive(Clone, Copy, Debug)]
+pub struct Entrance {
+    reveal: IconReveal,
+    now: f64,
+    fades: bool,
+}
+
+impl Entrance {
+    /// For a paint at the animation clock's time `now`.
+    pub fn new(reveal: IconReveal, now: f64, motion: Motion) -> Entrance {
+        Entrance { reveal, now, fades: !motion.transitions_off() }
+    }
+
+    /// How visible (0…1) an image that arrived at `arrived` is.
+    pub fn image(self, arrived: Arrival) -> f32 {
+        self.image_at(arrived, self.now)
+    }
+
+    /// How visible (0…1) what is drawn in place of `missing` is.
+    pub fn stand_in(self, missing: &Thumbnail) -> f32 {
+        self.stand_in_at(missing, self.now)
+    }
+
+    /// How visible (0…1) an image that arrived at `arrived` is where it stands in for `missing`.
+    pub fn standing_in(self, arrived: Arrival, missing: &Thumbnail) -> f32 {
+        self.standing_in_at(arrived, missing, self.now)
+    }
+
+    /// How visible (0…1) what an image that arrived at `arrived` replaces still is under it: the image `below`, or what
+    /// was drawn in its place. It goes quickly while the image is still faint: the two have different outlines, and
+    /// seen together they would look like a double exposure.
+    pub fn under(self, arrived: Arrival, below: Option<Arrival>) -> f32 {
+        /// How visible the image is when what it replaces is gone.
+        const GONE_AT: f32 = 0.4;
+        let left = 1.0 - self.image(arrived) / GONE_AT;
+        if left <= 0.0 {
+            return 0.0;
+        }
+        // As visible as it was when the image began to show.
+        let from = self.reveal.fade_start(arrived).min(self.now);
+        let missing = arrived.asked.map_or(Thumbnail::Unasked, Thumbnail::Coming);
+        let was = match below {
+            Some(below) => self.standing_in_at(below, &missing, from),
+            None => self.stand_in_at(&missing, from),
+        };
+        was * left
+    }
+
+    /// The arrival of a picture made in this paint out of an image that arrived at `arrived`: the image's own where it
+    /// would be all there by now, else this paint, so the picture's fade starts from nothing.
+    pub fn made_from(self, arrived: Arrival) -> Arrival {
+        if self.image(arrived) >= 1.0 { arrived } else { Arrival { came: self.now, ..arrived } }
+    }
+
+    /// The entrance as this paint left it. `drew`: it painted icons or pictures; `missed`: one was not ready.
+    #[must_use]
+    pub(crate) fn painted(self, drew: bool, missed: bool) -> Entrance {
+        Entrance { reveal: self.reveal.painted(drew, missed, self.now, self.now), ..self }
+    }
+
+    pub(crate) fn reveal(self) -> IconReveal {
+        self.reveal
+    }
+
+    /// Whether the next frame differs without anything arriving.
+    pub fn moves(self) -> bool {
+        self.fades && self.reveal.in_motion(self.now)
+    }
+
+    fn image_at(self, arrived: Arrival, time: f64) -> f32 {
+        if self.fades { self.reveal.image(arrived, time) } else { 1.0 }
+    }
+
+    fn stand_in_at(self, missing: &Thumbnail, time: f64) -> f32 {
+        if self.fades { self.reveal.stand_in(missing, time) } else { 1.0 }
+    }
+
+    fn standing_in_at(self, arrived: Arrival, missing: &Thumbnail, time: f64) -> f32 {
+        let there = self.image_at(arrived, time);
+        match missing {
+            Thumbnail::Unasked | Thumbnail::Here(_) => there,
+            Thumbnail::Coming(_) | Thumbnail::Refused(_) => there.min(self.stand_in_at(missing, time)),
+        }
     }
 }
 

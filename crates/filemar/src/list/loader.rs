@@ -16,6 +16,7 @@ use filemar_fs::path::{LocalPath, Place};
 use filemar_fs::server::ConnectError;
 use filemar_fs::tags::TagId;
 use filemar_fs::transfer::JobId;
+use filemar_ui_base::theme::metrics;
 use filemar_ui_base::worker::LaneJob;
 use filemar_view::columns::{SortCx, order};
 use std::cell::Cell;
@@ -186,6 +187,11 @@ impl Loader {
     /// The read counts as not responding once it stayed silent for `patience`.
     pub(crate) fn set_patience(&mut self, patience: Duration) {
         self.patience = Some(patience);
+    }
+
+    /// The read has just begun: most are over before it is worth showing that something loads.
+    pub(crate) fn is_young(&self) -> bool {
+        self.started.elapsed() < metrics::LOADING_DELAY
     }
 
     /// Nothing came for longer than the patience given: the drive does not answer (a hanging network drive).

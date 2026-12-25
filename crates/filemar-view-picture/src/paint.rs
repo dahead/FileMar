@@ -9,7 +9,7 @@ use crate::sizes::{PictureKey, PictureSize, Sizes};
 use filemar_fs::listing::Rows;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::Painter;
-use filemar_view::media_tiles::{self, Marks, Picture, Pointer};
+use filemar_view::media_tiles::{self, ItemTile, Marks, Pointer};
 use filemar_view::paint::{IconCtx, ItemState};
 use filemar_view::rows::{Frame, RowsCx};
 use filemar_view::scroll::IdleBar;
@@ -107,25 +107,22 @@ fn paint_tiles(vcx: &mut ViewMut<'_>, pt: &mut Painter, ic: &mut IconCtx, frame:
         );
         let st = ItemState::of(&*vcx.core, item, row);
         let it = *vcx.core.listing().item(item);
-        let thumbnail = look
-            .thumbnails
-            .filter(|_| is_picture(&vcx.core.listing().file_type(item)))
-            .and_then(|px| media_tiles::thumbnail(vcx, ic, item, &it, px));
+        let px = look.thumbnails.filter(|_| is_picture(&vcx.core.listing().file_type(item)));
+        let shown = ItemTile { rect: tile, item, it: &it, state: st };
         pt.clipped(tile, |pt| {
             pt.rect(tile, 0.0, media_tiles::TILE);
-            match &thumbnail {
-                None => media_tiles::plain_tile(vcx, pt, ic, tile, item, &it, st),
-                Some(icon) => {
-                    let picture = Picture { image: &icon.image, width: icon.width, height: icon.height };
-                    media_tiles::picture(pt, tile, picture, look.form.fit(), vcx.fade(item, &it));
-                    if st.hovered {
+            match px {
+                None => media_tiles::plain_tile(vcx, pt, ic, shown),
+                Some(px) => {
+                    let thumbnail = media_tiles::thumbnail(vcx, ic, item, &it, px);
+                    media_tiles::thumbnail_tile(vcx, pt, ic, shown, &thumbnail, look.form.fit());
+                    if st.hovered && thumbnail.is_here() {
                         let facts = match PictureKey::of(vcx, item).map(|key| look.sizes.of(key)) {
                             Some(PictureSize::Known(size)) => size_text(size),
                             Some(PictureSize::Unread | PictureSize::Unknown) | None => String::new(),
                         };
                         media_tiles::hover_row(pt, tile, vcx.display_name(item), &facts);
                     }
-                    media_tiles::picture_marks(vcx, pt, tile, item);
                 }
             }
             media_tiles::state_marks(pt, tile, st, ic.palette, Marks::Tinted);

@@ -308,4 +308,9 @@ impl Tab {
     pub(crate) fn is_loading(&self, cx: &App) -> bool {
         self.content.list().is_some_and(|l| l.read(cx).is_loading())
     }
+
+    /// Its folder has just begun to load, too short to show it.
+    pub(crate) fn just_began_loading(&self, cx: &App) -> bool {
+        self.content.list().is_some_and(|l| l.read(cx).just_began_loading())
+    }
 }

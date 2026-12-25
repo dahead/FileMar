@@ -20,7 +20,7 @@ use std::io;
 use std::path::Path;
 use std::sync::Arc;
 
-pub use crate::icon::{Icon, IconGeneration, ItemAt, LocalItem, PlacesIn, ThumbStamp};
+pub use crate::icon::{Icon, IconGeneration, ItemAt, LocalItem, PlacesIn, ThumbStamp, Thumbnail};
 pub use filemar_audio::player::{Audio, Failure, NowPlaying, Phase, PlayerState};
 pub use filemar_audio::{AudioError, TrackPosition, Volume};
 pub use filemar_platform::video::{
@@ -126,7 +126,9 @@ pub trait ItemIcons {
     /// which [`ItemIcons::item_icon`] reads.
     fn needs_item_icon(&self, ext: Option<&Ext>, kind: ItemKind, attrs: Attrs) -> bool;
     fn item_icon(&mut self, item: LocalItem, px: u32, generation: IconGeneration) -> Option<Icon>;
-    fn thumbnail(&mut self, item: LocalItem, stamp: ThumbStamp, px: u32, generation: IconGeneration) -> Option<Icon>;
+    fn thumbnail(&mut self, item: LocalItem, stamp: ThumbStamp, px: u32, generation: IconGeneration) -> Thumbnail;
+    /// The time since when the window being drawn holds back the icons that arrive, while they still come into view.
+    fn coming_since(&self) -> Option<f64>;
     /// The view of `generation` shows files' thumbnails at `px`, told by a paint that asks for none there (only
     /// folders in view): the size thumbnails made ahead are made at.
     fn shows_thumbnails_at(&mut self, px: u32, generation: IconGeneration);

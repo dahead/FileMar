@@ -6,6 +6,7 @@
 
 use super::content::NamedRef;
 use super::list_core::ListCore;
+use crate::icon::Entrance;
 use crate::icon::IconGeneration;
 use crate::view_host::ItemIcons;
 use filemar_core::settings::SortOrder;
@@ -48,15 +49,22 @@ impl ListCore {
         self.content.icon_generation(icons)
     }
 
-    /// The view painted at the animation clock's time `now`: the icons held back come into view once those in
-    /// view are all there. `drew`: it painted icons of the shown items; `missed`: one of them was not ready.
-    pub fn icons_painted(&mut self, drew: bool, missed: bool, now: f64) {
-        self.content.icons_painted(drew, missed, now);
+    /// The view painted with `entrance`: the icons held back come into view once those in view are all there. `drew`:
+    /// it painted icons or pictures of the shown items; `missed`: one of them was not ready. Returns whether the next
+    /// frame differs without anything arriving.
+    pub fn icons_painted(&mut self, entrance: Entrance, drew: bool, missed: bool) -> bool {
+        self.content.icons_painted(entrance, drew, missed);
+        entrance.painted(drew, missed).moves()
     }
 
     /// Other items are shown from now on (navigation, a read from scratch, a search).
     pub fn new_load(&mut self) {
         self.content.new_load();
+    }
+
+    /// Another view shows the items from now on.
+    pub fn new_view(&mut self) {
+        self.content.new_view();
     }
 
     /// The folder is read again: what the views scanned of it is scanned again.

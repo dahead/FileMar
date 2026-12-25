@@ -20,6 +20,7 @@ use filemar_ui_base::color::RgbaExt as _;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::Painter;
 use filemar_view::file_age::FileAge;
+use filemar_view::icon::Entrance;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use gpui::App;
 use gpui::{Bounds, Corners, Pixels, RenderImage, Window, px, size};
@@ -164,7 +165,11 @@ impl Plat {
         if look.theme.open_sky() {
             self.paint.follow_sky(vcx, light, now);
         }
-        moving |= self.exhibits.thumbnails(vcx, &draws, self.prefs.thumbnails, cx);
+        let entrance = Entrance::new(vcx.core.content().icon_reveal(), now, self.prefs.motion);
+        let entrance = self.prefs.thumbnails.shown().then_some(entrance);
+        if let Some(entrance) = entrance {
+            moving |= self.exhibits.thumbnails(vcx, &draws, entrance, cx);
+        }
         let thumbs = std::mem::take(&mut self.exhibits.thumbs);
         let mut openings = std::mem::take(&mut self.paint.opening_draws);
         let mut platforms = std::mem::take(&mut self.paint.platform_draws);
@@ -172,6 +177,7 @@ impl Plat {
         stage!(self).platform_draws(&vcx.read(), &mut platforms);
         let feet = stage!(self).feet_shown(&vcx.read());
         let scene = Scene {
+            entrance,
             level: &self.course.level,
             theme: look.theme.lit(light),
             tiles: &look.tiles,

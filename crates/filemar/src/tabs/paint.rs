@@ -5,6 +5,7 @@
 use super::group::Group;
 use super::{Half, Tab, TabKind};
 use crate::glyphs::{self, Glyph};
+use crate::icons::BarIcon;
 use filemar_core::folder_colors::Rgb;
 use filemar_core::settings::Settings;
 use filemar_ui_base::color::RgbExt;
@@ -130,13 +131,13 @@ pub(crate) enum TabIcon {
     Shell,
     /// A line icon instead of a folder icon: the jobs view, a saved search, a compare result.
     Glyph(crate::ops::look::Icon),
-    /// The folder's icon from the icon cache (`None`: not ready, the drawn folder glyph stands in).
-    Folder(Option<crate::icons::Icon>),
+    /// The folder's icon from the icon cache; the drawn folder glyph stands in until it is there.
+    Folder(BarIcon),
 }
 
 impl TabIcon {
     /// The icon `tab` shows: loading, shell and line icon go first; `folder` gives the cached folder icon.
-    pub(crate) fn of(tab: &Tab, loading: bool, folder: impl FnOnce() -> Option<crate::icons::Icon>) -> TabIcon {
+    pub(crate) fn of(tab: &Tab, loading: bool, folder: impl FnOnce() -> BarIcon) -> TabIcon {
         if loading {
             return TabIcon::Loading;
         }
@@ -162,7 +163,7 @@ fn with_alpha(c: Rgba, a: f32) -> Rgba {
 
 /// The tab's background, icon and title in a `w`×`h` box; the close button is added by the caller as the last
 /// child (it sits at the right end).
-pub(crate) fn tab(tab: &Tab, look: &TabLook, w: f32, h: f32, p: &Palette, settings: &Settings) -> Div {
+pub(crate) fn tab(tab: &Tab, look: TabLook, w: f32, h: f32, p: &Palette, settings: &Settings) -> Div {
     let folder = folder_color(tab, settings).map(RgbExt::to_rgba);
     // Inactive tabs are tinted in their group's color, else in their folder's color.
     let tint = match (look.group, folder) {
@@ -202,16 +203,13 @@ pub(crate) fn tab(tab: &Tab, look: &TabLook, w: f32, h: f32, p: &Palette, settin
     } else {
         p.surface(Part::Tab, State::Rest).ink_or(p.text_secondary)
     };
-    let icon = match &look.icon {
+    let icon = match look.icon {
         TabIcon::Loading => glyphs::glyph(Glyph::Refresh, m::ICON_SMALL, line_color).into_any_element(),
         TabIcon::Shell => prompt_icon(line_color).into_any_element(),
         TabIcon::Glyph(glyph) => glyph.element(m::ICON_SMALL, line_color).into_any_element(),
-        TabIcon::Folder(Some(icon)) => {
-            gpui::img(icon.image.clone()).flex_none().size(px(m::ICON_SMALL)).into_any_element()
-        }
-        TabIcon::Folder(None) => {
+        TabIcon::Folder(icon) => icon.element(m::ICON_SMALL, || {
             glyphs::folder(m::ICON_SMALL, folder.unwrap_or_else(glyphs::folder_color)).into_any_element()
-        }
+        }),
     };
     let content = div()
         .absolute()

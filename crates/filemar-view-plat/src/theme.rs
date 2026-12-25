@@ -25,7 +25,9 @@ pub(crate) const CRITTER_SCALE: f32 = 1.5;
 pub(crate) const STACK_OFFSET: f32 = 2.0;
 /// Paintings: the thumbnail size asked of the icon cache (pixels), and how many arriving ones are shrunk per frame.
 pub(crate) const THUMB_PX: u32 = 64;
-pub(crate) const THUMBS_PER_FRAME: usize = 6;
+pub(crate) const THUMBS_PER_FRAME: usize = 48;
+/// The canvas of a painting whose picture is still to come (0xAARRGGBB).
+pub(crate) const DARK_CANVAS: u32 = 0xFF2A2723;
 /// A fanned-out stack gathers again once the character is this many slots away from its files.
 pub(crate) const GATHER_SLOTS: f32 = 1.0;
 /// Type-ahead: letters typed within this many seconds of the last one continue the name.

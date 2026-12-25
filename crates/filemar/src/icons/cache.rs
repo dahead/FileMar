@@ -3,15 +3,16 @@
 //! lists and windows to notify when results arrive.
 
 use super::ahead::{AheadFile, AheadRuns, ShownFiles};
-use super::images::{Found, Icon, Images};
-use super::key::{CacheKey, KeyKind};
+use super::bars::BarReveal;
+use super::images::{Found, Icon, Images, OtherSize};
+use super::key::{CacheKey, KeyKind, SizedImage};
 use super::pool::Pool;
 use super::worker::{self, AheadProgress, Job, Output, Request, Scope};
 use filemar_core::folder_colors::Rgb;
 use filemar_fs::listing::FileType;
 use filemar_platform::PlaceIcon;
 use filemar_ui_base::anim;
-use filemar_view::icon::{Arrival, IconGeneration, ItemAt, LocalItem, ThumbStamp};
+use filemar_view::icon::{Arrival, Asked, IconGeneration, ItemAt, LocalItem, ThumbStamp, Thumbnail};
 use futures::StreamExt as _;
 use gpui::{App, EntityId, Global, Window};
 use std::collections::HashMap;
@@ -30,6 +31,10 @@ pub(crate) struct Icons {
     waiting: Vec<EntityId>,
     /// Windows (tab and navigation pane icons) waiting the same way.
     waiting_windows: Vec<EntityId>,
+    /// How the icons of each window's bars come into view, by the window's root.
+    pub(super) bars: HashMap<EntityId, BarReveal>,
+    /// The root of the window drawn last.
+    pub(super) drawn: Option<EntityId>,
     /// A lookup since [`Icons::take_missed`] found nothing ready.
     missed: bool,
     /// The shown folders whose thumbnails are made ahead.
@@ -72,6 +77,8 @@ impl Icons {
             names_received: 0,
             waiting: Vec::new(),
             waiting_windows: Vec::new(),
+            bars: HashMap::new(),
+            drawn: None,
             missed: false,
             ahead: AheadRuns::default(),
         }
@@ -157,6 +164,19 @@ impl Icons {
         std::mem::take(&mut self.missed)
     }
 
+    /// What `find` looks up, and whether it was not ready; what the caller missed before stays noted.
+    pub(super) fn look_up(&mut self, find: impl FnOnce(&mut Icons) -> Option<Icon>) -> (Option<Icon>, bool) {
+        let before = self.take_missed();
+        let icon = find(self);
+        (icon, std::mem::replace(&mut self.missed, before))
+    }
+
+    /// Window `window` is gone.
+    pub(crate) fn window_closed(&mut self, window: EntityId) {
+        self.bars.remove(&window);
+        self.waiting_windows.retain(|&waiting| waiting != window);
+    }
+
     pub(crate) fn wait(&mut self, list: EntityId) {
         if !self.waiting.contains(&list) {
             self.waiting.push(list);
@@ -176,19 +196,19 @@ impl Icons {
     }
 
     pub(crate) fn type_icon(&mut self, ty: &FileType, px: u32) -> Option<Icon> {
-        let key = CacheKey::new(KeyKind::Type, |h| (ty, px).hash(h));
-        self.lookup(key, Scope::Session, || Job::Type { ty: ty.clone(), px })
+        let key = CacheKey::new(KeyKind::Type, |h| ty.hash(h));
+        self.lookup(SizedImage::new(key, px), Scope::Session, || Job::Type { ty: ty.clone(), px })
     }
 
     pub(crate) fn item_icon(&mut self, item: LocalItem, px: u32, generation: IconGeneration) -> Option<Icon> {
-        let key = CacheKey::new(KeyKind::Item, |h| (item.at(), px).hash(h));
-        self.lookup(key, Scope::Folder(generation), || Job::Item { path: item.path(), px })
+        let key = CacheKey::new(KeyKind::Item, |h| item.at().hash(h));
+        self.lookup(SizedImage::new(key, px), Scope::Folder(generation), || Job::Item { path: item.path(), px })
     }
 
     /// The icon of a custom command's program (valid everywhere, like type icons).
     pub(crate) fn program_icon(&mut self, program: &str, px: u32) -> Option<Icon> {
-        let key = CacheKey::new(KeyKind::Program, |h| (program, px).hash(h));
-        self.lookup(key, Scope::Session, || Job::Program { program: program.to_owned(), px })
+        let key = CacheKey::new(KeyKind::Program, |h| program.hash(h));
+        self.lookup(SizedImage::new(key, px), Scope::Session, || Job::Program { program: program.to_owned(), px })
     }
 
     /// The thumbnail of a file as it is now: `stamp` is its modification time and size, so a file that was
@@ -199,10 +219,19 @@ impl Icons {
         stamp: ThumbStamp,
         px: u32,
         generation: IconGeneration,
-    ) -> Option<Icon> {
+    ) -> Thumbnail {
         self.ahead.asked(generation, px);
-        let key = CacheKey::new(KeyKind::Thumb, |h| (item.at(), stamp, px).hash(h));
-        self.lookup(key, Scope::Folder(generation), || Job::Thumb { path: item.path(), px })
+        let key = CacheKey::new(KeyKind::Thumb, |h| (item.at(), stamp).hash(h));
+        let of = SizedImage::new(key, px);
+        match self.find(of, Scope::Folder(generation), || Job::Thumb { path: item.path(), px }) {
+            Found::Ready(icon) => Thumbnail::Here(icon),
+            Found::Missing(answered) => Thumbnail::Refused(answered),
+            Found::Waiting(asked, known) | Found::Asked(asked, known) => match known {
+                OtherSize::Shown(icon) => Thumbnail::Here(icon),
+                OtherSize::Refused(answered) => Thumbnail::Refused(answered),
+                OtherSize::Unknown => Thumbnail::Coming(asked),
+            },
+        }
     }
 
     /// The view of `generation` shows files' thumbnails at `px`, though it asked for none there (only folders in
@@ -213,17 +242,21 @@ impl Icons {
 
     /// The folder icon painted in `color` (folder colors).
     pub(crate) fn folder_icon(&mut self, color: Rgb, px: u32) -> Option<Icon> {
-        let key = CacheKey::new(KeyKind::Folder, |h| (color, px).hash(h));
-        self.lookup(key, Scope::Session, || Job::Folder { color, px })
+        let key = CacheKey::new(KeyKind::Folder, |h| color.hash(h));
+        self.lookup(SizedImage::new(key, px), Scope::Session, || Job::Folder { color, px })
     }
 
     /// The icon of a place (drive, user folder, This PC, …); valid for the whole session like type icons. `path`
     /// only counts where the platform's icon depends on it ([`PlaceIcon::per_path`]).
     pub(crate) fn place_icon(&mut self, place: PlaceIcon, at: ItemAt, px: u32) -> Option<Icon> {
         let at = place.per_path().then_some(at);
-        let key = CacheKey::new(KeyKind::Place, |h| (place, at, px).hash(h));
+        let key = CacheKey::new(KeyKind::Place, |h| (place, at).hash(h));
         // The platform reads the path only where the icon depends on it.
-        self.lookup(key, Scope::Session, || Job::Place { place, path: at.map(|at| at.path()).unwrap_or_default(), px })
+        self.lookup(SizedImage::new(key, px), Scope::Session, || Job::Place {
+            place,
+            path: at.map(|at| at.path()).unwrap_or_default(),
+            px,
+        })
     }
 
     /// The icon of a folder shown by its path if it is ready – without asking for it: the icon of `place` (as
@@ -238,12 +271,12 @@ impl Icons {
         let key = match (place, color) {
             (Some(place), _) => {
                 let at = place.per_path().then(|| ItemAt::of(path));
-                CacheKey::new(KeyKind::Place, |h| (place, at, px).hash(h))
+                CacheKey::new(KeyKind::Place, |h| (place, at).hash(h))
             }
-            (None, Some(color)) => CacheKey::new(KeyKind::Folder, |h| (color, px).hash(h)),
-            (None, None) => CacheKey::new(KeyKind::Type, |h| (&FileType::Folder, px).hash(h)),
+            (None, Some(color)) => CacheKey::new(KeyKind::Folder, |h| color.hash(h)),
+            (None, None) => CacheKey::new(KeyKind::Type, |h| FileType::Folder.hash(h)),
         };
-        self.images.ready(key)
+        self.images.ready(SizedImage::new(key, px))
     }
 
     /// Display name of a file type ("Text Document"); `None` while loading or if the system has none.
@@ -260,19 +293,26 @@ impl Icons {
         }
     }
 
-    fn lookup(&mut self, key: CacheKey, scope: Scope, job: impl FnOnce() -> Job) -> Option<Icon> {
-        match self.images.lookup(key, scope) {
+    /// The image `of`; until it is there, the same at another size, if there is one.
+    fn lookup(&mut self, of: SizedImage, scope: Scope, job: impl FnOnce() -> Job) -> Option<Icon> {
+        match self.find(of, scope, job) {
             Found::Ready(icon) => Some(icon),
-            Found::Waiting => {
+            Found::Waiting(_, known) | Found::Asked(_, known) => known.into_icon(),
+            Found::Missing(_) => None,
+        }
+    }
+
+    /// Finds the image `of`, asked of the workers with `job` when it is not known.
+    fn find(&mut self, of: SizedImage, scope: Scope, job: impl FnOnce() -> Job) -> Found {
+        let found = self.images.lookup(of, scope, Asked::at(anim::now()));
+        match &found {
+            Found::Ready(_) | Found::Missing(_) => {}
+            Found::Waiting(..) => self.missed = true,
+            Found::Asked(..) => {
                 self.missed = true;
-                None
-            }
-            Found::Missing => None,
-            Found::Asked => {
-                self.missed = true;
-                self.pool.push(Request { key, job: job(), scope });
-                None
+                self.pool.push(Request { key: of.key(), job: job(), scope });
             }
         }
+        found
     }
 }

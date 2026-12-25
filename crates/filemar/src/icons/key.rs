@@ -1,7 +1,7 @@
 //! Cache keys: 64-bit hashes with the kind of entry packed into their low 4 bits, so per-folder entries and
 //! thumbnails can be told apart without a lookup.
 
-use std::hash::{DefaultHasher, Hasher};
+use std::hash::{DefaultHasher, Hash as _, Hasher};
 
 /// What a cache entry is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,6 +47,13 @@ impl CacheKey {
         CacheKey((h.finish() & !0xF) | kind.bits())
     }
 
+    /// The key of the image of `self` made at `px` pixels.
+    fn at(self, px: u32) -> CacheKey {
+        let mut h = DefaultHasher::new();
+        (self, px).hash(&mut h);
+        CacheKey((h.finish() & !0xF) | (self.0 & 0xF))
+    }
+
     fn is(self, kind: KeyKind) -> bool {
         self.0 & 0xF == kind.bits()
     }
@@ -58,5 +65,43 @@ impl CacheKey {
 
     pub(super) fn is_thumbnail(self) -> bool {
         self.is(KeyKind::Thumb)
+    }
+}
+
+/// An image the cache makes: what it shows (its key without a size) and the size in pixels it is asked at.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct SizedImage {
+    pub(super) subject: CacheKey,
+    px: u32,
+}
+
+impl SizedImage {
+    pub(super) fn new(subject: CacheKey, px: u32) -> SizedImage {
+        SizedImage { subject, px }
+    }
+
+    pub(super) fn key(self) -> CacheKey {
+        self.subject.at(self.px)
+    }
+
+    /// The one of `sizes` that suits this size best: the smallest larger one, else the largest.
+    pub(super) fn nearest(self, sizes: &[SizedImage]) -> Option<SizedImage> {
+        let larger = sizes.iter().filter(|size| size.px >= self.px).min_by_key(|size| size.px);
+        larger.or_else(|| sizes.iter().max_by_key(|size| size.px)).copied()
+    }
+
+    /// How much this image is enlarged to stand in for `other`, the same at another size; `None` where it would show
+    /// as a blur.
+    pub(super) fn scale_to(self, other: SizedImage) -> Option<f32> {
+        /// An image enlarged further than this looks blurred.
+        const MOST: f32 = 2.0;
+        let scale = other.px as f32 / self.px.max(1) as f32;
+        (scale <= MOST).then_some(scale)
+    }
+
+    /// Whether an image `longer` pixels on its longer side fills the size it was asked at (a small picture is not
+    /// enlarged to it).
+    pub(super) fn is_filled_by(self, longer: u32) -> bool {
+        longer >= self.px
     }
 }

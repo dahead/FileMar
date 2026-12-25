@@ -17,7 +17,8 @@ use crate::theme as ts;
 use filemar_fs::listing::{Row, row_of};
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::Painter;
-use filemar_view::media_tiles::{self, ButtonSign, Marks, Picture, PictureFit, Pointer, TileShape};
+use filemar_view::icon::Thumbnail;
+use filemar_view::media_tiles::{self, ButtonSign, ItemTile, Marks, Picture, PictureFit, Pointer, TileShape};
 use filemar_view::paint::{IconCtx, ItemState};
 use filemar_view::rows::{Frame, RowsCx};
 use filemar_view::scroll::IdleBar;
@@ -142,32 +143,36 @@ fn paint_tiles(
         );
         let st = ItemState::of(&*vcx.core, item, row);
         let it = *vcx.core.listing().item(item);
-        let thumbnail = match Tile::of(&vcx.core.listing().file_type(item)) {
-            Tile::Video | Tile::Picture if thumbnails => media_tiles::thumbnail(vcx, ic, item, &it, ts::THUMB_PX),
-            Tile::Video | Tile::Picture | Tile::Plain => None,
+        let pictured = match Tile::of(&vcx.core.listing().file_type(item)) {
+            Tile::Video | Tile::Picture => thumbnails,
+            Tile::Plain => false,
         };
+        let thumbnail =
+            if pictured { media_tiles::thumbnail(vcx, ic, item, &it, ts::THUMB_PX) } else { Thumbnail::Unasked };
+        let shown = ItemTile { rect: tile, item, it: &it, state: st };
         let playback = playback.filter(|playback| playback.item == item);
         let (look, fraction) = if st.hovered { hovered.look(tile, pointer) } else { (Look::default(), 0.0) };
         // The still under the pointer, else the thumbnail. The running video's tile shows no still, a paused
         // one's none under its button: there its frame stays, as it does right after the click that paused it.
         let previews = playback.is_none_or(|playback| playback.paused() && !media_tiles::button_hit(tile, pointer));
         let still = look.still.filter(|_| previews);
-        let below = match (still, &thumbnail) {
-            (Some((image, size)), _) => Some(Picture { image, width: size.width(), height: size.height() }),
-            (None, Some(icon)) => Some(Picture { image: &icon.image, width: icon.width, height: icon.height }),
-            (None, None) => None,
-        };
         // The playing video's frame goes over it, and hides it once it has faded in; a still takes its place.
         let played = playback.and_then(|playback| playback.shown).filter(|_| still.is_none());
-        let below = below.filter(|_| !played.is_some_and(|shown| shown.opaque));
+        let hidden = played.is_some_and(|played| played.opaque);
         pt.clipped(tile, |pt| {
             pt.rect(tile, 0.0, media_tiles::TILE);
-            if below.is_none() && played.is_none() {
-                media_tiles::plain_tile(vcx, pt, ic, tile, item, &it, st);
-            } else {
-                if let Some(picture) = below {
-                    media_tiles::picture(pt, tile, picture, PictureFit::Cover, vcx.fade(item, &it));
+            match still {
+                Some((image, size)) => {
+                    let still = Picture { image, width: size.width(), height: size.height() };
+                    media_tiles::picture(pt, tile, still, PictureFit::Cover, vcx.fade(item, &it));
                 }
+                None if hidden => {}
+                None if pictured => {
+                    media_tiles::thumbnail_tile(vcx, pt, ic, shown, &thumbnail, PictureFit::Cover);
+                }
+                None => media_tiles::plain_tile(vcx, pt, ic, shown),
+            }
+            if still.is_some() || played.is_some() || thumbnail.is_here() {
                 if let Some(shown) = played {
                     let (width, height) = (shown.size.width(), shown.size.height());
                     let frame = Picture { image: &shown.image, width, height };
@@ -188,7 +193,10 @@ fn paint_tiles(
                 if let Some(progress) = progress {
                     media_tiles::progress_line(pt, tile, progress);
                 }
-                media_tiles::picture_marks(vcx, pt, tile, item);
+                // The thumbnail's tile has them already, unless something went over it.
+                if still.is_some() || played.is_some() {
+                    media_tiles::picture_marks(vcx, pt, tile, item);
+                }
             }
             // The button, only in the tile of the video in the player: the pause sign while the pointer is over
             // the running video, the play sign of a paused one also without the pointer.

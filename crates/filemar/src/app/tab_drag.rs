@@ -8,6 +8,7 @@ use super::part::{OwnTabs, WinCx, WindowRequest};
 use super::window_ops::TabMoves;
 use super::workspace;
 use crate::app_state::settings_store::SettingsStore;
+use crate::icons::BarIcon;
 use crate::tabs::bar::Landing;
 use crate::tabs::drag::DragEnd;
 use crate::tabs::geometry::Kind;
@@ -167,8 +168,8 @@ pub(super) fn ghost(tabs: &Tabs, p: &'static Palette, window: &Window, cx: &App)
                 let place = super::sidebar::place_icon(tab.place(), color, cx);
                 let path = tab.place().to_path();
                 let icon = paint::TabIcon::of(tab, false, || {
-                    cx.try_global::<crate::icons::Icons>()
-                        .and_then(|icons| icons.ready_path_icon(place, &path, color, px))
+                    let icons = cx.try_global::<crate::icons::Icons>();
+                    BarIcon::at_once(icons.and_then(|icons| icons.ready_path_icon(place, &path, color, px)))
                 });
                 let active = i == tabs.strip().active();
                 let look = paint::TabLook {
@@ -180,7 +181,7 @@ pub(super) fn ghost(tabs: &Tabs, p: &'static Palette, window: &Window, cx: &App)
                     title: tab.title(cx).into_owned().into(),
                     end: 0.0,
                 };
-                paint::tab(&tabs.strip().tabs()[i], &look, g.w, height, p, settings)
+                paint::tab(&tabs.strip().tabs()[i], look, g.w, height, p, settings)
             }
         };
         right = right.max(g.x + g.w);

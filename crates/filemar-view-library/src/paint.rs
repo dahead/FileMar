@@ -19,8 +19,10 @@ use filemar_ui_base::color::RgbaExt as _;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
 use filemar_ui_base::theme::mix;
+use filemar_view::media_tiles::{self, Picture, PictureFit};
+use filemar_view::paint::IconCtx;
 use filemar_view::view_cx::{ViewMut, ViewRead};
-use filemar_view::view_host::{IconGeneration, ItemIcons, LocalItem, ThumbStamp, with_icons};
+use filemar_view::view_host::{IconGeneration, LocalItem, ThumbStamp, Thumbnail, with_icons};
 use gpui::App;
 use gpui::{Bounds, Hitbox, Pixels, Rgba, Window};
 
@@ -74,18 +76,16 @@ impl Library {
         self.hover.set(hovered, tip);
         let thumbs = vcx.host().prefs(cx).thumbnails.shown() && self.local(&vcx.read());
         let scale = window.scale_factor();
-        let list = vcx.core.list_id();
         with_icons(vcx.host(), cx, |icons, cx| {
             vcx.core.icon_generation(icons);
+            icons.drop_evicted(window, cx);
             let mut pt = Painter::new(window, cx);
+            let mut ic = IconCtx::new(icons, scale, thumbs, vcx.core, &pt);
             pt.clipped(whole, |pt| {
                 self.paint_library_case(&vcx.read(), pt, &colors);
-                let icons = thumbs.then_some(&mut *icons);
-                self.paint_library_volumes(&vcx.read(), pt, &colors, icons, scale);
+                self.paint_library_volumes(&vcx.read(), pt, &colors, &mut ic);
             });
-            if icons.take_missed() {
-                icons.wait(list);
-            }
+            filemar_view::paint::icons_painted(vcx.core, &mut pt, &mut ic);
         });
         if self.tip_spot(&vcx.read()).map(|t| t.spot) != old_tip {
             vcx.notify(); // the tooltip target moved (render places it)
@@ -140,14 +140,7 @@ impl Library {
     }
 
     /// The plates, volumes and end pieces of the last layout with their states.
-    fn paint_library_volumes(
-        &self,
-        vcx: &ViewRead<'_>,
-        pt: &mut Painter,
-        colors: &LibraryColors,
-        mut icons: Option<&mut (dyn ItemIcons + 'static)>,
-        scale: f32,
-    ) {
+    fn paint_library_volumes(&self, vcx: &ViewRead<'_>, pt: &mut Painter, colors: &LibraryColors, ic: &mut IconCtx) {
         // The books selected on the shelf painted now (looked up once per shelf, not per book).
         let mut deep: Option<(SubShelf, Option<&std::collections::HashMap<std::ffi::OsString, _>>)> = None;
         for hit in self.map.hits() {
@@ -161,8 +154,7 @@ impl Library {
                 }
                 Spot::Book(..) => {
                     let Some(piece) = self.piece(vcx, hit) else { continue };
-                    let icons = icons.as_deref_mut().zip(vcx.core.content().icon_id());
-                    paint_volume(pt, colors, r, &piece, icons, scale);
+                    paint_volume(pt, colors, r, &piece, ic, vcx.core.content().icon_id());
                 }
             }
             let selected = match (hit.spot, self.item(vcx, hit.spot)) {
@@ -264,8 +256,8 @@ fn paint_volume(
     colors: &LibraryColors,
     r: Rect,
     piece: &Piece,
-    icons: Option<(&mut (dyn ItemIcons + 'static), IconGeneration)>,
-    scale: f32,
+    ic: &mut IconCtx,
+    generation: Option<IconGeneration>,
 ) {
     let shade = shade_of(piece.name);
     let fade = |c: Rgba| if piece.fade < 1.0 { faded(c, piece.fade) } else { c };
@@ -294,25 +286,23 @@ fn paint_volume(
         Volume::Ebook => {
             let fill = fade(colors.book(FileClass::Document, shade));
             pt.rect(r, ts::RADIUS, fill);
-            let px = (r.height() * scale).round() as u32;
-            let cover = icons.zip(piece.cover.as_ref()).and_then(|((icons, generation), cover)| {
-                icons.thumbnail(LocalItem::In(&cover.folder, cover.name), cover.stamp, px, generation)
+            let px = (r.height() * ic.scale).round() as u32;
+            let wanted = piece.cover.as_ref().filter(|_| ic.thumbnails).zip(generation);
+            let cover = wanted.map(|(cover, generation)| {
+                ic.icons.thumbnail(LocalItem::In(&cover.folder, cover.name), cover.stamp, px, generation)
             });
-            match cover {
-                Some(icon) => {
-                    let (w, h) = (icon.width as f32, icon.height as f32);
-                    let fit = (r.width() / w).min(r.height() / h);
-                    pt.image(Rect::from_center_size(r.center(), v2(w * fit, h * fit)), &icon.image);
-                }
-                None => {
-                    let text = fill.text_on();
-                    let stem = piece.ext.map_or(piece.name, |_| Ext::split(piece.name).0);
-                    let (line, _) = pt.name_line_in(stem, Size::Small, text, r.width() - ts::TEXT_PAD);
-                    pt.line(&line, r.left() + ts::TEXT_PAD / 2.0, r.top() + r.height() * ts::COVER_TITLE, Size::Small);
-                    let ext = piece.ext.map_or("", Ext::as_str);
-                    let at = v2(r.center().x, r.bottom() - r.height() * ts::COVER_TITLE / 2.0);
-                    pt.text(at, Align::Center, ext, Size::Small, text);
-                }
+            // The title printed on a book without a cover: held back while the cover may still come at once.
+            let title = match &cover {
+                Some(Thumbnail::Here(icon)) => ic.under(icon.arrived),
+                Some(missing) => ic.stand_in(missing),
+                None => 1.0,
+            };
+            if title > 0.0 {
+                pt.faded(title, |pt| paint_title(pt, r, piece, fill.text_on()));
+            }
+            if let Some(Thumbnail::Here(icon)) = &cover {
+                let visible = ic.arriving(icon.arrived) * piece.fade;
+                media_tiles::picture(pt, r, Picture::of(icon), PictureFit::Whole, visible);
             }
         }
         Volume::Box => {
@@ -327,4 +317,14 @@ fn paint_volume(
             pt.line(&line, card.left() + ts::CARD_INSET / 2.0, card.center().y, Size::Small);
         }
     }
+}
+
+/// Prints the title of an e-book without a cover onto it, its extension at the foot.
+fn paint_title(pt: &mut Painter, r: Rect, piece: &Piece, text: Rgba) {
+    let stem = piece.ext.map_or(piece.name, |_| Ext::split(piece.name).0);
+    let (line, _) = pt.name_line_in(stem, Size::Small, text, r.width() - ts::TEXT_PAD);
+    pt.line(&line, r.left() + ts::TEXT_PAD / 2.0, r.top() + r.height() * ts::COVER_TITLE, Size::Small);
+    let ext = piece.ext.map_or("", Ext::as_str);
+    let at = v2(r.center().x, r.bottom() - r.height() * ts::COVER_TITLE / 2.0);
+    pt.text(at, Align::Center, ext, Size::Small, text);
 }

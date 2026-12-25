@@ -107,6 +107,11 @@ impl Browsing {
         self.loader.is_some()
     }
 
+    /// A read of the folder runs that has just begun.
+    pub(in crate::list) fn just_began(&self) -> bool {
+        self.loader.as_ref().is_some_and(Loader::is_young)
+    }
+
     /// The running read keeps the current items on screen until it is complete.
     pub(in crate::list) fn is_reloading(&self) -> bool {
         self.reloading

@@ -14,6 +14,7 @@
 //! a folder's are is [`Icons::ahead_progress`].
 
 mod ahead;
+mod bars;
 mod cache;
 mod evicted;
 mod images;
@@ -23,6 +24,7 @@ mod pool;
 mod worker;
 
 pub(crate) use ahead::{AheadFile, ShownFiles};
+pub(crate) use bars::{BarIcon, bar_icon, begin_frame};
 pub(crate) use cache::Icons;
 pub(crate) use filemar_view::icon::{ItemAt, LocalItem};
 pub(crate) use images::Icon;

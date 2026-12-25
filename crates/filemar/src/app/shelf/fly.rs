@@ -180,7 +180,7 @@ fn type_icon(item: &Item, size: f32, window: &Window, cx: &mut Context<Root>) ->
     let weak = cx.weak_entity();
     gpui::BorrowAppContext::update_global::<crate::icons::Icons, _>(cx, |icons, _| {
         let icon = icons.type_icon(&ty, px_size);
-        if icon.is_none() {
+        if icons.take_missed() {
             icons.wait_window(weak.entity_id());
         }
         icon

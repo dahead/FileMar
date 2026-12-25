@@ -126,7 +126,7 @@ pub(crate) fn thumbnails(
     let stamps = stamps(files, cx);
     with_icons(host, cx, |icons, _| {
         let thumbnail = |(path, stamp): (&&LocalPath, Option<ThumbStamp>)| {
-            icons.thumbnail(LocalItem::At(path), stamp?, pixels, viewer.generation)
+            icons.thumbnail(LocalItem::At(path), stamp?, pixels, viewer.generation).into_icon()
         };
         let found = files.iter().zip(stamps).map(thumbnail).collect();
         if icons.take_missed() {

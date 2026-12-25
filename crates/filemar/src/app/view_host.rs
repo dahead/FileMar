@@ -21,7 +21,7 @@ use filemar_fs::transfer::TrashRoom;
 use filemar_platform::{Location, PlaceIcon};
 use filemar_view::columns::ColumnRegistry;
 use filemar_view::view_cmd::WindowCmd;
-use filemar_view::view_host::{CutMarks, IconGeneration, ItemIcons, PlacesIn, ThumbStamp, ViewHost};
+use filemar_view::view_host::{CutMarks, IconGeneration, ItemIcons, PlacesIn, ThumbStamp, Thumbnail, ViewHost};
 use filemar_view::view_prefs::ViewPrefs;
 use gpui::{App, BorrowAppContext as _, EntityId, Window};
 use std::io;
@@ -155,8 +155,12 @@ impl ItemIcons for Icons {
         Icons::item_icon(self, item, px, generation)
     }
 
-    fn thumbnail(&mut self, item: LocalItem, stamp: ThumbStamp, px: u32, generation: IconGeneration) -> Option<Icon> {
+    fn thumbnail(&mut self, item: LocalItem, stamp: ThumbStamp, px: u32, generation: IconGeneration) -> Thumbnail {
         Icons::thumbnail(self, item, stamp, px, generation)
+    }
+
+    fn coming_since(&self) -> Option<f64> {
+        Icons::coming_since(self)
     }
 
     fn shows_thumbnails_at(&mut self, px: u32, generation: IconGeneration) {

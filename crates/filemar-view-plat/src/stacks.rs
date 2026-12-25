@@ -5,6 +5,7 @@
 //! context menu of a stack take all its files.
 
 use super::course::Course;
+use super::thumbs::Painting;
 use crate::model::{Entry, EntryKind};
 use filemar_fs::listing::{ItemIx, ItemVec, Row, Rows, SelectMode};
 use filemar_view::built::{Built, ViewStamp};
@@ -17,7 +18,7 @@ use std::collections::HashMap;
 /// fanned out (its front file).
 #[derive(Default)]
 pub(crate) struct Exhibits {
-    pub(crate) thumbs: HashMap<ItemIx, Vec<u32>>,
+    pub(crate) thumbs: HashMap<ItemIx, Painting>,
     pub(crate) thumbs_for: Option<IndexStamp>,
     stacks: Built<ViewStamp, Stacks>,
     pub(crate) fanned: Option<ItemRef>,

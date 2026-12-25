@@ -310,13 +310,18 @@ fn tab_element(
     item: &Item,
     i: usize,
     next_plain: bool,
-    window: &Window,
+    window: &mut Window,
     cx: &mut Context<Root>,
 ) -> AnyElement {
     let (height, p) = (look.height, look.p);
     let tab = &tabs.strip().tabs()[i];
     let folder = paint::folder_color(tab, SettingsStore::read(cx));
-    let icon = paint::TabIcon::of(tab, tab.is_loading(cx), || {
+    let just_began = tab.just_began_loading(cx);
+    if just_began {
+        // Painted again until the load is over or long enough to be shown.
+        filemar_ui_base::anim::request_frame(window, cx);
+    }
+    let icon = paint::TabIcon::of(tab, tab.is_loading(cx) && !just_began, || {
         super::sidebar::cached_shown_icon(tab.place(), folder, m::ICON_SMALL, window, cx).1
     });
     let id = tab.id();
@@ -346,7 +351,7 @@ fn tab_element(
         end,
     };
     let settings = SettingsStore::read(cx);
-    let body = paint::tab(tab, &tab_look, item.w, h, p, settings);
+    let body = paint::tab(tab, tab_look, item.w, h, p, settings);
     let close = show_close.then(|| {
         paint::close_button(p)
             .id(("tab_close", id.get()))

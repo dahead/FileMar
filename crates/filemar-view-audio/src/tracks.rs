@@ -8,6 +8,8 @@ use crate::model::{CoverId, FolderCover, TrackInfo, TrackKey};
 use crate::theme::COVER_PX;
 use filemar_audio::tags::{CoverArt, TrackTags, read_track};
 use filemar_fs::path::LocalPath;
+use filemar_ui_base::anim;
+use filemar_view::icon::Arrival;
 use filemar_view::media_tiles::{Picture, bgra_image};
 use filemar_view::view_cx::ViewMut;
 use filemar_view::view_link::ViewSender;
@@ -143,25 +145,31 @@ impl Covers {
 pub(crate) enum Look<'a> {
     /// Nothing is known of the track yet.
     Unread,
-    /// The track and its cover picture.
-    Cover(&'a TrackInfo, Picture<'a>),
-    /// The track has no picture: its tile is drawn.
-    Drawn(&'a TrackInfo),
+    /// The track, read at this time, and its cover picture.
+    Cover(&'a TrackInfo, Arrival, Picture<'a>),
+    /// The track, read at this time, has no picture: its tile is drawn.
+    Drawn(&'a TrackInfo, Arrival),
 }
 
 impl<'a> Look<'a> {
     pub(crate) fn info(&self) -> Option<&'a TrackInfo> {
         match self {
             Look::Unread => None,
-            Look::Cover(info, _) | Look::Drawn(info) => Some(info),
+            Look::Cover(info, ..) | Look::Drawn(info, _) => Some(info),
         }
     }
+}
+
+/// A track that was read, and when the view got it.
+struct ReadTrack {
+    info: TrackInfo,
+    arrived: Arrival,
 }
 
 #[derive(Default)]
 pub(crate) struct Tracks {
     /// The tracks read so far.
-    infos: HashMap<TrackKey, TrackInfo>,
+    infos: HashMap<TrackKey, ReadTrack>,
     covers: Covers,
     /// The tracks in view the last paint knew nothing of, in the order of their tiles.
     wanted: Vec<TrackKey>,
@@ -174,26 +182,26 @@ impl Tracks {
     /// With `pictures` off every track's tile is drawn.
     pub(crate) fn look(&mut self, key: &TrackKey, pictures: bool) -> Look<'_> {
         // A track whose picture was dropped meanwhile is read again.
-        if let Some(TrackInfo { cover: Some(id), .. }) = self.infos.get(key)
+        if let Some(ReadTrack { info: TrackInfo { cover: Some(id), .. }, .. }) = self.infos.get(key)
             && !self.covers.images.contains_key(id)
         {
             self.infos.remove(key);
         }
-        let Some(info) = self.infos.get(key) else {
+        let Some(&ReadTrack { ref info, arrived }) = self.infos.get(key) else {
             if self.wanted.len() < BATCH {
                 self.wanted.push(key.clone());
             }
             return Look::Unread;
         };
         match info.cover.filter(|_| pictures).and_then(|id| self.covers.show(id)) {
-            Some(picture) => Look::Cover(info, picture),
-            None => Look::Drawn(info),
+            Some(picture) => Look::Cover(info, arrived, picture),
+            None => Look::Drawn(info, arrived),
         }
     }
 
     /// What was read of track `key`.
     pub(crate) fn info(&self, key: &TrackKey) -> Option<&TrackInfo> {
-        self.infos.get(key)
+        self.infos.get(key).map(|read| &read.info)
     }
 
     /// A paint is over: the tracks it knew nothing of are read, unless a batch is running (the paint after its
@@ -211,7 +219,8 @@ impl Tracks {
             self.running = Some(stop);
         } else {
             // No thread: the tracks are shown without tags instead of being asked for with every paint.
-            let unread = || TrackInfo { tags: TrackTags::default(), cover: None };
+            let arrived = Arrival::at(anim::now());
+            let unread = || ReadTrack { info: TrackInfo { tags: TrackTags::default(), cover: None }, arrived };
             self.infos.extend(keys.into_iter().map(|key| (key, unread())));
         }
     }
@@ -223,13 +232,15 @@ impl Tracks {
                 if self.infos.len() + answers.len() > MOST_TRACKS {
                     self.infos.clear();
                 }
+                // One arrival for the answer: its tiles come into view together.
+                let arrived = Arrival::at(anim::now());
                 for TrackAnswer { key, mut info, cover } in answers {
                     info.cover = match cover {
                         CoverRead::None => None,
                         CoverRead::Known(id) => Some(id),
                         CoverRead::New(id, pixels) => self.covers.put(id, pixels).then_some(id),
                     };
-                    self.infos.insert(key, info);
+                    self.infos.insert(key, ReadTrack { info, arrived });
                 }
             }
             TrackMsg::Done => self.running = None,

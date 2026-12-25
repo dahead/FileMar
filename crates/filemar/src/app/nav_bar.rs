@@ -228,13 +228,11 @@ impl Navigator {
         let icon = if let Some(icon) = crate::ops::look::Icon::of_place(place) {
             icon.element(m::ICON_SMALL, p.text_secondary).into_any_element()
         } else {
-            match super::sidebar::cached_shown_icon(place, color, m::ICON_SMALL, window, cx) {
-                (_, Some(icon)) => gpui::img(icon.image).size(px(m::ICON_SMALL)).into_any_element(),
-                (Some(place), None) => {
-                    crate::icons::place_glyph::glyph(place, m::ICON_SMALL, folder_color, p.text_secondary)
-                }
-                (None, None) => glyphs::folder(m::ICON_SMALL, folder_color).into_any_element(),
-            }
+            let (place, icon) = super::sidebar::cached_shown_icon(place, color, m::ICON_SMALL, window, cx);
+            icon.element(m::ICON_SMALL, || match place {
+                Some(place) => crate::icons::place_glyph::glyph(place, m::ICON_SMALL, folder_color, p.text_secondary),
+                None => glyphs::folder(m::ICON_SMALL, folder_color).into_any_element(),
+            })
         };
         let icon = div().flex_none().flex().items_center().justify_center().w(px(ADDRESS_ICON)).pl(px(6.0)).child(icon);
         let recent = div()

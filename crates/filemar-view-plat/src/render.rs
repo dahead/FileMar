@@ -13,6 +13,7 @@ use filemar_fs::listing::ItemIx;
 use filemar_ui_base::geom::{V2, v2};
 use filemar_view::art::{ACCENT_KEY, Tex, mix, noise, scale};
 use filemar_view::file_age::FileAge;
+use filemar_view::icon::{Entrance, Thumbnail};
 
 const T: f32 = TILE_PX as f32;
 /// How high a secret alcove rises over the ground of its hidden files (tiles).
@@ -92,6 +93,8 @@ pub(super) struct ObjDraw {
 }
 
 pub(super) struct Scene<'a> {
+    /// How visible the paintings' pictures are; `None`: they show none, only their placeholders.
+    pub(crate) entrance: Option<Entrance>,
     pub(crate) level: &'a Level,
     pub(crate) theme: Theme,
     pub(crate) tiles: &'a Tiles,
@@ -106,7 +109,7 @@ pub(super) struct Scene<'a> {
     /// Where the lifts' cabins are.
     pub(crate) cabins: &'a super::lifts::Cabins,
     /// The paintings' pictures by item (`thumbs`).
-    pub(crate) thumbs: &'a std::collections::HashMap<ItemIx, Vec<u32>>,
+    pub(crate) thumbs: &'a std::collections::HashMap<ItemIx, super::thumbs::Painting>,
     /// The character: feet (level pixels), frame, the way it faces, carrying.
     pub(crate) player: V2,
     pub(crate) frame: CharacterFrame,
@@ -333,9 +336,21 @@ fn object(c: &mut Canvas, o: &ObjDraw, cam: V2, s: &Scene) {
         }
     }
     blit(c, tex, x, y, scale_by, ink);
-    if let (Some(thumb), Some(area)) = (s.thumbs.get(&o.item), super::thumbs::picture_area(o.exhibit)) {
+    if let (Some(entrance), Some(area)) = (s.entrance, super::thumbs::picture_area(o.exhibit)) {
         let at = ((x + area.left as f32).round() as i32, (y + area.top as f32).round() as i32);
-        paste(c, thumb, area.w, at, ink.alpha);
+        let painting = s.thumbs.get(&o.item);
+        // The bright placeholder comes into view like the picture, out of a dark canvas.
+        let placeholder = match painting {
+            Some(painting) => entrance.under(painting.arrived, None),
+            None => entrance.stand_in(&Thumbnail::Unasked),
+        };
+        if placeholder < 1.0 {
+            let dark = vec![crate::theme::DARK_CANVAS; area.w * area.h];
+            paste(c, &dark, area.w, at, ink.alpha * (1.0 - placeholder));
+        }
+        if let Some(painting) = painting {
+            paste(c, &painting.pixels, area.w, at, ink.alpha * entrance.image(painting.arrived));
+        }
     }
     if o.look.age == FileAge::Recent {
         for k in 0..3u32 {

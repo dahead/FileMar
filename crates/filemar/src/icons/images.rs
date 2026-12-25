@@ -4,9 +4,9 @@
 //! evicted images are dropped from the windows' sprite atlases as they paint.
 
 use super::evicted::Evicted;
-use super::key::CacheKey;
+use super::key::{CacheKey, SizedImage};
 use super::worker::{Output, Scope};
-use filemar_view::icon::Arrival;
+use filemar_view::icon::{Arrival, Asked};
 use gpui::{App, Window, WindowId};
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
@@ -22,9 +22,10 @@ const MAX_MISSING: usize = 4000;
 pub(crate) use filemar_view::icon::Icon;
 
 enum Slot {
-    /// Requested for this scope.
-    Pending(Scope),
-    Missing,
+    /// Requested for this scope at this time.
+    Pending(Scope, SizedImage, Asked),
+    /// The answer that there is none, and when it came.
+    Missing(Arrival),
     /// `cost`: bytes of pixels.
     Ready {
         icon: Icon,
@@ -32,6 +33,8 @@ enum Slot {
         per_folder: bool,
         thumbnail: bool,
         cost: usize,
+        /// What it is an image of (`None`: its request was dropped before it came).
+        of: Option<SizedImage>,
     },
 }
 
@@ -39,15 +42,47 @@ enum Slot {
 pub(super) enum Found {
     Ready(Icon),
     /// Requested earlier, not there yet.
-    Waiting,
+    Waiting(Asked, OtherSize),
     /// The system has no image for it.
-    Missing,
+    Missing(Arrival),
     /// Not known: it is marked as requested now, the caller asks the workers.
-    Asked,
+    Asked(Asked, OtherSize),
+}
+
+/// What is known of an image that is being made from the same at another size.
+pub(super) enum OtherSize {
+    /// It is shown until then.
+    Shown(Icon),
+    /// There was none at another size, so there will hardly be one at this.
+    Refused(Arrival),
+    Unknown,
+}
+
+impl OtherSize {
+    pub(super) fn into_icon(self) -> Option<Icon> {
+        match self {
+            OtherSize::Shown(icon) => Some(icon),
+            OtherSize::Refused(_) | OtherSize::Unknown => None,
+        }
+    }
+
+    /// When it came into the cache.
+    fn arrived(&self) -> Option<Arrival> {
+        match self {
+            OtherSize::Shown(icon) => Some(icon.arrived),
+            OtherSize::Refused(answered) => Some(*answered),
+            OtherSize::Unknown => None,
+        }
+    }
 }
 
 pub(super) struct Images {
     slots: HashMap<CacheKey, Slot>,
+    /// The ready images of each subject: while another size of it is made, one stands in, so icons keep showing when
+    /// the user zooms.
+    sizes: HashMap<CacheKey, Vec<SizedImage>>,
+    /// The subjects the system had no image of at some size, and when it said so.
+    refused: HashMap<CacheKey, Arrival>,
     /// "Last used" of the images for eviction: bumped by a batch of results, but only once between two paints
     /// (several batches may arrive before the lists paint again, and what they show must not age meanwhile).
     frame: u64,
@@ -67,6 +102,8 @@ impl Images {
     pub(super) fn new() -> Self {
         Images {
             slots: HashMap::new(),
+            sizes: HashMap::new(),
+            refused: HashMap::new(),
             frame: 0,
             used: false,
             thumbnails: 0,
@@ -85,10 +122,20 @@ impl Images {
 
     /// Stores one image result of the workers for `key`, requested for `scope`, which the cache got at `arrived`.
     pub(super) fn accept(&mut self, key: CacheKey, scope: Scope, out: Output, arrived: Arrival) {
+        let (of, asked) = match self.slots.get(&key) {
+            Some(Slot::Pending(_, of, asked)) => (Some(*of), Some(*asked)),
+            Some(Slot::Ready { .. } | Slot::Missing(_)) | None => (None, None),
+        };
+        let arrived = match asked.filter(|_| key.is_thumbnail()) {
+            Some(asked) => arrived.of_thumbnail(asked),
+            None => arrived,
+        };
+        // What takes the place of the same at another size is there at once, not faded in.
+        let arrived = of.and_then(|of| self.other_size(of).1.arrived()).unwrap_or(arrived);
         let slot = match out {
             Output::Name(_) => return,
             Output::Skipped => {
-                if matches!(self.slots.get(&key), Some(Slot::Pending(s)) if *s == scope) {
+                if matches!(self.slots.get(&key), Some(Slot::Pending(s, ..)) if *s == scope) {
                     self.slots.remove(&key);
                 }
                 return;
@@ -97,13 +144,21 @@ impl Images {
                 // "No image" is remembered so the file is not asked for with every frame – but not for good: the
                 // table would grow with every file shown, and a failure may have been a passing one.
                 if self.missing >= MAX_MISSING {
-                    self.slots.retain(|_, slot| !matches!(slot, Slot::Missing));
+                    self.slots.retain(|_, slot| !matches!(slot, Slot::Missing(_)));
+                    self.refused.clear();
                     self.missing = 0;
                 }
                 self.missing += 1;
-                Slot::Missing
+                if let Some(of) = of {
+                    self.refused.insert(of.subject, arrived);
+                }
+                Slot::Missing(arrived)
             }
             Output::Image(Some(made)) => {
+                if let Some(of) = of {
+                    self.refused.remove(&of.subject);
+                    self.sizes.entry(of.subject).or_default().push(of);
+                }
                 let icon = Icon { image: made.image, width: made.width, height: made.height, arrived };
                 let thumbnail = key.is_thumbnail();
                 let per_folder = key.is_per_folder();
@@ -113,11 +168,11 @@ impl Images {
                 } else if per_folder {
                     self.item_icons += cost;
                 }
-                Slot::Ready { icon, last_used: self.frame, per_folder, thumbnail, cost }
+                Slot::Ready { icon, last_used: self.frame, per_folder, thumbnail, cost, of }
             }
         };
         match self.slots.insert(key, slot) {
-            Some(Slot::Missing) => self.missing -= 1,
+            Some(Slot::Missing(_)) => self.missing -= 1,
             Some(old) => self.forget(old),
             None => {}
         }
@@ -148,31 +203,65 @@ impl Images {
     /// Forgets the requests of `scope` (dropped from the queues), so they are asked for again when their folder is
     /// shown again.
     pub(super) fn drop_pending(&mut self, scope: Scope) {
-        self.slots.retain(|_, slot| !matches!(slot, Slot::Pending(s) if *s == scope));
+        self.slots.retain(|_, slot| !matches!(slot, Slot::Pending(s, ..) if *s == scope));
     }
 
-    /// The image of `key`, marked as used now; an unknown key is marked as requested for `scope`.
-    pub(super) fn lookup(&mut self, key: CacheKey, scope: Scope) -> Found {
-        match self.slots.entry(key) {
-            Entry::Occupied(e) => match e.into_mut() {
-                Slot::Ready { icon, last_used, .. } => {
-                    *last_used = self.frame;
-                    self.used = true;
-                    Found::Ready(icon.clone())
-                }
-                Slot::Pending(_) => Found::Waiting,
-                Slot::Missing => Found::Missing,
-            },
-            Entry::Vacant(e) => {
-                e.insert(Slot::Pending(scope));
-                Found::Asked
+    /// The image `of`, marked as used now; an unknown one is marked as requested for `scope` at `now`.
+    pub(super) fn lookup(&mut self, of: SizedImage, scope: Scope, now: Asked) -> Found {
+        match self.slots.get(&of.key()) {
+            Some(Slot::Ready { icon, .. }) => {
+                let icon = icon.clone();
+                self.mark_used(of);
+                Found::Ready(icon)
+            }
+            Some(&Slot::Missing(answered)) => Found::Missing(answered),
+            Some(&Slot::Pending(_, _, asked)) => Found::Waiting(asked, self.show_other_size(of)),
+            None => {
+                self.slots.insert(of.key(), Slot::Pending(scope, of, now));
+                Found::Asked(now, self.show_other_size(of))
             }
         }
     }
 
-    /// The image of `key` if it is ready, without marking or asking anything.
-    pub(super) fn ready(&self, key: CacheKey) -> Option<Icon> {
-        match self.slots.get(&key) {
+    fn mark_used(&mut self, of: SizedImage) {
+        if let Some(Slot::Ready { last_used, .. }) = self.slots.get_mut(&of.key()) {
+            *last_used = self.frame;
+            self.used = true;
+        }
+    }
+
+    /// The best other size of what `of` shows, marked as used now.
+    fn show_other_size(&mut self, of: SizedImage) -> OtherSize {
+        let (other, known) = self.other_size(of);
+        if let Some(other) = other {
+            self.mark_used(other);
+        }
+        known
+    }
+
+    /// What is known of `of` from other sizes, and the image that is from.
+    fn other_size(&self, of: SizedImage) -> (Option<SizedImage>, OtherSize) {
+        match (self.scaled_to(of), self.refused.get(&of.subject)) {
+            (Some((other, icon)), _) => (Some(other), OtherSize::Shown(icon)),
+            (None, Some(&answered)) => (None, OtherSize::Refused(answered)),
+            (None, None) => (None, OtherSize::Unknown),
+        }
+    }
+
+    /// The best other size of what `of` shows, scaled to its size.
+    fn scaled_to(&self, of: SizedImage) -> Option<(SizedImage, Icon)> {
+        let other = of.nearest(self.sizes.get(&of.subject)?)?;
+        let scale = other.scale_to(of)?;
+        let icon = self.ready(other)?;
+        // A picture smaller than its size is shown as small as it is at every size.
+        let scale = if other.is_filled_by(icon.width.max(icon.height)) { scale } else { scale.min(1.0) };
+        let scaled = |side: u32| ((side as f32 * scale).round() as u32).max(1);
+        Some((other, Icon { width: scaled(icon.width), height: scaled(icon.height), ..icon }))
+    }
+
+    /// The image `of` if it is ready, without marking or asking anything.
+    pub(super) fn ready(&self, of: SizedImage) -> Option<Icon> {
+        match self.slots.get(&of.key()) {
             Some(Slot::Ready { icon, .. }) => Some(icon.clone()),
             _ => None,
         }
@@ -210,7 +299,15 @@ impl Images {
             if removed >= excess {
                 break;
             }
-            if let Some(Slot::Ready { icon, .. }) = self.slots.remove(&key) {
+            if let Some(Slot::Ready { icon, of, .. }) = self.slots.remove(&key) {
+                if let Some(of) = of
+                    && let Entry::Occupied(mut sizes) = self.sizes.entry(of.subject)
+                {
+                    sizes.get_mut().retain(|&size| size != of);
+                    if sizes.get().is_empty() {
+                        sizes.remove();
+                    }
+                }
                 self.evicted.push(icon.image, cost);
             }
             removed += cost;

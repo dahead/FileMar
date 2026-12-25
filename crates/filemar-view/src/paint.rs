@@ -5,14 +5,14 @@
 
 use super::core::ListCore;
 use super::view_cx::ViewRead;
-use crate::icon::{Icon, IconGeneration, IconReveal, ItemAt, LocalItem, ThumbStamp};
+use crate::icon::{Arrival, Entrance, Icon, IconGeneration, ItemAt, LocalItem, ThumbStamp, Thumbnail};
 use crate::view_host::ItemIcons;
 use filemar_core::folder_colors::Rgb;
 use filemar_fs::listing::{CloudState, FileItem};
 use filemar_fs::listing::{ItemIx, Listing, Row};
 use filemar_fs::path::Place;
 use filemar_platform::PlaceIcon;
-use filemar_ui_base::anim;
+use filemar_ui_base::anim::{self, Motion};
 use filemar_ui_base::color::RgbExt;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
@@ -127,16 +127,14 @@ pub struct IconCtx<'a> {
     pub scale: f32,
     pub thumbnails: bool,
     pub palette: &'static Palette,
-    /// How the list's icons come into view.
-    reveal: IconReveal,
-    /// The animation clock's time of this paint.
-    now: f64,
-    /// Whether icons fade in at all: not with reduced motion, where each is there as soon as it arrives.
-    fades: bool,
-    /// An icon of the list's items was painted.
+    /// How visible the icons of this paint are.
+    entrance: Entrance,
+    /// An icon or picture of the list's items was painted.
     drew: bool,
-    /// An icon was painted that is still coming into view.
+    /// One was painted that is still coming into view.
     fading: bool,
+    /// A picture is not ready that the view gets by itself, not from the icon cache.
+    awaits: bool,
 }
 
 impl<'a> IconCtx<'a> {
@@ -148,27 +146,47 @@ impl<'a> IconCtx<'a> {
         core: &ListCore,
         painter: &Painter,
     ) -> IconCtx<'a> {
+        let motion = filemar_ui_base::theme::settings(painter.cx).map(Motion::of).unwrap_or_default();
+        let (now, since) = (anim::now(), icons.coming_since());
         IconCtx {
             icons,
             scale,
             thumbnails,
             palette: core.palette(),
-            reveal: core.content().icon_reveal(),
-            now: anim::now(),
-            fades: !filemar_ui_base::theme::settings(painter.cx).is_some_and(anim::transitions_off),
+            entrance: Entrance::new(core.content().icon_reveal().along_with(since), now, motion),
             drew: false,
             fading: false,
+            awaits: false,
         }
     }
 
-    /// How visible (0…1) `icon` is at `time`.
-    fn image_opacity(&self, icon: &Icon, time: f64) -> f32 {
-        if self.fades { self.reveal.image(icon.arrived, time) } else { 1.0 }
+    /// The view paints a picture of its own that arrived at `arrived`: how visible (0…1) it is.
+    pub fn arriving(&mut self, arrived: Arrival) -> f32 {
+        self.painted(self.entrance.image(arrived))
     }
 
-    /// How visible (0…1) the drawn fallback of an icon that is not there is at `time`.
-    fn fallback_opacity(&self, time: f64) -> f32 {
-        if self.fades { self.reveal.fallback(time) } else { 1.0 }
+    /// The view paints something in place of `missing`, which is not there: how visible (0…1) that is.
+    pub fn stand_in(&mut self, missing: &Thumbnail) -> f32 {
+        self.painted(self.entrance.stand_in(missing))
+    }
+
+    /// How visible (0…1) what stood in for a picture that arrived at `arrived` still is under it.
+    pub fn under(&self, arrived: Arrival) -> f32 {
+        self.entrance.under(arrived, None)
+    }
+
+    /// The view waits for a picture it gets by itself, not from the icon cache: the others are held back for it like
+    /// for an icon. The view repaints the list when it arrives.
+    pub fn awaits(&mut self) {
+        self.drew = true;
+        self.awaits = true;
+    }
+
+    /// Something was painted `visible` (0…1).
+    fn painted(&mut self, visible: f32) -> f32 {
+        self.drew = true;
+        self.fading |= visible < 1.0;
+        visible
     }
 }
 
@@ -179,8 +197,7 @@ pub fn icons_painted(core: &mut ListCore, painter: &mut Painter, c: &mut IconCtx
     if missed {
         c.icons.wait(core.list_id());
     }
-    core.icons_painted(c.drew, missed, c.now);
-    if c.fades && (c.fading || core.content().icon_reveal().in_motion(c.now)) {
+    if core.icons_painted(c.entrance, c.drew, missed || c.awaits) || c.fading {
         anim::request_frame(painter.window, painter.cx);
     }
 }
@@ -191,6 +208,8 @@ pub fn icons_painted(core: &mut ListCore, painter: &mut Painter, c: &mut IconCtx
 struct Layers {
     top: Option<Icon>,
     below: Option<Icon>,
+    /// The file's thumbnail, which the images stand in for while it is not there.
+    missing: Thumbnail,
 }
 
 impl Layers {
@@ -198,7 +217,7 @@ impl Layers {
     fn wants_more(&self, c: &IconCtx) -> bool {
         match (&self.top, &self.below) {
             (None, _) => true,
-            (Some(top), None) => c.image_opacity(top, c.now) < 1.0,
+            (Some(top), None) => c.entrance.image(top.arrived) < 1.0,
             (Some(_), Some(_)) => false,
         }
     }
@@ -292,7 +311,10 @@ fn thumbnail(
     generation: IconGeneration,
 ) {
     match stamp {
-        Some(stamp) => found.offer(c.icons.thumbnail(item, stamp, px, generation)),
+        Some(stamp) => match c.icons.thumbnail(item, stamp, px, generation) {
+            Thumbnail::Here(icon) => found.offer(Some(icon)),
+            missing => found.missing = missing,
+        },
         None => c.icons.shows_thumbnails_at(px, generation),
     }
 }
@@ -319,42 +341,23 @@ struct Drawn {
 /// far as it has come into view, over what it replaces until then (the next image, or the drawn fallback); without
 /// an image the drawn fallback.
 fn picture(painter: &mut Painter, c: &mut IconCtx, rect: Rect, size: f32, found: Layers, look: Look) -> Drawn {
-    c.drew = true;
-    let mut fading = false;
-    let drawn = match found.top {
-        Some(top) => {
-            let opacity = c.image_opacity(&top, c.now);
-            let mut under = 0.0;
-            if opacity < 1.0 {
-                fading = true;
-                // What the image replaces goes as it comes: as visible as it was when the image began to show.
-                let from = c.reveal.shown_from(top.arrived, c.now);
-                under = (1.0 - opacity)
-                    * match &found.below {
-                        Some(below) => c.image_opacity(below, from),
-                        None => c.fallback_opacity(from),
-                    };
-                if under > 0.0 {
-                    match &found.below {
-                        Some(below) => {
-                            image(painter, c, rect, below, under * look.opacity);
-                        }
-                        None => fallback(painter, c, rect, size, look, under),
-                    }
-                }
-            }
-            let target = image(painter, c, rect, &top, opacity * look.opacity);
-            Drawn { target, visible: opacity + under }
-        }
-        None => {
-            let opacity = c.fallback_opacity(c.now);
-            fading = opacity < 1.0;
-            fallback(painter, c, rect, size, look, opacity);
-            Drawn { target: Rect::from_center_size(rect.center(), v2(size, size)), visible: opacity }
-        }
+    let Some(top) = found.top else {
+        let visible = c.stand_in(&found.missing);
+        fallback(painter, c, rect, size, look, visible);
+        return Drawn { target: Rect::from_center_size(rect.center(), v2(size, size)), visible };
     };
-    c.fading |= fading;
-    drawn
+    let under = c.entrance.under(top.arrived, found.below.as_ref().map(|below| below.arrived));
+    if under > 0.0 {
+        match &found.below {
+            Some(below) => {
+                image(painter, c, rect, below, under * look.opacity);
+            }
+            None => fallback(painter, c, rect, size, look, under),
+        }
+    }
+    let visible = c.painted(c.entrance.standing_in(top.arrived, &found.missing));
+    let target = image(painter, c, rect, &top, visible * look.opacity);
+    Drawn { target, visible: visible.max(under) }
 }
 
 /// An item of a folder that a view read beside the list's own items (a column of a parent

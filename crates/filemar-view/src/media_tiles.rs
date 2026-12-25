@@ -3,8 +3,9 @@
 //! are the list's rows', and so are the groups of "Group by" with their heads. Shared is the code only: the grid of a
 //! tile width and shape ([`tile_grid`]), one paint's
 //! set-up of the list's viewport for it ([`lay_out`]), stepping through a view's own table of tile widths
-//! ([`TileSizes`]), an item's thumbnail ([`thumbnail`]), a picture in its tile ([`picture`]), the plain tile of a folder or another file
-//! ([`plain_tile`]), where a tile's name is edited ([`rename_field`]), a tile's states ([`state_marks`]), the line
+//! ([`TileSizes`]), an item's thumbnail ([`thumbnail`]) and its tile, into which it fades ([`thumbnail_tile`]), a
+//! picture in its tile ([`picture`]), the plain tile of a folder or another file ([`plain_tile`]), where a tile's
+//! name is edited ([`rename_field`]), a tile's states ([`state_marks`]), the line
 //! of text over a hovered tile ([`hover_row`]), the
 //! line that shows a place in what the tile plays ([`progress_line`]), the place a click on that line means
 //! ([`progress_hit`]), the round button in a tile's middle that plays and pauses ([`play_button`], [`button_hit`],
@@ -14,7 +15,7 @@ use crate::layout::Layout;
 use crate::paint::{IconCtx, ItemState};
 use crate::rows::Frame;
 use crate::view_cx::{ViewMut, ViewRead};
-use crate::view_host::{Icon, ThumbStamp};
+use crate::view_host::{Icon, ThumbStamp, Thumbnail};
 use crate::view_roles::RenameAt;
 use filemar_core::zoom::{ZoomChange, ZoomStep};
 use filemar_fs::listing::{FileItem, ItemIx, row_of};
@@ -143,6 +144,22 @@ pub struct Picture<'a> {
     pub height: u32,
 }
 
+impl<'a> Picture<'a> {
+    /// The image of `icon`.
+    pub fn of(icon: &'a Icon) -> Picture<'a> {
+        Picture { image: &icon.image, width: icon.width, height: icon.height }
+    }
+}
+
+/// An item and the tile it is shown in.
+#[derive(Clone, Copy)]
+pub struct ItemTile<'a> {
+    pub rect: Rect,
+    pub item: ItemIx,
+    pub it: &'a FileItem,
+    pub state: ItemState,
+}
+
 /// How a picture fills a tile of another shape.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PictureFit {
@@ -167,36 +184,46 @@ impl PictureFit {
 pub fn picture(pt: &mut Painter, tile: Rect, picture: Picture<'_>, fit: PictureFit, fade: f32) {
     let size = v2(picture.width.max(1) as f32, picture.height.max(1) as f32);
     let scale = fit.scale(size, tile.size());
-    pt.image(Rect::from_center_size(tile.center(), size * scale), picture.image);
-    if fade < 1.0 {
-        // GPUI images have no opacity of their own: blend towards the tile below.
-        pt.rect(tile, 0.0, faded(TILE, 1.0 - fade));
+    pt.faded(fade, |pt| pt.image(Rect::from_center_size(tile.center(), size * scale), picture.image));
+}
+
+/// Paints the tile of a file shown as a picture, `thumbnail` being its picture as `fit` says: until it is there the
+/// plain tile stands in if it takes long, and makes way for it as it fades in. Both are held back while the list
+/// gathers its icons.
+pub fn thumbnail_tile(
+    vcx: &ViewMut<'_>,
+    pt: &mut Painter,
+    ic: &mut IconCtx,
+    tile: ItemTile<'_>,
+    thumbnail: &Thumbnail,
+    fit: PictureFit,
+) {
+    let Thumbnail::Here(icon) = thumbnail else {
+        let visible = ic.stand_in(thumbnail);
+        return pt.faded(visible, |pt| plain_tile(vcx, pt, ic, tile));
+    };
+    let under = ic.under(icon.arrived);
+    if under > 0.0 {
+        pt.faded(under, |pt| plain_tile(vcx, pt, ic, tile));
     }
+    let visible = ic.arriving(icon.arrived);
+    picture(pt, tile.rect, Picture::of(icon), fit, visible * vcx.fade(tile.item, tile.it));
+    pt.faded(visible, |pt| picture_marks(vcx, pt, tile.rect, tile.item));
 }
 
 /// The thumbnail of `item` with its longer side `px` pixels, if it is a file on this computer whose content is here
 /// and its thumbnail is made (else it is asked for and the list repaints when it arrives).
-pub fn thumbnail(vcx: &ViewMut<'_>, ic: &mut IconCtx, item: ItemIx, it: &FileItem, px: u32) -> Option<Icon> {
-    if it.is_cloud_only() {
-        return None;
-    }
-    let generation = vcx.core.content().icon_id()?;
+pub fn thumbnail(vcx: &ViewMut<'_>, ic: &mut IconCtx, item: ItemIx, it: &FileItem, px: u32) -> Thumbnail {
     let read = vcx.read();
-    let local = read.local_item(item)?;
+    let local = read.local_item(item).filter(|_| !it.is_cloud_only());
+    let Some((local, generation)) = local.zip(vcx.core.content().icon_id()) else { return Thumbnail::Unasked };
     ic.icons.thumbnail(local, ThumbStamp::of(it), px, generation)
 }
 
 /// Paints the plain tile of a folder or a file without a picture: the item's icon above its name, both centered,
 /// on the dark tile, with a hairline around it and a light veil while hovered.
-pub fn plain_tile(
-    vcx: &ViewMut<'_>,
-    pt: &mut Painter,
-    ic: &mut IconCtx,
-    tile: Rect,
-    item: ItemIx,
-    it: &FileItem,
-    st: ItemState,
-) {
+pub fn plain_tile(vcx: &ViewMut<'_>, pt: &mut Painter, ic: &mut IconCtx, tile: ItemTile<'_>) {
+    let ItemTile { rect: tile, item, it, state: st } = tile;
     pt.stroke(tile, 0.0, 1.0, TILE_EDGE);
     if st.hovered {
         pt.rect(tile, 0.0, faded(WHITE, 0.06));

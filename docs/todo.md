@@ -32,21 +32,6 @@ collapse less often:
 - The chips Kind, Size, Modified, Type and Tags become a menu that a click on the filter symbol in the filter field
   opens, like "Search subfolders" in the search field.
 
-## 30. Fade icons in softly at start
-
-Wished for on 2026-12-17: at start the list's icons appear one after the other, in the order they are loaded; that
-looks like stutter. Instead they should fade in softly, as one calm transition for the whole list and not as a row of
-single jumps.
-
-- Built on 2026-12-18: when a list shows other entries, icons from the cache appear at once; it holds back the rest
-  until all visible ones are there, at most 180 ms, and then fades them in together in 220 ms. What comes later (slow
-  thumbnails, icons after scrolling) fades in on its own, over what it replaces. The drawn placeholder stays away
-  while the list is gathering. Applies on every folder change and in all views that paint icons through the shared
-  icon painting; with "Reduce motion: On" and without a graphics card at "Automatic", every icon appears at once as
-  before.
-- Open: the pictures the views draw themselves (library covers, video view tiles, platformer view paintings), and the
-  icons of the navigation pane and the tabs do not fade in yet.
-
 ## 31. Do not open an open folder twice
 
 Wished for on 2026-12-19: a new setting. When it is on and a folder is to be opened in a new tab that is already open

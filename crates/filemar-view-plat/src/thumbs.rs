@@ -2,8 +2,8 @@
 //! trash and tag views) from the shared icon cache – an image's on the painting's canvas, a video's frame on the
 //! television's screen, an album's cover in the speaker's window – shrunk to that area in the level's own pixels. A
 //! lookup never blocks: a missing thumbnail is requested from the cache's workers and the list is woken when it
-//! comes; until then the area shows its placeholder. Only a few arriving thumbnails are shrunk per frame (the rest in
-//! the next ones), so a folder full of photos streams in without a slow frame.
+//! comes; until then the area is dark at first, then shows its placeholder. A frame shrinks a limited number of
+//! arriving thumbnails (the rest wait for the next ones), so a folder full of photos comes in without a slow frame.
 
 use super::render::ObjDraw;
 use super::sprites::{SpriteArea, sprites};
@@ -11,9 +11,9 @@ use super::stacks::Exhibits;
 use crate::model::Exhibit;
 use crate::theme as tp;
 use filemar_ui_base::color::{pixel, pixel_channels};
+use filemar_view::icon::{Arrival, Entrance};
 use filemar_view::view_cx::ViewMut;
 use filemar_view::view_host::{Icon, ThumbStamp, with_icons};
-use filemar_view::view_prefs::Thumbnails;
 use gpui::App;
 
 /// Where the object `exhibit` shows its file's picture (`None`: it shows none, or it is no file's object).
@@ -24,14 +24,21 @@ pub(super) fn picture_area(exhibit: Exhibit) -> Option<SpriteArea> {
     }
 }
 
+/// A thumbnail shrunk to its object's picture area.
+pub(crate) struct Painting {
+    pub(super) pixels: Vec<u32>,
+    /// When it came, which its fading in starts from.
+    pub(super) arrived: Arrival,
+}
+
 impl Exhibits {
-    /// Looks up the thumbnails of the paintings in `draws` that have none yet; returns whether some wait to be
-    /// shrunk in a later frame.
+    /// Looks up the thumbnails of the paintings in `draws` that have none yet; returns whether the next frame differs:
+    /// some wait to be shrunk, are held back or fade in, as `entrance` says.
     pub(crate) fn thumbnails(
         &mut self,
         vcx: &mut ViewMut<'_>,
         draws: &[ObjDraw],
-        thumbnails: Thumbnails,
+        entrance: Entrance,
         cx: &mut App,
     ) -> bool {
         let stamp = vcx.core.content().index_stamp();
@@ -39,13 +46,10 @@ impl Exhibits {
             self.thumbs.clear();
             self.thumbs_for = Some(stamp);
         }
-        if !thumbnails.shown() {
-            return false;
-        }
         let pictured = |d: &&ObjDraw| picture_area(d.exhibit).is_some();
         let wanted = draws.iter().filter(pictured).any(|d| !self.thumbs.contains_key(&d.item));
         let list = vcx.core.list_id();
-        let mut more = false;
+        let (mut more, mut missed) = (false, false);
         with_icons(vcx.host(), cx, |icons, _| {
             let generation = vcx.core.icon_generation(icons);
             // Paintings show thumbnails at one size, also where only folders are in view: thumbnails made ahead start
@@ -69,16 +73,21 @@ impl Exhibits {
                 // a tag view; a file on a server or inside an archive keeps its placeholder.
                 let Some(item) = vcx.local_item(i) else { continue };
                 let stamp = ThumbStamp::of(&vcx.core.listing()[i]);
-                if let Some(icon) = icons.thumbnail(item, stamp, tp::THUMB_PX, generation) {
-                    self.thumbs.insert(d.item, shrink(&icon, area));
+                if let Some(icon) = icons.thumbnail(item, stamp, tp::THUMB_PX, generation).into_icon() {
+                    let arrived = entrance.made_from(icon.arrived);
+                    self.thumbs.insert(d.item, Painting { pixels: shrink(&icon, area), arrived });
                     budget -= 1;
                 }
             }
-            if icons.take_missed() {
+            missed = icons.take_missed();
+            if missed {
                 icons.wait(list);
             }
         });
-        more
+        let drew = draws.iter().any(|d| pictured(&d));
+        let coming = vcx.core.icons_painted(entrance, drew, missed || more);
+        let fades = |d: &ObjDraw| self.thumbs.get(&d.item).is_some_and(|p| entrance.image(p.arrived) < 1.0);
+        more || coming || draws.iter().any(fades)
     }
 }
 

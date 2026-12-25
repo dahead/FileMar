@@ -191,6 +191,11 @@ impl FileList {
         self.info().is_loading(&self.core)
     }
 
+    /// A read of the folder runs that has just begun, too short to be shown as loading.
+    pub(crate) fn just_began_loading(&self) -> bool {
+        self.browsing.just_began()
+    }
+
     /// Follows settings changed elsewhere (menu, other windows): hidden items, duplicate entries, folder placement, the folder's look,
     /// the saved search shown, and the views hear of the change; folder colors and the tag list follow at the next
     /// paint (`Annotations::sync`).

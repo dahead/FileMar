@@ -22,7 +22,7 @@ use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::notice::{self, Notice};
 use filemar_ui_base::text::{Painter, Size, faded};
 use filemar_ui_base::theme::metrics as m;
-use filemar_view::media_tiles::{self, ButtonSign, Marks, PictureFit, Pointer, TileShape};
+use filemar_view::media_tiles::{self, ButtonSign, ItemTile, Marks, PictureFit, Pointer, TileShape};
 use filemar_view::paint::{IconCtx, ItemState};
 use filemar_view::rows::{Frame, RowsCx};
 use filemar_view::scroll::IdleBar;
@@ -215,7 +215,7 @@ fn paint_tiles(
         pt.clipped(tile, |pt| {
             pt.rect(tile, 0.0, media_tiles::TILE);
             match &key {
-                None => media_tiles::plain_tile(vcx, pt, ic, tile, item, &it, st),
+                None => media_tiles::plain_tile(vcx, pt, ic, ItemTile { rect: tile, item, it: &it, state: st }),
                 Some(key) => {
                     let (name, fade) = (vcx.display_name(item), vcx.fade(item, &it));
                     let look = tracks.look(key, scene.pictures);
@@ -224,11 +224,15 @@ fn paint_tiles(
                     let artist = info.and_then(|info| info.tags.artist.as_deref());
                     let length = info.and_then(|info| info.tags.length);
                     match look {
-                        Look::Unread => {}
-                        Look::Cover(_, picture) => media_tiles::picture(pt, tile, picture, PictureFit::Cover, fade),
-                        Look::Drawn(info) => {
+                        Look::Unread => ic.awaits(),
+                        Look::Cover(_, arrived, picture) => {
+                            let visible = ic.arriving(arrived) * fade;
+                            media_tiles::picture(pt, tile, picture, PictureFit::Cover, visible);
+                        }
+                        Look::Drawn(info, arrived) => {
+                            let visible = ic.arriving(arrived) * fade;
                             let hue = Hue::of_album(info.tags.album.as_deref().unwrap_or(title));
-                            paint_drawn(pt, tile, hue, title, artist, fade);
+                            pt.faded(visible, |pt| paint_drawn(pt, tile, hue, title, artist));
                         }
                     }
                     let band = wave_band(tile);
@@ -281,9 +285,8 @@ fn paint_tiles(
     playing_shown
 }
 
-/// A tile drawn in place of a cover: `title` and, below it, `artist`, both centered on a color of `hue`, at
-/// opacity `fade`.
-fn paint_drawn(pt: &mut Painter, tile: Rect, hue: Hue, title: &str, artist: Option<&str>, fade: f32) {
+/// A tile drawn in place of a cover: `title` and, below it, `artist`, both centered on a color of `hue`.
+fn paint_drawn(pt: &mut Painter, tile: Rect, hue: Hue, title: &str, artist: Option<&str>) {
     let (top, bottom) = ts::drawn_cover(hue);
     pt.gradient(tile, 180.0, top, bottom);
     let room = (tile.width() - 2.0 * m::CELL_PAD).max(0.0);
@@ -296,10 +299,6 @@ fn paint_drawn(pt: &mut Painter, tile: Rect, hue: Hue, title: &str, artist: Opti
     if let Some(artist) = artist {
         let y = top + title_h + ts::DRAWN_GAP + artist_h / 2.0;
         pt.line(&artist, tile.center().x - f32::from(artist.width()) / 2.0, y, Size::Small);
-    }
-    if fade < 1.0 {
-        // Blend towards the tile below, as a faded picture does.
-        pt.rect(tile, 0.0, faded(media_tiles::TILE, 1.0 - fade));
     }
 }
 

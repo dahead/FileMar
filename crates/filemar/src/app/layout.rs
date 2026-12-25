@@ -36,6 +36,7 @@ impl Render for Root {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         crate::allocator::activity(cx);
         filemar_ui_base::anim::probe_renderer(window);
+        crate::icons::begin_frame(cx.entity_id(), cx);
         self.sync_chrome(window, cx);
         self.workspace.release_stray_pointer(window, cx);
         crate::drop::begin_frame(cx);

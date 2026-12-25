@@ -189,6 +189,7 @@ impl Root {
         self.link.set_closed(None);
         let id = self.id;
         cx.update_global::<crate::ops::Operations, _>(|ops, _| ops.window_closed(&id));
+        cx.update_global::<crate::icons::Icons, _>(|icons, cx| icons.window_closed(cx.entity_id()));
     }
 
     pub(crate) fn focus_list(&self, window: &mut Window, cx: &mut Context<Self>) {

@@ -308,6 +308,7 @@ impl FileList {
             return;
         }
         self.edit_look(views, cx, |l| l.view = mode);
+        self.core.new_view();
         if let Some(item) = self.core.sel().cursor() {
             self.core.viewport_mut().scroll_mut().to_item = Some(item);
         }

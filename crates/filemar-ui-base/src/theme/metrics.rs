@@ -61,6 +61,14 @@ pub const MOTION_MOVE: Duration = Duration::from_millis(150);
 pub const MOTION_COLLAPSE: Duration = Duration::from_millis(200);
 /// How long a list that shows other items holds back the icons that arrive, at most, to bring them in together.
 pub const ICON_GATHER: Duration = Duration::from_millis(180);
+/// The same when another view shows the items, whose icons were on screen just before.
+pub const VIEW_GATHER: Duration = Duration::from_millis(60);
+/// Icons that arrive later begin to fade in at multiples of this time, so those that come one by one form groups.
+pub const ICON_BEAT: Duration = Duration::from_millis(120);
+/// How long after a thumbnail was asked for its place stays empty before the type's icon stands in for it.
+pub const STAND_IN_DELAY: Duration = Duration::from_millis(450);
+/// How long a folder is read before its tab shows that it loads.
+pub const LOADING_DELAY: Duration = Duration::from_millis(250);
 /// An icon fading in.
 pub const ICON_FADE: Duration = Duration::from_millis(220);
 /// One turn of a spinner (search, preview loading).

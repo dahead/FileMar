@@ -896,7 +896,7 @@ fn custom_icon(program: &str, window: &Window, cx: &mut Context<Root>) -> Option
     let weak = cx.weak_entity();
     gpui::BorrowAppContext::update_global::<crate::icons::Icons, _>(cx, |icons, _| {
         let icon = icons.program_icon(program, px);
-        if icon.is_none() {
+        if icons.take_missed() {
             icons.wait_window(weak.entity_id());
         }
         icon

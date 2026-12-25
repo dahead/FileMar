@@ -13,6 +13,7 @@ use crate::app_state::session_store::SessionStore;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::glyphs::{self, Way};
+use crate::icons::{BarIcon, Icons, bar_icon};
 use crate::network::NetworkMonitor;
 use crate::sidebar::{Entry, NetLink, Row, RowKind, Section, SideAction};
 use crate::widgets::Tooltip;
@@ -280,7 +281,9 @@ fn side_row(
 ) -> AnyElement {
     /// Space between the pane's edges and what an entry shows.
     const TEXT_START: f32 = 10.0;
-    let (window, cx) = (&*wcx.window, &mut *wcx.cx);
+    /// How faded the icon of an entry is whose place is not there.
+    const DIM_OPACITY: f32 = 0.45;
+    let (window, cx) = (&mut *wcx.window, &mut *wcx.cx);
     let icon_size = m::ICON_SMALL * zoom;
     // Like the list and the tabs: a subfolder shows the color of its nearest colored ancestor.
     let colors = &SettingsStore::read(cx).list.folder_colors;
@@ -305,11 +308,7 @@ fn side_row(
         (_, None) => cached_folder_icon(color, icon_size, window, cx),
     };
     let folder = color.map(RgbExt::to_rgba);
-    let mut icon_color = folder.unwrap_or_else(glyphs::folder_color);
-    if row.state.dim {
-        icon_color.a = 0.45;
-    }
-    let opacity = if row.state.dim { 0.45 } else { 1.0 };
+    let icon_color = folder.unwrap_or_else(glyphs::folder_color);
     let icon = match cached {
         // A tag: its color as a dot, like the dots in the lists and menus.
         _ if let RowKind::Tag { color, .. } = &row.kind => div()
@@ -322,19 +321,18 @@ fn side_row(
         _ if row.saved_search().is_some() => {
             crate::ops::look::Icon::Search.element(icon_size, p.text_secondary).into_any_element()
         }
-        Some(icon) => gpui::img(icon.image).size(px(icon_size)).opacity(opacity).into_any_element(),
-        None if row.is_file() => div().size(px(icon_size)).into_any_element(),
-        None if let Some(place) = place => {
-            let line = gpui::Rgba { a: p.text_secondary.a * opacity, ..p.text_secondary };
-            crate::icons::place_glyph::glyph(place, icon_size, icon_color, line)
-        }
-        None => glyphs::folder(icon_size, icon_color).into_any_element(),
+        _ => cached.element(icon_size, || match place {
+            // Nothing stands in for a file.
+            _ if row.is_file() => div().into_any_element(),
+            Some(place) => crate::icons::place_glyph::glyph(place, icon_size, icon_color, p.text_secondary),
+            None => glyphs::folder(icon_size, icon_color).into_any_element(),
+        }),
     };
     let icon = div()
         .relative()
         .flex_none()
         .size(px(icon_size))
-        .child(icon)
+        .child(div().size_full().when(row.state.dim, |d| d.opacity(DIM_OPACITY)).child(icon))
         .when(row.state.unreachable, |d| d.child(super::side_marks::unreachable()))
         .children(super::side_marks::pair_mark(row, p));
     let skin = p.surface(Part::SideEntry, State::toggle(current, true));
@@ -454,46 +452,33 @@ fn expander(pane: &NavPane, row: &Row, index: usize, zoom: f32, p: &Palette, cx:
         .into_any_element()
 }
 
-/// The system's folder icon (painted in `color`) from the icon cache, `size` points at the window's scale; `None`
-/// while it is being made (the window is drawn again when it is ready) or when the system has none.
+/// The system's folder icon (painted in `color`) from the icon cache, `size` points at the window's scale; the bar is
+/// drawn again when it is ready.
 pub(super) fn cached_folder_icon(
     color: Option<filemar_core::folder_colors::Rgb>,
     size: f32,
-    window: &Window,
+    window: &mut Window,
     cx: &mut Context<Root>,
-) -> Option<crate::icons::Icon> {
+) -> BarIcon {
     let px = (size * window.scale_factor()).round() as u32;
-    let weak = cx.weak_entity();
-    gpui::BorrowAppContext::update_global::<crate::icons::Icons, _>(cx, |icons, _| {
-        let icon = match color {
-            Some(color) => icons.folder_icon(color, px),
-            None => icons.type_icon(&FileType::Folder, px),
-        };
-        if icon.is_none() {
-            icons.wait_window(weak.entity_id());
-        }
-        icon
-    })
+    let find = |icons: &mut Icons| match color {
+        Some(color) => icons.folder_icon(color, px),
+        None => icons.type_icon(&FileType::Folder, px),
+    };
+    bar_icon(cx.entity_id(), find, window, cx)
 }
 
-/// The system's icon of a place (drive, user folder, This PC, trash) from the icon cache; `None` while it is being
-/// made (the own glyph stands in) or when the system has none.
+/// The system's icon of a place (drive, user folder, This PC, trash) from the icon cache.
 pub(super) fn cached_place_icon(
     place: filemar_platform::PlaceIcon,
     path: &std::path::Path,
     size: f32,
-    window: &Window,
+    window: &mut Window,
     cx: &mut Context<Root>,
-) -> Option<crate::icons::Icon> {
+) -> BarIcon {
     let px = (size * window.scale_factor()).round() as u32;
-    let weak = cx.weak_entity();
-    gpui::BorrowAppContext::update_global::<crate::icons::Icons, _>(cx, |icons, _| {
-        let icon = icons.place_icon(place, crate::icons::ItemAt::of(path), px);
-        if icon.is_none() {
-            icons.wait_window(weak.entity_id());
-        }
-        icon
-    })
+    let find = |icons: &mut Icons| icons.place_icon(place, crate::icons::ItemAt::of(path), px);
+    bar_icon(cx.entity_id(), find, window, cx)
 }
 
 /// The icon of a shown place (tab, address bar): a place's own icon (a drive, Downloads), else the folder icon in
@@ -502,9 +487,9 @@ pub(super) fn cached_shown_icon(
     place: &Place,
     color: Option<filemar_core::folder_colors::Rgb>,
     size: f32,
-    window: &Window,
+    window: &mut Window,
     cx: &mut Context<Root>,
-) -> (Option<filemar_platform::PlaceIcon>, Option<crate::icons::Icon>) {
+) -> (Option<filemar_platform::PlaceIcon>, BarIcon) {
     let icon_kind = place_icon(place, color, cx);
     let icon = match icon_kind {
         Some(icon_kind) => cached_place_icon(icon_kind, &place.to_path(), size, window, cx),
@@ -526,21 +511,9 @@ pub(super) fn place_icon(
         .filter(|p| !(p.is_folder() && color.is_some()))
 }
 
-/// The icon of a favorite file (its type's icon) from the icon cache; `None` while it is being made.
-fn cached_file_icon(
-    path: &std::path::Path,
-    size: f32,
-    window: &Window,
-    cx: &mut Context<Root>,
-) -> Option<crate::icons::Icon> {
+/// The icon of a favorite file (its type's icon) from the icon cache.
+fn cached_file_icon(path: &std::path::Path, size: f32, window: &mut Window, cx: &mut Context<Root>) -> BarIcon {
     let px = (size * window.scale_factor()).round() as u32;
     let ty = FileType::File(Ext::of_path(path));
-    let weak = cx.weak_entity();
-    gpui::BorrowAppContext::update_global::<crate::icons::Icons, _>(cx, |icons, _| {
-        let icon = icons.type_icon(&ty, px);
-        if icon.is_none() {
-            icons.wait_window(weak.entity_id());
-        }
-        icon
-    })
+    bar_icon(cx.entity_id(), |icons| icons.type_icon(&ty, px), window, cx)
 }
