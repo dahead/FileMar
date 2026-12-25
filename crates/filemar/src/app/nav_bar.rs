@@ -71,7 +71,7 @@ impl Navigator {
         let cx = &mut *wcx.cx;
         let half = tabs.splits().half_of(tabs.strip().tabs(), tabs.strip().active()).map(|focused| {
             let tip = Command::get(Cmd::FocusOtherHalf).tooltip(cx);
-            let icon = crate::tabs::paint::pair_handle(m::NAV_BUTTON, m::NAV_BUTTON, Some(focused), true, p);
+            let icon = crate::tabs::paint::pair_handle(m::NAV_BUTTON, m::NAV_BUTTON, Some(focused), p.text);
             button_frame("nav_half", true, Seat::Alone, p)
                 .tooltip(Tooltip::text(tip))
                 .on_click(cx.listener(|root, _, window, cx| root.run_command(Cmd::FocusOtherHalf, window, cx)))

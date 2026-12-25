@@ -151,7 +151,7 @@ pub(super) fn ghost(tabs: &Tabs, p: &'static Palette, window: &Window, cx: &App)
             Kind::Pair(left) => {
                 let shown = (tabs.splits().pair_of(tabs.strip().tabs(), left))
                     .and_then(|pair| Half::of(tabs.strip().active(), pair));
-                paint::pair_handle(g.w, height, shown, true, p)
+                paint::pair_handle(g.w, height, shown, paint::pair_ink(true, p))
             }
             Kind::Chip(i) => {
                 line = Some(tabs.strip().groups().all()[i].color.to_rgba());

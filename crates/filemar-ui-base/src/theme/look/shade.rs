@@ -39,3 +39,8 @@ pub(super) fn hollow(y: f32, blur: f32, strength: f32) -> BoxShadow {
 pub(super) fn ring(color: Rgba, width: f32) -> BoxShadow {
     inner(0.0, 0.0, width, color)
 }
+
+/// A solid frame `width` wide around an element.
+pub(super) fn around(color: Rgba, width: f32) -> BoxShadow {
+    BoxShadow::new(px(0.0), px(0.0), color.into()).spread_radius(px(width))
+}

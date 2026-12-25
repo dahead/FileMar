@@ -6,11 +6,11 @@
 //! `FocusTrap`). Every dialog has a close button (X) in its top right corner that does what Esc does.
 
 use crate::glyphs::{Glyph, glyph};
-use filemar_ui_base::theme::look::{Dress as _, DressControl as _, Part, State};
+use filemar_ui_base::theme::look::{Dress as _, DressControl as _, Part, State, TitlePlace};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, AnyView, App, Div, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Rgba,
-    StatefulInteractiveElement as _, Styled as _, Window, div, px,
+    StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
 use gpui_focus::FocusTrap;
 use gpui_popup::Layer;
@@ -95,7 +95,10 @@ pub(crate) fn overlay(
 fn title_bar(p: &Palette) -> impl IntoElement {
     /// The dialog's own border, inside which its children are placed.
     const BORDER: f32 = 1.0;
-    let (height, frame) = (p.look.sizes().dialog.title_bar, p.look.sizes().window_frame);
+    /// Space before a title at the start.
+    const START: f32 = 12.0;
+    let form = p.look.sizes().dialog;
+    let (height, frame) = (form.title_bar, form.frame);
     let skin = p.surface(Part::DialogTitle, State::Rest);
     div()
         .absolute()
@@ -105,12 +108,14 @@ fn title_bar(p: &Palette) -> impl IntoElement {
         .h(px(height))
         .flex()
         .items_center()
-        .justify_center()
+        .map(|d| match form.title {
+            TitlePlace::Middle => d.justify_center().text_size(px(m::FONT_BODY)),
+            TitlePlace::Start => d.justify_start().pl(px(START)).text_size(px(m::FONT_SMALL)),
+        })
         .border_t_1()
         .border_l_1()
         .border_r_1()
         .occlude()
-        .text_size(px(m::FONT_BODY))
         .text_color(skin.ink_or(p.text))
         .dress(&skin)
         .child(filemar_core::APP_NAME)

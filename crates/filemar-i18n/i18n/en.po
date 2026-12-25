@@ -4993,7 +4993,10 @@ msgid "prefs.look_flat"
 msgstr "Flat"
 
 msgid "prefs.look_help"
-msgstr "Aqua: metal and glass, and panes in front of a background that shifts with the pointer. Windows 8: square and white, in a window with a colored frame. The colors come from the theme."
+msgstr "Aqua: metal and glass, and panes in front of a background that shifts with the pointer. Windows 8: square and white, in a window with a colored frame. Windows 10: flat panes and plain blocks below a title bar in the accent color. The colors come from the theme."
+
+msgid "prefs.look_windows10"
+msgstr "Windows 10"
 
 msgid "prefs.look_windows8"
 msgstr "Windows 8"

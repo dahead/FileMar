@@ -1,7 +1,7 @@
 //! How the interface is drawn: a control names the [`Part`] it is and the [`State`] it is in, and the palette's
 //! [`Look`] gives it the [`Surface`] to wear ([`Dress`]). The looks are [`Flat`] (plain surfaces), [`Aqua`]
-//! (metal and glass in front of a [`Stage`] of real depth) and [`Windows8`] (square, in a colored window frame); no
-//! control knows which one is on.
+//! (metal and glass in front of a [`Stage`] of real depth), [`Windows8`] (square, in a colored window frame) and
+//! [`Windows10`] (flat blocks below a title bar in the accent color); no control knows which one is on.
 
 mod aqua;
 mod flat;
@@ -9,12 +9,14 @@ mod made;
 mod shade;
 mod surface;
 mod tint;
+mod windows10;
 mod windows8;
 
 pub use aqua::Aqua;
 pub use flat::Flat;
 pub use surface::{Dress, DressControl, Rounding, Surface};
 pub use windows8::Windows8;
+pub use windows10::Windows10;
 
 use super::Palette;
 use crate::geom::V2;
@@ -310,6 +312,16 @@ pub struct DialogCorner {
     pub inset: V2,
     /// Height of the title bar above the dialog, 0 for none.
     pub title_bar: f32,
+    /// Width of the frame that lies around the dialog and its title bar.
+    pub frame: f32,
+    pub title: TitlePlace,
+}
+
+/// Where a dialog's title bar writes the program's name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TitlePlace {
+    Middle,
+    Start,
 }
 
 impl DialogCorner {

@@ -193,11 +193,18 @@ pub(crate) fn pair_container(w: f32, h: f32, p: &Palette) -> Div {
         .dress(&p.surface(Part::TabPair, State::Rest))
 }
 
+/// The color of a split view's handle in the tab strip.
+pub(crate) fn pair_ink(hovered: bool, p: &Palette) -> Rgba {
+    if hovered {
+        p.surface(Part::StripButton, State::Hovered).ink_or(p.text)
+    } else {
+        p.surface(Part::StripButton, State::Rest).ink_or(p.text_secondary)
+    }
+}
+
 /// The handle of a split view in a slot `w` wide and `h` high: two panes side by side, the focused one filled when
-/// the pair is shown (`focused`).
-pub(crate) fn pair_handle(w: f32, h: f32, focused: Option<Half>, hovered: bool, p: &Palette) -> Div {
-    let (rest, over) = (p.surface(Part::StripButton, State::Rest), p.surface(Part::StripButton, State::Hovered));
-    let color = if hovered { over.ink_or(p.text) } else { rest.ink_or(p.text_secondary) };
+/// the pair is shown (`focused`), in `color`.
+pub(crate) fn pair_handle(w: f32, h: f32, focused: Option<Half>, color: Rgba) -> Div {
     let fill = focused.map(|half| match half {
         Half::Left => -1.0,
         Half::Right => 1.0,

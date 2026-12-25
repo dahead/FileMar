@@ -5,11 +5,11 @@
 //! the theme gives the hue. Windows 8 had no dark desktop: dark themes follow its charms, built the same way.
 
 use super::made::Made;
-use super::shade::{alpha, ring, shadow};
+use super::shade::{alpha, around, ring, shadow};
 use super::tint::{Step, gray, settled, sky_turn, slope, tone};
 use super::{
     Caption, DialogCorner, DropMark, ItemForm, ItemSkin, ItemStanding, Look, PairPlate, Part, PlaceMark, Radii,
-    Rounding, ScrollThumb, Sizes, SliderForm, SortMark, Stage, State, Surface, Titles,
+    Rounding, ScrollThumb, Sizes, SliderForm, SortMark, Stage, State, Surface, TitlePlace, Titles,
 };
 use crate::color::{Oklch, RgbaExt as _, hex, hex_alpha};
 use crate::geom::{V2, v2};
@@ -219,11 +219,6 @@ fn menu_shadow(p: &Palette) -> BoxShadow {
     BoxShadow::new(px(2.0), px(2.0), alpha(BLACK, p.brightness.dark_or(0.6, 0.28)).into()).blur_radius(px(4.0))
 }
 
-/// A solid frame `width` wide around an element.
-fn around(color: Rgba, width: f32) -> BoxShadow {
-    BoxShadow::new(px(0.0), px(0.0), color.into()).spread_radius(px(width))
-}
-
 impl Look for Windows8 {
     fn surface(&self, part: Part, state: State, p: &Palette) -> Surface {
         let chosen = matches!(state, State::Chosen | State::ChosenHovered);
@@ -414,6 +409,8 @@ impl Look for Windows8 {
                 close: v2(45.0, 20.0),
                 inset: v2(0.0, LINE - DIALOG_TITLE),
                 title_bar: DIALOG_TITLE,
+                frame: FRAME,
+                title: TitlePlace::Middle,
             },
             slider: SliderForm { knob: v2(11.0, 11.0), groove: 11.0 },
             scroll_thumb: ScrollThumb { width: 8.0, active_width: 10.0, radius: 0.0 },

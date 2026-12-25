@@ -4995,6 +4995,9 @@ msgstr ""
 msgid "prefs.look_help"
 msgstr ""
 
+msgid "prefs.look_windows10"
+msgstr ""
+
 msgid "prefs.look_windows8"
 msgstr ""
 

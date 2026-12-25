@@ -114,16 +114,19 @@ pub(super) fn view(
 type OnMode = Rc<dyn Fn(Who, Right, &mut App)>;
 
 fn permissions(mode: UnixMode, p: &Palette, on_mode: OnMode) -> Div {
+    /// The least space between the check boxes of two rows.
+    const BOX_GAP: f32 = 4.0;
     // A compact grid beside the "Permissions" label: one narrow column for the class, one per right.
     let cell = |d: Div| d.w(px(m::PERMISSION_CELL)).flex_none();
+    // The boxes of two rows never touch.
+    let row = (p.look.sizes().check + BOX_GAP).max(m::PROPERTIES_ROW + 2.0);
     let mut head = div().flex().text_size(px(m::FONT_SMALL)).child(cell(div()));
     for right in Right::ALL {
         head = head.child(cell(div()).text_color(p.text_secondary).child(right_name(right)));
     }
     let mut grid = div().flex().flex_col().child(head);
     for who in Who::ALL {
-        let mut line =
-            div().flex().items_center().h(px(m::PROPERTIES_ROW + 2.0)).child(cell(div()).child(who_name(who)));
+        let mut line = div().flex().items_center().h(px(row)).child(cell(div()).child(who_name(who)));
         for right in Right::ALL {
             let on_mode = on_mode.clone();
             let id = SharedString::from(format!("mode-{who:?}-{right:?}"));

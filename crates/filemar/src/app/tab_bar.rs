@@ -256,7 +256,7 @@ fn pair_element(
     let grab_x = item.x;
     let width = tabs.bar().tabs_width(tabs.strip(), tabs.splits(), &[left_id, right_id]);
     let tip = crate::commands::Command::get(crate::commands::Cmd::SplitView).text();
-    let handle = paint::pair_handle(item.w, height - m::TAB_TOP_GAP, shown, hovered, p)
+    let handle = paint::pair_handle(item.w, height - m::TAB_TOP_GAP, shown, paint::pair_ink(hovered, p))
         .id(key)
         .when(!dragging && !popup_open, |d| d.tooltip(Tooltip::text(tip)))
         .on_hover(cx.listener(move |root, over: &bool, window, cx| hover(root, key, *over, window, cx)))

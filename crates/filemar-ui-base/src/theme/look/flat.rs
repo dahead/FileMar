@@ -4,7 +4,7 @@
 use super::shade::{alpha, shadow};
 use super::{
     Caption, DialogCorner, DropMark, ItemForm, ItemSkin, ItemStanding, Look, PairPlate, Part, PlaceMark, Radii,
-    Rounding, ScrollThumb, Sizes, SliderForm, SortMark, Stage, State, Surface, Titles,
+    Rounding, ScrollThumb, Sizes, SliderForm, SortMark, Stage, State, Surface, TitlePlace, Titles,
 };
 use crate::color::{RgbaExt as _, SIGNAL_RED, hex, hex_alpha};
 use crate::geom::v2;
@@ -276,7 +276,13 @@ impl Look for Flat {
                 drop: m::TAB_TOP_GAP / 2.0,
                 end: 0.0,
             },
-            dialog: DialogCorner { close: v2(20.0, 20.0), inset: v2(4.0, 4.0), title_bar: 0.0 },
+            dialog: DialogCorner {
+                close: v2(20.0, 20.0),
+                inset: v2(4.0, 4.0),
+                title_bar: 0.0,
+                frame: 0.0,
+                title: TitlePlace::Middle,
+            },
             slider: SliderForm { knob: v2(20.0, 20.0), groove: 4.0 },
             scroll_thumb: ScrollThumb { width: 4.0, active_width: 7.0, radius: ROUND },
             titles: Titles { weight: FontWeight::SEMIBOLD, growth: 0.0, front_tab: FontWeight::SEMIBOLD },
