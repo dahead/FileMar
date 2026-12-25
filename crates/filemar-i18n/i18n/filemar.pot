@@ -5067,9 +5067,6 @@ msgstr ""
 msgid "prefs.open_download_page"
 msgstr ""
 
-msgid "prefs.open_drives_filemar"
-msgstr ""
-
 msgid "prefs.open_folders_filemar"
 msgstr ""
 
@@ -5299,6 +5296,9 @@ msgid "prefs.show_context_menu"
 msgstr ""
 
 msgid "prefs.show_full_path_tab"
+msgstr ""
+
+msgid "prefs.show_items_drives_filemar"
 msgstr ""
 
 msgid "prefs.show_navigation_pane"

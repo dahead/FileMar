@@ -4829,7 +4829,7 @@ msgid "prefs.downloading_filemar"
 msgstr "Downloading filemar {} …"
 
 msgid "prefs.drives_open_filemar_macos"
-msgstr "Drives open in filemar, and so does what other programs show in the Finder. macOS asks you to confirm. It always opens folders in the Finder; \"Open With\" offers filemar for them."
+msgstr "Drives open in filemar, and so does what other programs show in the Finder. macOS asks you to confirm. A folder double-clicked in the Finder stays there; drop it on the filemar icon in the Dock to open it here."
 
 msgid "prefs.e_g_code_full"
 msgstr "e.g. code, or the full path of a program or script"
@@ -5067,9 +5067,6 @@ msgstr "Open the context menu"
 msgid "prefs.open_download_page"
 msgstr "Open download page"
 
-msgid "prefs.open_drives_filemar"
-msgstr "Open drives with filemar"
-
 msgid "prefs.open_folders_filemar"
 msgstr "Open folders with filemar"
 
@@ -5300,6 +5297,9 @@ msgstr "Show in the context menu"
 
 msgid "prefs.show_full_path_tab"
 msgstr "Show the full path in tab titles"
+
+msgid "prefs.show_items_drives_filemar"
+msgstr "Show files, folders and drives in filemar"
 
 msgid "prefs.show_navigation_pane"
 msgstr "Show in the navigation pane"

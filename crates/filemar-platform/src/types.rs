@@ -174,7 +174,7 @@ impl Os {
     pub fn default_file_manager_label(self) -> &'static str {
         match self {
             Os::Linux | Os::Windows => filemar_i18n::tr_mark!("prefs.open_folders_filemar"),
-            Os::MacOs => filemar_i18n::tr_mark!("prefs.open_drives_filemar"),
+            Os::MacOs => filemar_i18n::tr_mark!("prefs.show_items_drives_filemar"),
         }
     }
 

@@ -28,7 +28,7 @@
 		<string>en</string>
 		<string>de</string>
 	</array>
-	<!-- "Open With" for folders and drives, and folders dropped on the Dock icon; the Finder stays the default. -->
+	<!-- Folders dropped on the Dock icon, and drives once the user makes filemar their default; the Finder stays it until then. -->
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
