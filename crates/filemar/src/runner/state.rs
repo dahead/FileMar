@@ -4,7 +4,7 @@
 use super::peers::{PeerEvent, Peers};
 use crate::window_list::{OpenWindow, PeerWindow};
 use filemar_core::session::WindowSession;
-use filemar_platform::{TrayEvent, TrayHandle};
+use filemar_platform::{ProcessEnd, TrayEvent, TrayHandle};
 use futures::channel::mpsc::UnboundedSender;
 use gpui::{App, Global, WindowHandle};
 
@@ -36,6 +36,8 @@ pub(super) struct Runner {
     /// An update is being installed: from the start of the installation until the new program confirms that it
     /// runs, or the installation failed.
     installing: bool,
+    /// What ends the process, as far as is known: from outside until filemar quits by itself.
+    end: ProcessEnd,
 }
 
 impl Global for Runner {}
@@ -51,6 +53,7 @@ impl Runner {
             tray_setting,
             peer_hover: None,
             installing: false,
+            end: ProcessEnd::FromOutside,
         }
     }
 
@@ -133,6 +136,15 @@ impl Runner {
 
     pub(super) fn set_installing(&mut self, on: bool) {
         self.installing = on;
+    }
+
+    /// filemar quits by itself.
+    pub(super) fn quits(&mut self) {
+        self.end = ProcessEnd::Quit;
+    }
+
+    pub(super) fn end(&self) -> ProcessEnd {
+        self.end
     }
 
     /// `window` shows the gap for another process' tab drag now; the one that showed it before.

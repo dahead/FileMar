@@ -27,6 +27,7 @@ mod open_vfs;
 mod polkit;
 mod pty;
 mod read;
+mod session_restart;
 mod shell;
 mod shell_folders;
 pub(crate) mod sockets;

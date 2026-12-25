@@ -1,5 +1,5 @@
 use crate::types::TrayCallback;
-use crate::types::{AccentColors, AccessGrant, Locale, TrayHandle, TraySpec};
+use crate::types::{AccentColors, AccessGrant, Locale, ProcessEnd, TrayHandle, TraySpec};
 use filemar_core::machine::FontFace;
 use filemar_core::update::{Installation, NoSelfUpdate};
 use std::io::{self, Write as _};
@@ -7,10 +7,19 @@ use std::path::Path;
 
 /// filemar's place in the system ([`crate::Platform::system`]).
 pub trait System: Send + Sync {
-    /// Asks the system to start filemar again with its windows after a system restart ("Restart apps after
-    /// signing in", Windows; the new process gets `Switch::Restart`). Nothing where the system has no such
-    /// thing.
-    fn register_restart(&self) {}
+    /// filemar runs and owns the session: from now on it comes back with its windows after a system restart, until
+    /// [`Self::settle_restart`] says otherwise. Windows ("Restart apps after signing in") and Linux start it with
+    /// `Switch::Restart`; macOS opens the programs that ran at logout by itself.
+    fn register_restart(&self);
+    /// The process that called [`Self::register_restart`] ends: after `end` by the user it does not come back.
+    /// Nothing on Windows, which only starts programs again that ran until the system went down.
+    fn settle_restart(&self, _end: ProcessEnd) {}
+    /// Whether the last process ended with its login session instead of being quit (on Linux also in a crash), so
+    /// this one brings its windows back; asked before [`Self::register_restart`]. `false` on Windows, where
+    /// `Switch::Restart` says it.
+    fn ended_with_session(&self) -> bool {
+        false
+    }
     /// The command line after the program name, unsplit, where the system keeps it (Windows: Explorer's arguments
     /// are split at commas, not like the C runtime does); `None` where the split arguments are all there is.
     fn raw_command_line(&self) -> Option<String>;

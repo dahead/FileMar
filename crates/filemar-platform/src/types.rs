@@ -63,6 +63,15 @@ pub struct LaunchRequest {
     pub run_as: RunAs,
 }
 
+/// What ends filemar's process ([`crate::System::settle_restart`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProcessEnd {
+    /// filemar quits by itself: the user quit it or closed its last window, or a new process takes its place.
+    Quit,
+    /// Something else ends it: the desktop went away, or the system asked it to quit.
+    FromOutside,
+}
+
 /// What became of a started program.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Started {

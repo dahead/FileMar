@@ -107,7 +107,7 @@ pub(crate) fn single_instance(command_line: &CommandLine, config_dir: &ConfigDir
 /// The socket name: with its own config folder (`FILEMAR_CONFIG_DIR`) filemar is another instance, so a test run
 /// never hands its folders to the filemar on the desktop. FNV-1a keeps the name the same across builds.
 fn instance_name(config_dir: &ConfigDir) -> String {
-    if std::env::var_os("FILEMAR_CONFIG_DIR").is_none_or(|d| d.is_empty()) {
+    if !ConfigDir::is_overridden() {
         return filemar_core::APP_NAME.to_owned();
     }
     let hash = config_dir

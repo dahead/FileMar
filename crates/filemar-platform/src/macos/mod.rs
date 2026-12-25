@@ -33,6 +33,7 @@ mod plist;
 mod privacy;
 mod programs;
 mod pty;
+mod session_restart;
 pub(crate) mod sockets;
 mod tags;
 mod thumbnails;

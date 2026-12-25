@@ -2,14 +2,14 @@
 
 use super::{
     MacPlatform, accent, admin_script::AdminScript, applications, autostart, installation, language, opener, privacy,
-    programs, pty, tray,
+    programs, pty, session_restart, tray,
 };
 use crate::areas::{Elevation, Launcher, Shells, System};
 use crate::common::unsupported;
 use crate::pty::{PtySize, SpawnedPty};
 use crate::types::{
-    AccentColors, AccessGrant, AppInfo, AppStart, AppsFor, LaunchRequest, Locale, ParentWindow, RunAs, Started,
-    TrayCallback, TrayHandle, TraySpec,
+    AccentColors, AccessGrant, AppInfo, AppStart, AppsFor, LaunchRequest, Locale, ParentWindow, ProcessEnd, RunAs,
+    Started, TrayCallback, TrayHandle, TraySpec,
 };
 use crate::unix;
 use filemar_core::launch::ShellInfo;
@@ -78,6 +78,18 @@ impl Launcher for MacPlatform {
 }
 
 impl System for MacPlatform {
+    fn register_restart(&self) {
+        session_restart::register();
+    }
+
+    fn settle_restart(&self, end: ProcessEnd) {
+        session_restart::settle(end);
+    }
+
+    fn ended_with_session(&self) -> bool {
+        session_restart::is_left()
+    }
+
     fn raw_command_line(&self) -> Option<String> {
         None
     }

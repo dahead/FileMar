@@ -116,6 +116,9 @@ fn ask_in_window(cx: &mut App) {
 
 /// Quits the process; the session is written by [`exiting`].
 pub(super) fn quit(cx: &mut App) {
+    if let Some(runner) = Runner::try_get_mut(cx) {
+        runner.quits();
+    }
     cx.quit();
 }
 
@@ -126,6 +129,11 @@ pub(super) fn exiting(cx: &mut App) {
     windows::session::collect(state::hidden_sessions(cx), cx);
     crate::app_state::startup::finish(cx);
     watch.step("session and settings saved");
+    // Before the other processes are told: the one replacing this one registers itself once this one is gone.
+    if let Some(end) = Runner::try_get(cx).map(Runner::end).filter(|_| !SessionStore::is_separate(cx)) {
+        filemar_platform::current().system().settle_restart(end);
+        watch.step("coming back after a system restart settled");
+    }
     let (tray, peers) = match Runner::try_get_mut(cx) {
         Some(r) => (r.take_tray(), r.take_peers()),
         None => (None, None),

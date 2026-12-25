@@ -320,13 +320,15 @@ install:
 
 uninstall:
 	@$(INSTALL_DIRS)
-	# What filemar's settings set up for the user running this: the autostart entry and "Open folders with filemar"
+	# What filemar set up for the user running this: the autostart entries and "Open folders with filemar"
 	# (filemar.desktop as the default for folders in mimeapps.list; it leaves the line, a line left empty goes).
 	config="$${XDG_CONFIG_HOME:-$$HOME/.config}"
-	if [[ -f "$$config/autostart/filemar.desktop" ]]; then
-	    rm -f "$$config/autostart/filemar.desktop"
-	    echo "removed $$config/autostart/filemar.desktop"
-	fi
+	for entry in filemar.desktop filemar-restart.desktop; do
+	    if [[ -f "$$config/autostart/$$entry" ]]; then
+	        rm -f "$$config/autostart/$$entry"
+	        echo "removed $$config/autostart/$$entry"
+	    fi
+	done
 	mimeapps="$$config/mimeapps.list"
 	if [[ -f "$$mimeapps" ]] && grep -Eq '^inode/directory=(.*;)?filemar\.desktop(;|$$)' "$$mimeapps"; then
 	    sed --follow-symlinks -i -E \

@@ -111,8 +111,3 @@ showing it in the process list has to be tried on a Mac.
 
 Windows can show the system's own context menu. The counterpart on macOS would be the services and the Finder's quick
 actions. Linux has no such menu either.
-
-## 98. macOS: windows come back after a system restart
-
-Windows starts filemar again with its windows after a system restart. On macOS only starting at login is there. Linux
-lacks this too.

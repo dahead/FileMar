@@ -2,10 +2,12 @@
 
 use super::{
     LinuxPlatform, accent, autostart, default_fm, desktop_entry, folder_programs, fonts, installation, polkit::Polkit,
-    pty, shell, terminal, tray, xdg,
+    pty, session_restart, shell, terminal, tray, xdg,
 };
 use crate::areas::{Launcher, Shells, System};
-use crate::types::{AppInfo, AppsFor, LaunchRequest, ParentWindow, RunAs, Started, TrayCallback, TrayHandle, TraySpec};
+use crate::types::{
+    AppInfo, AppsFor, LaunchRequest, ParentWindow, ProcessEnd, RunAs, Started, TrayCallback, TrayHandle, TraySpec,
+};
 use crate::unix;
 use filemar_core::machine::FontFace;
 use filemar_core::update::HttpsUrl;
@@ -73,6 +75,22 @@ impl Launcher for LinuxPlatform {
 }
 
 impl System for LinuxPlatform {
+    fn register_restart(&self) {
+        if let Err(e) = session_restart::register() {
+            crate::common::diagnostic(format_args!("cannot register for the next login: {e}"));
+        }
+    }
+
+    fn settle_restart(&self, end: ProcessEnd) {
+        if let Err(e) = session_restart::settle(end) {
+            crate::common::diagnostic(format_args!("cannot remove the entry for the next login: {e}"));
+        }
+    }
+
+    fn ended_with_session(&self) -> bool {
+        session_restart::is_left()
+    }
+
     fn default_file_manager(&self, _exe: &Path) -> bool {
         default_fm::is_default()
     }
@@ -86,7 +104,8 @@ impl System for LinuxPlatform {
     }
 
     fn set_autostart(&self, exe: Option<&Path>) -> io::Result<()> {
-        autostart::set(exe)
+        autostart::set(exe)?;
+        session_restart::follow_autostart()
     }
 
     fn ui_font(&self) -> Option<FontFace> {

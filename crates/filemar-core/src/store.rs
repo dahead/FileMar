@@ -66,10 +66,19 @@ pub struct ConfigDir(PathBuf);
 impl ConfigDir {
     /// The config folder of this process (`FILEMAR_CONFIG_DIR`, else the system's place for it).
     pub fn current() -> ConfigDir {
-        if let Some(dir) = std::env::var_os("FILEMAR_CONFIG_DIR").filter(|d| !d.is_empty()) {
-            return ConfigDir(PathBuf::from(dir));
-        }
-        ConfigDir(dirs::config_dir().unwrap_or_else(std::env::temp_dir).join(crate::APP_NAME))
+        ConfigDir::overriding()
+            .unwrap_or_else(|| ConfigDir(dirs::config_dir().unwrap_or_else(std::env::temp_dir).join(crate::APP_NAME)))
+    }
+
+    /// The folder `FILEMAR_CONFIG_DIR` names.
+    fn overriding() -> Option<ConfigDir> {
+        std::env::var_os("FILEMAR_CONFIG_DIR").filter(|d| !d.is_empty()).map(|d| ConfigDir(PathBuf::from(d)))
+    }
+
+    /// This process has a config folder of its own (`FILEMAR_CONFIG_DIR`): it is another instance than the usual
+    /// filemar and leaves alone what belongs to that one.
+    pub fn is_overridden() -> bool {
+        ConfigDir::overriding().is_some()
     }
 
     /// The folder itself (to show it, to open it).

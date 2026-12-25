@@ -132,7 +132,9 @@ fn main() {
     // Started at sign-in while filemar runs in the background: the windows wait in the tray.
     let autostart = command_line.args.has(&filemar_core::launch::Switch::Autostart);
     let visible = !(autostart && settings.windows.run_in_background);
-    let windows = launch::start_windows(&settings, &session, command_line.folder(), command_line.restart());
+    // The last process ended with its login session (a system restart): its windows come back like after a restart.
+    let comes_back = command_line.restart() || (!separate && platform.system().ended_with_session());
+    let windows = launch::start_windows(&settings, &session, command_line.folder(), comes_back);
     if visible {
         list::prefetch::start(&windows, settings.list.max_learned_folders);
     }
@@ -155,7 +157,7 @@ fn main() {
         };
         app_state::startup::install(start, cx);
         if !separate {
-            // "Restart apps after signing in": the windows come back after a Windows restart or update.
+            // The windows come back after a system restart.
             platform.system().register_restart();
         }
         if let Some(notice) = StoreNotice::of(StoredFile::Settings, &settings_report) {
