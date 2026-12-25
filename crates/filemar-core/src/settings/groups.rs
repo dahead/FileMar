@@ -126,7 +126,7 @@ impl Default for ListPrefs {
             scroll_lines: ScrollLines::new(3),
             show_hidden: false,
             show_duplicate_entries: false,
-            show_thumbnails: false,
+            show_thumbnails: true,
             row_thumbnail_min: RowThumbnailMin::default(),
             thumbnails_ahead: false,
             saved_views: BTreeMap::new(),
