@@ -245,7 +245,11 @@ impl PopupMenu {
                 metrics.row_height
             })
             .gap(if icons { px(2.) } else { PADDING })
-            .when(!icons, |d| d.pl(ROW_INSET).pr(PADDING));
+            .when(!icons, |d| d.pl(ROW_INSET).pr(PADDING))
+            // Icons over words of different lengths: equal cells keep the icons evenly spaced.
+            .when(icons && label.is_none(), |d| {
+                d.grid().grid_cols_min_content(choices.len() as u16)
+            });
         if let Some(label) = label {
             // The label starts flush with the other rows' labels.
             row = row
@@ -298,7 +302,7 @@ impl PopupMenu {
                         .justify_center()
                         .gap(px(3.))
                         .h_full()
-                        .px(px(6.))
+                        .px(px(4.))
                         .rounded(metrics.row_radius)
                         .when(highlighted, |d| d.bg(colors.highlight))
                         .text_color(color)

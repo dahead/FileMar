@@ -221,6 +221,15 @@ pub enum DropMark {
     UpAndDown,
 }
 
+/// Where a column's head shows the sort order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SortMark {
+    /// Beside the label.
+    AtLabel,
+    /// At the head's right end.
+    AtEdge,
+}
+
 /// Sizes that differ between the looks.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sizes {
@@ -264,6 +273,9 @@ pub trait Look: Sync {
 
     /// What a drop-down shows at its end.
     fn drop_mark(&self) -> DropMark;
+
+    /// Where a column's head shows the sort order.
+    fn sort_mark(&self) -> SortMark;
 
     fn sizes(&self) -> Sizes;
 }

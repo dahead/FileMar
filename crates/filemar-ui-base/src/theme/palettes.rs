@@ -2,9 +2,16 @@
 
 use super::look::{Flat, Look};
 use crate::color::Brightness::{self, Dark, Light};
-use crate::color::hex;
+use crate::color::{RgbaExt as _, hex};
 use filemar_core::settings::Theme;
 use gpui::{App, Rgba};
+
+/// The least contrast of a placeholder to its field.
+const PLACEHOLDER_CONTRAST: f32 = 4.5;
+/// The least contrast of what is disabled to its ground.
+const DISABLED_CONTRAST: f32 = 2.6;
+/// The least contrast of a line between entries to its ground.
+const DIVIDER_CONTRAST: f32 = 1.3;
 
 #[derive(Clone, Copy)]
 pub struct Palette {
@@ -35,6 +42,23 @@ impl Palette {
     /// The tint behind selected text and selected entries: the accent, see-through.
     pub fn selection_tint(&self) -> Rgba {
         Rgba { a: 0.35, ..self.accent }
+    }
+
+    /// A field's placeholder: quiet, but to be read.
+    pub fn placeholder(&self) -> Rgba {
+        self.text_tertiary.legible_on(self.content, PLACEHOLDER_CONTRAST)
+    }
+
+    /// Text and icons of what cannot be used now, on `ground`. Dark grounds make the quiet text stand out more than
+    /// light ones do, so there it sinks back into them.
+    pub fn disabled_on(&self, ground: Rgba) -> Rgba {
+        let share = self.brightness.dark_or(0.62, 1.0);
+        super::mix(ground, self.text_tertiary, share).legible_on(ground, DISABLED_CONTRAST)
+    }
+
+    /// The line between groups of entries on `ground`: the divider, made to show where the two are nearly alike.
+    pub fn divider_on(&self, ground: Rgba) -> Rgba {
+        self.divider.legible_on(ground, DIVIDER_CONTRAST)
     }
 
     /// Text and icons on an accent fill.

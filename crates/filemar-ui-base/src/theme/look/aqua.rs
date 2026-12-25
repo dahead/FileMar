@@ -3,7 +3,9 @@
 //! sheets of light. The grays are those measured in Leopard; they give the lightness, the theme gives hue and
 //! strength. Dark themes have steps of their own, built the same way.
 
-use super::{DropMark, ItemForm, ItemSkin, ItemStanding, Look, Part, Rounding, Seat, Sizes, Stage, State, Surface};
+use super::{
+    DropMark, ItemForm, ItemSkin, ItemStanding, Look, Part, Rounding, Seat, Sizes, SortMark, Stage, State, Surface,
+};
 use crate::color::{Oklch, RgbaExt as _, hex, hex_alpha};
 use crate::geom::V2;
 use crate::theme::{Palette, mix};
@@ -667,6 +669,10 @@ impl Look for Aqua {
 
     fn drop_mark(&self) -> DropMark {
         DropMark::UpAndDown
+    }
+
+    fn sort_mark(&self) -> SortMark {
+        SortMark::AtEdge
     }
 
     fn sizes(&self) -> Sizes {

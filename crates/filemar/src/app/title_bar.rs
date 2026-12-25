@@ -134,6 +134,8 @@ impl Frame {
             .justify_center()
             .w(px(m::CAPTION_BUTTON_WIDTH))
             .h_full()
+            // On the center line of the tabs, which start below the window's edge.
+            .pt(px(m::TAB_TOP_GAP))
             .window_control_area(area)
             .hover(|s| s.bg(hover_fill))
             .active(|s| s.bg(press_fill))

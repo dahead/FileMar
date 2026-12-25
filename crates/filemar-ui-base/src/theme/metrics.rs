@@ -40,6 +40,11 @@ pub const RESIZE_BORDER: f32 = 6.0;
 
 pub const FONT_BODY: f32 = 14.0;
 pub const FONT_SMALL: f32 = 12.0;
+/// Line height of the bars' and the sidebar's labels: even like their rows, so text sits on the icons' center line
+/// instead of a pixel above it.
+pub const LINE_LABEL: f32 = 20.0;
+/// Lines of painted lists: this many times the font size. Tight: names under icons get two lines in a fixed cell.
+pub const LINE_LIST: f32 = 1.25;
 /// Bold names on maps (the metro map's stations) and the name of a map's top.
 pub const FONT_MAP: f32 = 15.0;
 pub const FONT_MAP_TITLE: f32 = 19.0;
@@ -76,7 +81,7 @@ pub const LIST_ROW_HEIGHT: f32 = 28.0;
 pub const LIST_HEADER_HEIGHT: f32 = 30.0;
 /// Half the width of the sort chevron at a header cell's right edge, and the gap between it and the label.
 pub const SORT_ARROW_HALF: f32 = 4.0;
-pub const SORT_ARROW_GAP: f32 = 4.0;
+pub const SORT_ARROW_GAP: f32 = 6.0;
 /// Small icons (details, list).
 pub const ICON_SMALL: f32 = 16.0;
 /// Horizontal padding inside a cell.
@@ -100,6 +105,8 @@ pub const ZOOM_ROW_PAD: f32 = 12.0;
 pub const TILE_WIDTH: f32 = 280.0;
 pub const TILE_HEIGHT: f32 = 68.0;
 pub const TILE_ICON: f32 = 48.0;
+/// Space between the lines of a tile.
+pub const TILE_LINE_GAP: f32 = 2.0;
 /// Icon views: cell = icon + this much width, icon + text lines below.
 pub const ICON_CELL_EXTRA_WIDTH: f32 = 44.0;
 pub const ICON_CELL_TEXT_HEIGHT: f32 = 42.0;
@@ -196,7 +203,7 @@ pub const DIALOG_PADDING: i8 = 24;
 /// The close button (X) in a dialog's top right corner (and the maximize button beside it) and its distance from the
 /// corner: both lie wholly in the dialog's padding, so they never cover its content or a scroll bar at its edge.
 pub const DIALOG_CLOSE_BUTTON: f32 = 20.0;
-pub const DIALOG_CLOSE_INSET: f32 = 3.0;
+pub const DIALOG_CLOSE_INSET: f32 = 4.0;
 const _: () = assert!(DIALOG_CLOSE_INSET + DIALOG_CLOSE_BUTTON <= DIALOG_PADDING as f32);
 
 // ---- Search, preview, dialogs (phase 9)
@@ -305,7 +312,7 @@ pub const SWITCH_WIDTH: f32 = 40.0;
 pub const SWITCH_HEIGHT: f32 = 20.0;
 pub const SWITCH_KNOB: f32 = 12.0;
 /// Theme preview cards.
-pub const THEME_CARD_WIDTH: f32 = 128.0;
-pub const THEME_CARD_HEIGHT: f32 = 80.0;
+pub const THEME_CARD_WIDTH: f32 = 134.0;
+pub const THEME_CARD_HEIGHT: f32 = 84.0;
 /// Shortcut button (key cap) in the shortcut list.
 pub const KEYCAP_WIDTH: f32 = 170.0;

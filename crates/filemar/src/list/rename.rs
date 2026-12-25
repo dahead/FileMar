@@ -165,12 +165,12 @@ impl FileList {
     /// Where the text field goes (window coordinates): over the name of the renamed item; `None` when it is not
     /// shown (the rename ends then).
     pub(super) fn rename_rect(&self, views: &ViewStates) -> Option<Rect> {
-        let item = match self.rename.subject()? {
+        let renamed = match self.rename.subject()? {
             Renamed::Listed(item) => *item,
             Renamed::Picked(_) => return self.read_view(views, |v, vcx| v.rename_pick_at(vcx)),
         };
-        let row = row_of(self.core.shown().view(), item)?;
-        match self.read_view(views, |v, vcx| v.rename_at(vcx, item)) {
+        let row = row_of(self.core.shown().view(), renamed)?;
+        match self.read_view(views, |v, vcx| v.rename_at(vcx, renamed)) {
             RenameAt::Rows => {}
             RenameAt::At(rect) => return Some(rect),
             RenameAt::Hidden => return None,
@@ -192,7 +192,8 @@ impl FileList {
             }
             ClassicMode::Tiles => {
                 let left = item.left() + m::CELL_PAD + icon + m::ICON_GAP - 2.0;
-                let top = (cy - h * 1.5).max(item.top() + 4.0);
+                let sized = !self.core.listing().item(renamed).is_dir();
+                let top = filemar_view::rows::tile_name_y(cy, sized) - h / 2.0;
                 Rect::from_min_max(v2(left, top), v2(item.right() - 4.0, top + h))
             }
             ClassicMode::MediumIcons | ClassicMode::LargeIcons => {

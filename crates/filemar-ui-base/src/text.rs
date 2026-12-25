@@ -57,8 +57,7 @@ impl<'a> Painter<'a> {
     pub fn new(window: &'a mut Window, cx: &'a mut App) -> Self {
         let style = window.text_style();
         let font = style.font();
-        // Tight: names under icons get two lines in a fixed cell.
-        let line_body = px(crate::theme::metrics::FONT_BODY * 1.25);
+        let line_body = px(crate::theme::metrics::FONT_BODY * crate::theme::metrics::LINE_LIST);
         Painter {
             window,
             cx,
@@ -97,7 +96,7 @@ impl<'a> Painter<'a> {
     pub fn line_height(&self, size: Size) -> f32 {
         match size {
             Size::Body => f32::from(self.line_body),
-            _ => f32::from(self.font_size(size)) * 1.25,
+            _ => f32::from(self.font_size(size)) * crate::theme::metrics::LINE_LIST,
         }
     }
 
@@ -252,6 +251,20 @@ impl<'a> Painter<'a> {
         };
         self.line(&line, x, pos.y, size);
         w
+    }
+
+    /// Paints `text` from `pos` (vertically centered), ending in "…" where it would reach beyond `right`.
+    pub fn text_up_to(&mut self, pos: V2, right: f32, text: &str, size: Size, color: Rgba) {
+        let line = self.shape(text, size, color);
+        let room = right - pos.x;
+        if f32::from(line.width()) <= room {
+            return self.line(&line, pos.x, pos.y, size);
+        }
+        let room = (room - self.glyph_width('…', size)).max(0.0);
+        let cut = line.index_for_x(px(room)).unwrap_or(0);
+        let cut = (0..=cut).rev().find(|&i| text.is_char_boundary(i)).unwrap_or(0);
+        let line = self.shape_with_ellipsis(text[..cut].trim_end(), size, color);
+        self.line(&line, pos.x, pos.y, size);
     }
 
     /// The name shaped for `max` width, shortened in the middle if needed; the flag says whether it was shortened.

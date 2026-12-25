@@ -137,6 +137,7 @@ impl Navigator {
         );
         div()
             .id("nav_main")
+            .line_height(px(m::LINE_LABEL))
             .flex()
             .flex_none()
             .items_center()

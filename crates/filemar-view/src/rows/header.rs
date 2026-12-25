@@ -10,7 +10,7 @@ use filemar_fs::listing::SortDirection;
 use filemar_i18n::t;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size};
-use filemar_ui_base::theme::look::{Part, State, Surface};
+use filemar_ui_base::theme::look::{Part, SortMark, State, Surface};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::Rgba;
 
@@ -155,6 +155,7 @@ pub(super) fn paint(h: &mut Header, core: &ListCore, painter: &mut Painter, bar:
     };
     let hover = if hovering { h.column_at(pointer).map(|c| c.column) } else { None };
     let held = h.held();
+    let last = h.cols.last().filter(|_| h.total_width() <= h.avail + 0.5).map(|c| c.column);
     painter.clipped(bar, |pt| {
         for &ShownColumn { column: c, spec, x, width: w } in &h.cols {
             let rect = Rect::from_min_size(v2(left + x, bar.top()), v2(w, m::LIST_HEADER_HEIGHT));
@@ -170,25 +171,35 @@ pub(super) fn paint(h: &mut Header, core: &ListCore, painter: &mut Painter, bar:
             if state != State::Rest {
                 pt.surface(rect.shrink2(p.look.sizes().head_inset), &skin, 0.0);
             }
-            // The sort chevron stays at the cell's right edge while the column is resized; the label ends before it.
-            let arrow_x = rect.right() - m::CELL_PAD - m::SORT_ARROW_HALF;
-            let mut text_clip = rect.shrink2(v2(2.0, 0.0));
-            if sorted {
-                let end = arrow_x - m::SORT_ARROW_HALF - m::SORT_ARROW_GAP;
-                text_clip = Rect::from_min_max(text_clip.min, v2(end.max(text_clip.left()), text_clip.bottom()));
-            }
-            let text_clip = text_clip.intersect(bar);
-            pt.clipped(text_clip, |pt| {
-                pt.text(
-                    v2(rect.left() + m::CELL_PAD, rect.center().y),
-                    Align::Left,
-                    t(spec.label),
-                    Size::Body,
-                    skin.ink_or(p.text_secondary),
-                )
+            // The label stands over its values. The sort chevron never leaves the cell: a label too long for both ends
+            // before it.
+            let label = pt.shape(t(spec.label), Size::Body, skin.ink_or(p.text_secondary));
+            let label_width = f32::from(label.width());
+            let (start, end) = (rect.left() + m::CELL_PAD, rect.right() - m::CELL_PAD);
+            let chevron = 2.0 * m::SORT_ARROW_HALF + m::SORT_ARROW_GAP;
+            let (label_end, chevron_at) = match (sorted, p.look.sort_mark()) {
+                (false, _) => (end, None),
+                (true, SortMark::AtLabel) if spec.align == Align::Left => {
+                    let label_end = (start + label_width).min(end - chevron);
+                    (label_end, Some(label_end + m::SORT_ARROW_GAP + m::SORT_ARROW_HALF))
+                }
+                (true, SortMark::AtLabel | SortMark::AtEdge) => (end - chevron, Some(end - m::SORT_ARROW_HALF)),
+            };
+            let label_start = match spec.align {
+                Align::Left => start,
+                Align::Center => (start + label_end - label_width) / 2.0,
+                Align::Right => label_end - label_width,
+            };
+            let text_clip = Rect::from_min_max(v2(start, rect.top()), v2((label_end + 1.0).max(start), rect.bottom()));
+            pt.clipped(text_clip.intersect(bar), |pt| {
+                pt.line(&label, label_start.max(start), rect.center().y, Size::Body)
             });
-            if sorted {
-                sort_arrow(pt, v2(arrow_x, rect.center().y), direction, skin.mark_or(p.text_tertiary));
+            if let Some(x) = chevron_at {
+                sort_arrow(pt, v2(x, rect.center().y), direction, skin.mark_or(p.text_secondary));
+            }
+            // The last head ends with the list: nothing follows that a line would set it apart from.
+            if last == Some(c) {
+                continue;
             }
             let line =
                 Rect::from_min_max(v2(rect.right() - 1.0, rect.top() + 7.0), v2(rect.right(), rect.bottom() - 7.0));

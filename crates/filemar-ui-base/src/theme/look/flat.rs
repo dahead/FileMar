@@ -1,8 +1,8 @@
 //! The flat look: plain surfaces in the Fluent 2 / Windows 11 manner. A part's states differ by a trace of the text
 //! or accent color on the ground it lies on.
 
-use super::{DropMark, ItemForm, ItemSkin, ItemStanding, Look, Part, Rounding, Sizes, Stage, State, Surface};
-use crate::color::hex_alpha;
+use super::{DropMark, ItemForm, ItemSkin, ItemStanding, Look, Part, Rounding, Sizes, SortMark, Stage, State, Surface};
+use crate::color::{RgbaExt as _, hex_alpha};
 use crate::geom::v2;
 use crate::theme::{Palette, metrics as m, mix};
 use gpui::{BoxShadow, Rgba, px};
@@ -11,6 +11,9 @@ pub struct Flat;
 
 /// Height of the buttons in the bars: they keep clear of the bars' edges.
 const TOOL_BUTTON: f32 = 28.0;
+
+/// The least contrast of the quiet text on a tinted list item.
+const QUIET_CONTRAST: f32 = 5.5;
 
 /// No fill.
 const CLEAR: Rgba = hex_alpha(0, 0.0);
@@ -28,6 +31,16 @@ fn trace(ground: Rgba, state: State, rest: Option<f32>, hovered: f32, pressed: f
         State::Rest | State::Chosen | State::Focused | State::Disabled => rest,
     };
     share.map_or(CLEAR, |share| mix(ground, p.text, share))
+}
+
+/// The ground of the tabs: a step darker than the theme's on light grounds, where white has little to stand out from.
+fn strip(p: &Palette) -> Rgba {
+    p.brightness.dark_or(p.window, mix(p.window, p.text, 0.035))
+}
+
+/// The front tab: always lighter than the strip and than the group it may stand in.
+fn front(p: &Palette) -> Rgba {
+    p.brightness.dark_or(mix(p.layer, p.text, 0.08), p.content)
 }
 
 /// What a push button is made of: paper on light grounds, a lighter piece of the bars on dark ones.
@@ -53,7 +66,7 @@ impl Look for Flat {
     fn surface(&self, part: Part, state: State, p: &Palette) -> Surface {
         let chosen = matches!(state, State::Chosen | State::ChosenHovered);
         match part {
-            Part::TabStrip => Surface::filled(p.window),
+            Part::TabStrip => Surface::filled(strip(p)),
             Part::Frame | Part::Bar => Surface::filled(p.layer),
             Part::StatusBar => Surface::filled(p.layer).bordered(p.divider),
             // The navigation pane belongs to the bars; the files and their preview are sheets lying on them.
@@ -63,20 +76,20 @@ impl Look for Flat {
             Part::Shelf => Surface::filled(p.layer),
             Part::Tab => match state {
                 State::Chosen | State::ChosenHovered => {
-                    Surface::filled(p.layer).bordered(p.divider).shaded([shadow(1.0, 2.0, 0.0, 0.07)])
+                    Surface::filled(front(p)).bordered(p.divider).shaded([shadow(1.0, 2.0, 0.0, 0.07)])
                 }
                 State::Rest | State::Hovered | State::Pressed | State::Focused | State::Disabled => {
-                    Surface::filled(trace(p.window, state, None, 0.07, 0.07, p))
+                    Surface::filled(trace(strip(p), state, None, 0.07, 0.07, p))
                 }
             },
-            Part::StripButton => Surface::filled(trace(p.window, state, None, 0.09, 0.05, p)),
+            Part::StripButton => Surface::filled(trace(strip(p), state, None, 0.09, 0.05, p)),
             Part::ToolDivider => Surface::filled(p.divider),
             Part::ToolRow => Surface::filled(CLEAR),
             Part::ToolButton(_) => match state {
                 // Several are on all the time: the icon alone has the accent color, which else marks the selection.
                 State::Chosen => Surface::filled(mix(p.layer, p.text, 0.08)).marked(p.accent),
                 State::ChosenHovered => Surface::filled(mix(p.layer, p.text, 0.12)).marked(p.accent),
-                State::Disabled => Surface::filled(CLEAR).inked(p.text_tertiary),
+                State::Disabled => Surface::filled(CLEAR).inked(p.disabled_on(p.layer)),
                 State::Rest | State::Hovered | State::Pressed | State::Focused => {
                     Surface::filled(trace(p.layer, state, None, 0.06, 0.10, p))
                 }
@@ -98,7 +111,7 @@ impl Look for Flat {
                 let edge = if state == State::Focused { p.accent } else { mix(p.divider, p.text, 0.12) };
                 let button = Surface::filled(trace(raised(p), state, Some(0.0), 0.04, 0.09, p)).bordered(edge);
                 match state {
-                    State::Disabled => Surface::filled(CLEAR).bordered(p.divider).inked(p.text_tertiary),
+                    State::Disabled => Surface::filled(CLEAR).bordered(p.divider).inked(p.disabled_on(p.layer)),
                     State::Pressed => button,
                     State::Rest | State::Hovered | State::Chosen | State::ChosenHovered | State::Focused => {
                         button.shaded([shadow(1.0, 2.0, 0.0, 0.06)])
@@ -177,7 +190,7 @@ impl Look for Flat {
             ground: tint.map(|tint| Surface::filled(tint).rounded(m::RADIUS_CONTROL as f32)),
             under: tint.unwrap_or(p.content),
             ink: p.text,
-            quiet_ink: p.text_secondary,
+            quiet_ink: tint.map_or(p.text_secondary, |tint| p.text_secondary.legible_on(tint, QUIET_CONTRAST)),
             plate: None,
             focus_line: Some(p.accent),
         }
@@ -197,6 +210,10 @@ impl Look for Flat {
 
     fn drop_mark(&self) -> DropMark {
         DropMark::Down
+    }
+
+    fn sort_mark(&self) -> SortMark {
+        SortMark::AtLabel
     }
 
     fn sizes(&self) -> Sizes {

@@ -37,6 +37,8 @@ impl Render for SettingsDialog {
         let content = scroll::scroll_y("settings-page", self.scroll(), p)
             .flex_1()
             .min_h_0()
+            // The scroll bar runs in the dialog's padding: the cards end where the footer's button does.
+            .mr(px(-m::SETTINGS_SPACE_L))
             .pr(px(m::SETTINGS_SPACE_L))
             .children(column);
         modal::dialog_frame(width, p)
@@ -144,6 +146,9 @@ fn footer(p: &Palette, cx: &mut Context<SettingsDialog>) -> Div {
         .items_center()
         .justify_end()
         .gap(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S))
+        // The page scrolls away under this line.
+        .border_t_1()
+        .border_color(p.divider_on(p.popup))
         .pt(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S))
         .child(help_text(t("prefs.changes_take_effect_immediately"), p))
         .child(button("close", t("common.close"), p).on_click(cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::Close))))

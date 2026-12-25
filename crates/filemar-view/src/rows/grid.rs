@@ -85,13 +85,13 @@ pub(super) fn paint(
                 }
                 let lh = painter.line_height(Size::Body);
                 let small = painter.line_height(Size::Small);
-                let mut y = cy - lh * 1.5 + 2.0 + lh / 2.0;
+                let mut y = tile_name_y(cy, !it.is_dir());
                 painter.line(&line, x0, y, Size::Body);
                 if !tags.is_empty() {
                     let left = x0 + f32::from(line.width()) + m::TAG_GAP;
                     marks::paint_dots(painter, left, y, tags, list.status().tag_colors, under);
                 }
-                y += lh / 2.0 + small / 2.0 + 2.0;
+                y += lh / 2.0 + small / 2.0 + m::TILE_LINE_GAP;
                 let mut buf = list.core.viewport_mut().take_scratch();
                 buf.clear();
                 let ty = list.core.listing().file_type(item);
@@ -104,7 +104,7 @@ pub(super) fn paint(
                 painter.clipped(clip, |pt| pt.text(v2(x0, y), Align::Left, &buf, Size::Small, secondary));
                 if !it.is_dir() {
                     format::size_human(it.size, &mut buf);
-                    let y = y + small + 2.0;
+                    let y = y + small + m::TILE_LINE_GAP;
                     painter.clipped(clip, |pt| pt.text(v2(x0, y), Align::Left, &buf, Size::Small, secondary));
                 }
                 list.core.viewport_mut().put_scratch(buf);
@@ -131,6 +131,13 @@ pub(super) fn paint(
         }
     }
     rows
+}
+
+/// The center of a tile's name when the tile's is `center`: name, type and, where the item has one (`sized`), its
+/// size stand as one block beside the icon.
+pub fn tile_name_y(center: f32, sized: bool) -> f32 {
+    let lines_below = if sized { 2.0 } else { 1.0 };
+    center - lines_below * (m::FONT_SMALL * m::LINE_LIST + m::TILE_LINE_GAP) / 2.0
 }
 
 /// Where the icon of the icon views lies in its cell.

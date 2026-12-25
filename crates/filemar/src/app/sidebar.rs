@@ -137,6 +137,7 @@ impl NavPane {
             .border_r_1()
             .dress(&p.surface(Part::Sidebar, State::Rest))
             .text_size(px(m::FONT_BODY * zoom))
+            .line_height(px(m::LINE_LABEL * zoom))
             .child(list)
             .child(crate::widgets::wheel_zoom::ctrl_wheel(move |step, _, cx| {
                 let _ = root.update(cx, |_, cx| NavPane::zoom(filemar_core::zoom::ZoomChange::Step(step), cx));

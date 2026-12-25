@@ -34,6 +34,26 @@ pub(crate) fn glyph(g: Glyph, size: f32, color: Rgba) -> AnyElement {
         let bar = div().w(px(10.0)).h(px(1.0)).bg(color);
         return div().flex().flex_none().items_center().justify_center().size(px(size)).child(bar).into_any_element();
     }
+    // Strokes along the pixel grid blur at half pixels, boxes snap to it.
+    if g == Glyph::Maximize || g == Glyph::Restore {
+        let frame = || div().absolute().border_color(color);
+        let picture = div().relative().size(px(10.0));
+        let picture = if g == Glyph::Maximize {
+            picture.child(frame().inset_0().border_1())
+        } else {
+            picture
+                .child(frame().left_0().bottom_0().size(px(8.0)).border_1())
+                .child(frame().right_0().top_0().size(px(8.0)).border_t_1().border_r_1())
+        };
+        return div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .size(px(size))
+            .child(picture)
+            .into_any_element();
+    }
     canvas(|_, _, _| {}, move |bounds, _, window, _| paint(g, bounds, color, window))
         .size(px(size))
         .flex_none()
@@ -55,7 +75,8 @@ fn paint(g: Glyph, bounds: Bounds<Pixels>, color: Rgba, window: &mut Window) {
     };
     let at = |x: f32, y: f32| -> Point<Pixels> { point(c.x + px(x), c.y + px(y)) };
     let width = match g {
-        Glyph::Minimize | Glyph::Maximize | Glyph::Restore | Glyph::Close => 1.0,
+        Glyph::Minimize | Glyph::Maximize | Glyph::Restore => return,
+        Glyph::Close => 1.0,
         Glyph::Grip => 1.2,
         _ => 1.4,
     };
@@ -75,12 +96,7 @@ fn paint(g: Glyph, bounds: Bounds<Pixels>, color: Rgba, window: &mut Window) {
             line(&mut b, &[(-6.0, 0.0), (6.0, 0.0)]);
             line(&mut b, &[(0.0, -6.0), (0.0, 6.0)]);
         }
-        Glyph::Minimize => {}
-        Glyph::Maximize => line(&mut b, &[(-5.0, -5.0), (5.0, -5.0), (5.0, 5.0), (-5.0, 5.0), (-5.0, -5.0)]),
-        Glyph::Restore => {
-            line(&mut b, &[(-5.0, -3.0), (3.0, -3.0), (3.0, 5.0), (-5.0, 5.0), (-5.0, -3.0)]);
-            line(&mut b, &[(-3.0, -5.0), (5.0, -5.0), (5.0, 3.0)]);
-        }
+        Glyph::Minimize | Glyph::Maximize | Glyph::Restore => {}
         Glyph::Back | Glyph::Forward => {
             let d = if g == Glyph::Back { -1.0 } else { 1.0 };
             line(&mut b, &[(-6.0 * d, 0.0), (6.0 * d, 0.0)]);

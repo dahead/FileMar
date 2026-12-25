@@ -22,10 +22,10 @@ impl MenuHost for AppMenus {
         MenuColors {
             surface: p.popup.into(),
             border: mix(p.divider, p.text, 0.2).into(),
-            divider: p.divider.into(),
+            divider: p.divider_on(p.popup).into(),
             text: p.text.into(),
             secondary_text: p.text_secondary.into(),
-            disabled_text: p.text_tertiary.into(),
+            disabled_text: p.disabled_on(p.popup).into(),
             accent: p.accent.into(),
             highlight: highlight.solid_or(p.popup),
             highlight_text: highlight.ink.map(Into::into),

@@ -13,7 +13,7 @@ impl FieldHost for AppFields {
     fn colors(&self, window: &Window, cx: &App) -> FieldColors {
         let p = theme::palette(theme::chosen(cx), window, cx);
         FieldColors {
-            placeholder: p.text_tertiary.into(),
+            placeholder: p.placeholder().into(),
             // The text's own color: a field may lie on a ground that is not the theme's (a sheet of paper).
             caret: window.text_style().color,
             selection: p.selection_tint().into(),

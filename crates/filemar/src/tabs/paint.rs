@@ -138,23 +138,28 @@ pub(crate) fn tab(tab: &Tab, look: &TabLook, w: f32, h: f32, p: &Palette, settin
             glyphs::folder(m::ICON_SMALL, folder.unwrap_or_else(glyphs::folder_color)).into_any_element()
         }
     };
-    let content =
-        div().absolute().inset_0().flex().items_center().gap(px(m::ICON_GAP)).px(px(m::TAB_PAD)).child(icon).when(
-            !tab.pinned(),
-            |d| {
-                d.child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .overflow_hidden()
-                        .whitespace_nowrap()
-                        .text_ellipsis()
-                        .text_color(if look.active { p.text } else { p.text_secondary })
-                        .when(look.active, |d| d.font_weight(gpui::FontWeight::SEMIBOLD))
-                        .child(look.title.clone()),
-                )
-            },
-        );
+    let content = div()
+        .absolute()
+        .inset_0()
+        .line_height(px(m::LINE_LABEL))
+        .flex()
+        .items_center()
+        .gap(px(m::ICON_GAP))
+        .px(px(m::TAB_PAD))
+        .child(icon)
+        .when(!tab.pinned(), |d| {
+            d.child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .text_color(if look.active { p.text } else { p.text_secondary })
+                    .when(look.active, |d| d.font_weight(gpui::FontWeight::SEMIBOLD))
+                    .child(look.title.clone()),
+            )
+        });
     body.child(content)
 }
 
@@ -179,7 +184,7 @@ pub(crate) fn pair_container(w: f32, h: f32, p: &Palette) -> Div {
         .h(px((h - 4.0).max(0.0)))
         .w(px(w))
         .rounded(px(m::TAB_RADIUS as f32 + 1.0))
-        .bg(mix(p.window, p.text, 0.045))
+        .bg(mix(p.window, p.text, p.brightness.dark_or(0.045, 0.08)))
         .border_1()
         .border_color(p.divider)
 }

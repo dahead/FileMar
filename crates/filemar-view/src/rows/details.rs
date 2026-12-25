@@ -75,7 +75,13 @@ pub(super) fn paint(
                     Align::Right => cell.right() - m::CELL_PAD,
                 };
                 let color = faded(quiet_ink, fade);
-                painter.clipped(clip, |pt| pt.text(v2(x, cell.center().y), spec.align, &text, Size::Body, color));
+                let at = v2(x, cell.center().y);
+                painter.clipped(clip, |pt| match spec.align {
+                    Align::Left => pt.text_up_to(at, cell.right() - 1.0, &text, Size::Body, color),
+                    Align::Center | Align::Right => {
+                        pt.text(at, spec.align, &text, Size::Body, color);
+                    }
+                });
             }
             vcx.core.viewport_mut().put_scratch(text);
         }

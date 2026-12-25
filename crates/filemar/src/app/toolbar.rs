@@ -466,6 +466,7 @@ impl Menus {
             .w_full()
             .items_center()
             .h(px(m::COMMAND_BAR_HEIGHT))
+            .line_height(px(m::LINE_LABEL))
             .px(px(8.0))
             .gap(px(8.0))
             .dress(&p.surface(Part::Bar, State::Rest))
