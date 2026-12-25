@@ -15,6 +15,7 @@ mod clipboard;
 mod cloud_storage;
 mod connect;
 mod content_copy;
+mod context_menu;
 mod dir_reader;
 mod ffmpeg_host;
 mod ffmpeg_sandbox;
@@ -45,12 +46,14 @@ mod volumes;
 
 use crate::areas::Platform;
 use crate::preview_host::NativePreview;
-use crate::types::Capabilities;
+use crate::types::{Capabilities, ParentWindow, PhysicalPoint};
 use crate::unix::ffmpeg::FfmpegVideos;
 use crate::unix::files::UnixFiles;
 use crate::window::{NativeWindow, Repaint};
 use filemar_fs::listing::DirReader;
 use filemar_fs::path::{LocalPath, NameRules, PathCase};
+use std::io;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 pub(crate) struct MacPlatform;
@@ -150,6 +153,14 @@ impl crate::areas::Previews for MacPlatform {
     }
 }
 
+impl crate::areas::NativeMenu for MacPlatform {
+    /// At the pointer: AppKit knows where it is in the window, and has no use for an owner.
+    fn show_native_menu(&self, paths: &[PathBuf], _: Option<ParentWindow>, _: PhysicalPoint) -> io::Result<()> {
+        context_menu::show(paths);
+        Ok(())
+    }
+}
+
 impl crate::areas::PreviewHost for MacPlatform {
     fn attach_preview_host(&self, window: NativeWindow, repaint: Repaint) -> Option<Box<dyn NativePreview>> {
         quick_look_view::QuickLookView::attach(window, repaint).map(|view| Box::new(view) as Box<dyn NativePreview>)
@@ -158,7 +169,7 @@ impl crate::areas::PreviewHost for MacPlatform {
 
 impl crate::areas::WindowChrome for MacPlatform {
     fn native_menu(&self) -> Option<&dyn crate::areas::NativeMenu> {
-        None
+        Some(self)
     }
 
     fn preview_host(&self) -> Option<&dyn crate::areas::PreviewHost> {

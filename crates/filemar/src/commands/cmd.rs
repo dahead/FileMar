@@ -41,7 +41,7 @@ pub(crate) enum Cmd {
     CompressToZip,
     OpenInSystemFileManager,
     Properties,
-    /// The system's own context menu (Windows "Show more options").
+    /// The system's own context menu (Windows "Show more options"; macOS: sharing and services).
     ShowMoreOptions,
     CloseWindow,
     Exit,

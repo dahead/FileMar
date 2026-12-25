@@ -20,7 +20,8 @@ pub trait WindowChrome {
     ) -> io::Result<()> {
         Err(unsupported())
     }
-    /// The system's own file context menu (Windows "Show more options"); `None` where it has none.
+    /// The system's own file context menu (Windows "Show more options"; macOS: sharing and
+    /// services); `None` where it has none.
     fn native_menu(&self) -> Option<&dyn NativeMenu>;
     /// Color of the thin border the system draws around `window` (Windows 11; the active tab's folder color);
     /// `None` = the system's default. Nothing where the system draws no such border.
@@ -48,6 +49,6 @@ pub trait WindowChrome {
 /// The system's own file context menu ([`WindowChrome::native_menu`]).
 pub trait NativeMenu {
     /// Shows the system's context menu for `paths` (all in one folder) at screen position `at` and runs the chosen
-    /// entry; `parent` owns what a chosen entry shows. Returns at once; the menu runs on its own thread.
+    /// entry; `parent` owns what a chosen entry shows. Returns at once; the menu opens later.
     fn show_native_menu(&self, paths: &[PathBuf], parent: Option<ParentWindow>, at: PhysicalPoint) -> io::Result<()>;
 }

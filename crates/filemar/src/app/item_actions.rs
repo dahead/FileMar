@@ -215,7 +215,7 @@ impl ItemActions {
     }
 
     /// The system's context menu for the selection or the pane's row (or the shown folder) at the pointer ("Show
-    /// more options", Shift+right click; Windows only). Not inside archives: the system knows nothing of their
+    /// more options", Shift+right click; Windows and macOS). Not inside archives: the system knows nothing of their
     /// items (the command's rule).
     pub(super) fn show_native_menu(wcx: &mut WinCx<'_, '_>) {
         let Some(targets) = wcx.read.targets(wcx.cx) else { return };
@@ -418,7 +418,7 @@ fn open_folder_with(index: usize, folder: &Path, cx: &mut Context<Root>) {
     });
 }
 
-/// The system's context menu for `paths` at the pointer (Windows only). It runs on a thread of its own; the window is
+/// The system's context menu for `paths` at the pointer (Windows, macOS). It opens after this returned; the window is
 /// the owner of what a chosen verb shows (Properties, confirmations).
 fn native_menu_for(paths: &[PathBuf], window: &mut Window) -> Result<(), ActionError> {
     let scale = window.scale_factor();

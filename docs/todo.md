@@ -91,7 +91,7 @@ Reported on 2026-12-24 on macOS; it is the same on Linux and Windows. Meant for 
 
 ## 92. macOS: filemar as the default for folders
 
-Points 92 to 96 are what macOS lacks compared with Windows or Linux, found on 2026-12-24 by reading the code.
+Points 92 and 95 are what macOS lacks compared with Windows or Linux, found on 2026-12-24 by reading the code.
 
 "Open folders with filemar" is not supported. To find out first: whether macOS lets another program take the Finder's
 place for folders at all.
@@ -101,11 +101,6 @@ place for folders at all.
 "Connect to server" lists the shares of `smb://server` on Windows and Linux; on macOS the share has to be named. What
 is missing is macOS' part of `ShareLists`. The system's `smbutil view` lists shares; how it takes a password without
 showing it in the process list has to be tried on a Mac.
-
-## 96. macOS: the system's entries in the context menu
-
-Windows can show the system's own context menu. The counterpart on macOS would be the services and the Finder's quick
-actions. Linux has no such menu either.
 
 ## 103. Image view: a media view for pictures
 
