@@ -5,7 +5,7 @@
 //! [`DropdownSlot::view`] to [`dropdown`]. A drop-down's element id comes from its key.
 
 use filemar_i18n::{Choice, t};
-use filemar_ui_base::theme::look::{DressControl as _, Part, State};
+use filemar_ui_base::theme::look::{Dress as _, DressControl as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, App, Context, ElementId, Entity, Focusable as _, InteractiveElement as _, IntoElement,
@@ -117,6 +117,9 @@ pub(crate) fn dropdown<V: 'static, K: MenuKey>(
     entries: impl Fn(&mut App) -> Vec<MenuEntry> + 'static,
     cx: &mut Context<V>,
 ) -> AnyElement {
+    /// Width of the end with the arrow.
+    const ARROW_END: f32 = 22.0;
+    let end = p.surface(Part::DropDownEnd, State::Rest);
     let menu = slot.menu_for(&key);
     let open = menu.is_some();
     let click_key = key.clone();
@@ -128,13 +131,23 @@ pub(crate) fn dropdown<V: 'static, K: MenuKey>(
         .justify_between()
         .gap(px(8.0))
         .w(px(width))
-        .h(px(m::CONTROL_HEIGHT))
-        .px(px(10.0))
+        .h(px(p.look.sizes().push_button))
+        .pl(px(10.0))
         .rounded(px(m::RADIUS_CONTROL as f32))
         .border_1()
         .dress_as(Part::DropDown, if open { State::Focused } else { State::Rest }, p)
         .child(div().flex_1().overflow_hidden().whitespace_nowrap().text_ellipsis().child(label.into()))
-        .child(div().text_color(p.text_secondary).child("⌄"));
+        .child(
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .h_full()
+                .w(px(ARROW_END))
+                .dress(&end)
+                .child(crate::toolbar::glyphs::icon(p.look.drop_mark().into(), end.ink_or(p.text), false)),
+        );
     let button =
         super::focus::control(id, button, super::Kind::Button, p).on_click(cx.listener(move |this, _, window, cx| {
             let entries = entries(cx);

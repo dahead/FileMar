@@ -36,7 +36,12 @@ impl Kind {
 
 /// `inner` (with the element id `id`) as a focusable control of `kind`, ringed in the text color.
 pub(crate) fn control(id: ElementId, inner: Stateful<Div>, kind: Kind, p: &Palette) -> Control {
-    let ring = FocusRing::new(p.text.into(), px(m::RADIUS_CONTROL as f32));
+    rounded_control(id, inner, kind, m::RADIUS_CONTROL as f32, p)
+}
+
+/// [`control`] whose own corners have `radius`: the ring follows them.
+pub(crate) fn rounded_control(id: ElementId, inner: Stateful<Div>, kind: Kind, radius: f32, p: &Palette) -> Control {
+    let ring = FocusRing::new(p.look.focus_line(p).into(), px(radius));
     gpui_focus::control(id, inner, ring).key_context(kind.context().as_str())
 }
 

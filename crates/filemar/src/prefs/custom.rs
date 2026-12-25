@@ -129,7 +129,7 @@ pub(crate) fn rows(
     let run_as_admin = filemar_platform::current().launcher().elevation().is_some();
     let commands = &s.tools.custom_commands;
     if !r.searching() {
-        let new = primary_button("add-command", format!("+  {}", t("prefs.add_command")), p).on_click(cx.listener(
+        let new = primary_button("add-command", format!("+ {}", t("prefs.add_command")), p).on_click(cx.listener(
             |this, _, _, cx| {
                 let command = CustomCommand { name: t("prefs.new_command").to_owned(), ..Default::default() };
                 this.parts_mut().custom.set_expanded(Some(command.id));

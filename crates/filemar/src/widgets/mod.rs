@@ -67,27 +67,32 @@ pub(crate) fn text_area_field(input: &Entity<TextInput>, p: &Palette, window: &W
 /// A standard push button (secondary); a Tab stop that Enter and Space click.
 pub(crate) fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Control {
     let id = id.into();
-    let inner = button_base(id.clone(), label).dress_as(Part::Button, State::Rest, p);
-    focus::control(id, inner, Kind::Button, p)
+    let inner = button_base(id.clone(), label, p).dress_as(Part::Button, State::Rest, p);
+    focus::rounded_control(id, inner, Kind::Button, push_radius(Part::Button, p), p)
 }
 
 /// The dialog's default button (accent fill).
 pub(crate) fn primary_button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Control {
     let id = id.into();
     let inner =
-        button_base(id.clone(), label).font_weight(FontWeight::MEDIUM).dress_as(Part::PrimaryButton, State::Rest, p);
-    focus::control(id, inner, Kind::Button, p)
+        button_base(id.clone(), label, p).font_weight(FontWeight::MEDIUM).dress_as(Part::PrimaryButton, State::Rest, p);
+    focus::rounded_control(id, inner, Kind::Button, push_radius(Part::PrimaryButton, p), p)
+}
+
+/// The corners of the push button `part`.
+fn push_radius(part: Part, p: &Palette) -> f32 {
+    p.surface(part, State::Rest).radius_in(p.look.sizes().push_button, m::RADIUS_CONTROL as f32)
 }
 
 /// Shape and frame shared by the push buttons (GPUI allows one hover and one active style per element).
-fn button_base(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
+fn button_base(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Stateful<Div> {
     div()
         .id(id)
         .flex()
         .flex_none()
         .items_center()
         .justify_center()
-        .h(px(m::CONTROL_HEIGHT))
+        .h(px(p.look.sizes().push_button))
         .min_w(px(96.0))
         .px(px(12.0))
         .rounded(px(m::RADIUS_CONTROL as f32))
@@ -106,10 +111,12 @@ pub(crate) enum CheckState {
 
 /// The box of a check box alone, no Tab stop: for rows of a list whose keys the list handles itself.
 pub(crate) fn check_box(state: CheckState, p: &Palette) -> Div {
-    let mark = match state {
+    /// Width of the mark's line.
+    const LINE: f32 = 2.0;
+    let mark: Option<&'static [(f32, f32)]> = match state {
         CheckState::Off => None,
-        CheckState::On => Some("✓"),
-        CheckState::Partial => Some("–"),
+        CheckState::On => Some(&[(-4.0, 0.2), (-1.2, 3.0), (4.0, -3.4)]),
+        CheckState::Partial => Some(&[(-3.5, 0.0), (3.5, 0.0)]),
     };
     let skin = p.surface(Part::CheckMark, State::toggle(mark.is_some(), true));
     div()
@@ -121,7 +128,9 @@ pub(crate) fn check_box(state: CheckState, p: &Palette) -> Div {
         .rounded(px(m::RADIUS_CONTROL as f32))
         .border_1()
         .dress(&skin)
-        .when_some(mark, |d, mark| d.text_color(skin.mark_or(p.text)).child(mark))
+        .when_some(mark, |d, mark| {
+            d.child(pen::icon_with(12.0, skin.mark_or(p.text), LINE, move |pen| pen.polyline(mark)))
+        })
 }
 
 /// A check box with its label; the caller adds `on_click`. A Tab stop that Space toggles.
@@ -133,6 +142,7 @@ pub(crate) fn checkbox(
 ) -> Control {
     let boxed = check_box(if checked { CheckState::On } else { CheckState::Off }, p);
     let id = id.into();
+    let label = label.into();
     let inner = div()
         .id(id.clone())
         .flex()
@@ -140,7 +150,8 @@ pub(crate) fn checkbox(
         .gap(px(8.0))
         .min_h(px(m::CONTROL_HEIGHT))
         .child(boxed)
-        .child(label.into());
+        // A box without a label (its row names it) ends at its own edge.
+        .when(!label.is_empty(), |d| d.child(label));
     focus::control(id, inner, Kind::Toggle, p)
 }
 

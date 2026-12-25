@@ -17,7 +17,7 @@ use filemar_core::keys::Key;
 use filemar_core::toolbar::ToolbarGroup;
 use filemar_i18n::t;
 use filemar_ui_base::keys::AsKeystroke;
-use filemar_ui_base::theme::look::{Dress as _, Part, State};
+use filemar_ui_base::theme::look::{Dress as _, Part, Seat, State};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, ClickEvent, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
@@ -50,7 +50,7 @@ impl SearchUi {
             .justify_center()
             .gap(px(2.0))
             .w(px(34.0))
-            .h(px(m::CONTROL_HEIGHT - 6.0))
+            .h(px(p.look.sizes().bar_field - 6.0))
             .ml(px(2.0))
             .rounded(px(m::RADIUS_CONTROL as f32))
             .hover(move |s| s.bg(hover))
@@ -71,24 +71,25 @@ impl SearchUi {
         let field = div().flex_1().min_w_0().px(px(4.0)).child(input);
         // Search the subfolders too (on: highlighted); a toggle like the options in a browser's or editor's find box.
         let toggle_pane = pane.clone();
+        let toggled = p.surface(Part::ToolButton(Seat::Alone), State::Chosen);
         let subfolders = div()
             .id("find_subfolders")
             .flex()
             .flex_none()
             .items_center()
             .justify_center()
-            .size(px(24.0))
-            .mr(px(2.0))
+            .size(px(p.look.sizes().bar_field - 8.0))
+            .mr(px(4.0))
             .rounded(px(m::RADIUS_CONTROL as f32))
-            .when(subfolders_on, |d| d.bg(mix(p.content, p.accent, 0.25)))
             .hover(move |s| s.bg(hover))
             .active(move |s| s.bg(pressed))
+            .when(subfolders_on, |d| d.dress(&toggled))
             .tooltip(Tooltip::text(if subfolders_on { t("find.subfolders_on") } else { t("find.subfolders_off") }))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(move |_, _, _, cx| {
                 toggle_pane.update(cx, |p, cx| p.set_find_subfolders(!subfolders_on, cx));
             }))
-            .child(find::subfolders(if subfolders_on { p.accent } else { p.text_secondary }));
+            .child(find::subfolders(if subfolders_on { toggled.mark_or(p.accent) } else { p.text_secondary }));
         let clear = (!text.is_empty()).then(|| {
             div()
                 .id("find_clear")
@@ -96,7 +97,7 @@ impl SearchUi {
                 .flex_none()
                 .items_center()
                 .justify_center()
-                .size(px(24.0))
+                .size(px(p.look.sizes().bar_field - 8.0))
                 .mr(px(2.0))
                 .rounded(px(m::RADIUS_CONTROL as f32))
                 .hover(move |s| s.bg(hover))
@@ -113,7 +114,7 @@ impl SearchUi {
             .flex()
             .items_center()
             .w_full()
-            .h(px(m::CONTROL_HEIGHT))
+            .h(px(p.look.sizes().bar_field))
             .rounded(px(m::RADIUS_CONTROL as f32))
             .border_1()
             .dress(&p.surface(Part::BarField, if focused { State::Focused } else { State::Rest }))

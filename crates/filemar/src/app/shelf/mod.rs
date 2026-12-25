@@ -16,6 +16,7 @@ use filemar_i18n::t;
 use filemar_i18n::tn;
 use filemar_ui_base::anim::Anim;
 use filemar_ui_base::notice::Notice;
+use filemar_ui_base::theme::look::Seat;
 use filemar_ui_base::theme::look::{Dress as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
@@ -156,6 +157,8 @@ impl ShelfPart {
         let checked = self.open || pinned(cx);
         let item = Item::icon("shelf", Glyph::Shelf)
             .checked(checked)
+            // The settings button follows it.
+            .seat(Seat::First)
             .tooltip(crate::commands::Command::get(Cmd::ShowShelf).tooltip_as(t("shelf.title"), cx));
         let spot = self.button.clone();
         let scale = self.badge_scale(window, cx);

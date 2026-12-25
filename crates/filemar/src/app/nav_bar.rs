@@ -11,6 +11,7 @@ use crate::commands::{Cmd, Command};
 use crate::glyphs::{self, Glyph};
 use crate::nav::NavAction;
 use crate::nav::crumbs::{CRUMB_PAD, OVERFLOW_WIDTH};
+use crate::toolbar;
 use crate::widgets::Tooltip;
 use filemar_core::navigation::HistoryDirection;
 use filemar_core::settings::AddressBar;
@@ -18,7 +19,7 @@ use filemar_fs::path::Place;
 use filemar_i18n::t;
 use filemar_ui_base::color::RgbExt;
 use filemar_ui_base::place_label::PlaceLabel as _;
-use filemar_ui_base::theme::look::{Dress as _, DressControl as _, Part, State};
+use filemar_ui_base::theme::look::{Dress as _, DressControl as _, Part, Seat, State};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
     AnyElement, Context, CursorStyle, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
@@ -27,6 +28,8 @@ use gpui::{
 };
 use gpui_popup_menu::MenuItem;
 
+/// Space between the rows of buttons at the left end.
+const NAV_GAP: f32 = 8.0;
 /// Width of the recent folders drop-down at the right end of the address bar.
 const RECENT_WIDTH: f32 = 26.0;
 /// Width of the refresh button at the very right of the address bar.
@@ -69,90 +72,107 @@ impl Navigator {
         let half = tabs.splits().half_of(tabs.strip().tabs(), tabs.strip().active()).map(|focused| {
             let tip = Command::get(Cmd::FocusOtherHalf).tooltip(cx);
             let icon = crate::tabs::paint::pair_handle(m::NAV_BUTTON, m::NAV_BUTTON, Some(focused), true, p);
-            button_frame("nav_half", true, p)
+            button_frame("nav_half", true, Seat::Alone, p)
                 .tooltip(Tooltip::text(tip))
                 .on_click(cx.listener(|root, _, window, cx| root.run_command(Cmd::FocusOtherHalf, window, cx)))
                 .child(icon)
         });
-        let buttons = 8.0 + (3.0 + half.iter().count() as f32) * (m::NAV_BUTTON + 2.0) + 6.0;
+        let buttons =
+            8.0 + (3.0 + half.iter().count() as f32) * (m::NAV_BUTTON + NAV_GAP + 2.0 * p.look.sizes().tool_rim) + 6.0;
         let right = 6.0 + 8.0 + search.as_ref().map_or(0.0, |_| find_width + 10.0);
         let address_width = (width - buttons - right).max(0.0);
         let address = self.address_bar(&folder, address_width, font, p, wcx);
         let cx = &mut *wcx.cx;
-        let nav_button =
-            |id: &'static str, g: Glyph, enabled: bool, tip: String, action: NavAction, cx: &mut Context<Root>| {
-                // Back and forward have a history menu: right click, or hold the button like a browser.
-                let history = match action {
-                    NavAction::History(direction, _) => Some(direction),
-                    _ => None,
-                };
-                icon_button(id, g, enabled, p)
-                    .tooltip(Tooltip::text(tip))
-                    .when(enabled, |d| {
-                        d.on_click(cx.listener(move |root, _, window, cx| {
-                            if !root.navigator.hold_consumed() {
-                                Navigator::act(root, action.clone(), window, cx);
-                            }
-                        }))
-                    })
-                    .when_some(history.filter(|_| enabled), |d, direction| {
-                        d.on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(move |root, e: &MouseDownEvent, window, cx| {
-                                root.navigator.hold_start(direction, e.position.x, window, cx)
-                            }),
-                        )
-                        .on_mouse_up(MouseButton::Left, cx.listener(|root, _, _, _| root.navigator.hold_end()))
-                        .on_mouse_up_out(MouseButton::Left, cx.listener(|root, _, _, _| root.navigator.hold_end()))
-                    })
-                    .when_some(history, |d, direction| {
-                        d.on_mouse_down(
-                            MouseButton::Right,
-                            cx.listener(move |root, e: &MouseDownEvent, window, cx| {
-                                root.with_part(navigator::at, window, cx, |_, wcx| {
-                                    Navigator::history_menu(direction, e.position, MenuOpened::ByClick, wcx)
-                                })
-                            }),
-                        )
-                    })
+        let nav_button = |id: &'static str,
+                          seat: Seat,
+                          g: Glyph,
+                          enabled: bool,
+                          tip: String,
+                          action: NavAction,
+                          cx: &mut Context<Root>| {
+            // Back and forward have a history menu: right click, or hold the button like a browser.
+            let history = match action {
+                NavAction::History(direction, _) => Some(direction),
+                _ => None,
             };
+            icon_button(id, g, enabled, seat, p)
+                .tooltip(Tooltip::text(tip))
+                .when(enabled, |d| {
+                    d.on_click(cx.listener(move |root, _, window, cx| {
+                        if !root.navigator.hold_consumed() {
+                            Navigator::act(root, action.clone(), window, cx);
+                        }
+                    }))
+                })
+                .when_some(history.filter(|_| enabled), |d, direction| {
+                    d.on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |root, e: &MouseDownEvent, window, cx| {
+                            root.navigator.hold_start(direction, e.position.x, window, cx)
+                        }),
+                    )
+                    .on_mouse_up(MouseButton::Left, cx.listener(|root, _, _, _| root.navigator.hold_end()))
+                    .on_mouse_up_out(MouseButton::Left, cx.listener(|root, _, _, _| root.navigator.hold_end()))
+                })
+                .when_some(history, |d, direction| {
+                    d.on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(move |root, e: &MouseDownEvent, window, cx| {
+                            root.with_part(navigator::at, window, cx, |_, wcx| {
+                                Navigator::history_menu(direction, e.position, MenuOpened::ByClick, wcx)
+                            })
+                        }),
+                    )
+                })
+        };
+        let up = nav_button(
+            "nav_up",
+            Seat::Alone,
+            Glyph::Up,
+            can_up,
+            Command::get(Cmd::ParentFolder).tooltip_as(t("nav.up_parent_folder"), cx),
+            NavAction::Up,
+            cx,
+        );
         div()
             .id("nav_main")
             .flex()
             .flex_none()
             .items_center()
-            .gap(px(2.0))
+            .gap(px(NAV_GAP))
             .w(px(width))
             .h_full()
             .pl(px(8.0))
             .pr(px(8.0))
-            .child(nav_button(
-                "nav_back",
-                Glyph::Back,
-                can_back,
-                Command::get(Cmd::Back).tooltip_as(t("common.back"), cx),
-                NavAction::History(HistoryDirection::Back, 1),
-                cx,
+            .child(toolbar::row(
+                p,
+                [
+                    nav_button(
+                        "nav_back",
+                        Seat::First,
+                        Glyph::Back,
+                        can_back,
+                        Command::get(Cmd::Back).tooltip_as(t("common.back"), cx),
+                        NavAction::History(HistoryDirection::Back, 1),
+                        cx,
+                    )
+                    .into_any_element(),
+                    nav_button(
+                        "nav_forward",
+                        Seat::Last,
+                        Glyph::Forward,
+                        can_forward,
+                        Command::get(Cmd::Forward).tooltip_as(t("common.forward"), cx),
+                        NavAction::History(HistoryDirection::Forward, 1),
+                        cx,
+                    )
+                    .into_any_element(),
+                ],
             ))
-            .child(nav_button(
-                "nav_forward",
-                Glyph::Forward,
-                can_forward,
-                Command::get(Cmd::Forward).tooltip_as(t("common.forward"), cx),
-                NavAction::History(HistoryDirection::Forward, 1),
-                cx,
-            ))
-            .child(nav_button(
-                "nav_up",
-                Glyph::Up,
-                can_up,
-                Command::get(Cmd::ParentFolder).tooltip_as(t("nav.up_parent_folder"), cx),
-                NavAction::Up,
-                cx,
-            ))
-            .children(half)
-            .child(div().flex_1().min_w_0().mx(px(6.0)).child(address))
-            .children(search.map(|s| div().flex_none().w(px(find_width)).ml(px(8.0)).child(s)))
+            .child(toolbar::row(p, [up.into_any_element()]))
+            .children(half.map(|half| toolbar::row(p, [half.into_any_element()])))
+            .child(div().flex_1().min_w_0().mx(px(4.0)).child(address))
+            .children(search.map(|s| div().flex_none().w(px(find_width)).ml(px(5.0)).child(s)))
             .into_any_element()
     }
 
@@ -172,7 +192,7 @@ impl Navigator {
             .relative()
             .flex()
             .items_center()
-            .h(px(m::CONTROL_HEIGHT))
+            .h(px(p.look.sizes().bar_field))
             .rounded(px(m::RADIUS_CONTROL as f32))
             .border_1()
             .dress(&p.surface(Part::BarField, if editing { State::Focused } else { State::Rest }));
@@ -268,7 +288,7 @@ impl Navigator {
             let hidden: Vec<(String, Place)> =
                 crumbs.list()[..first].iter().rev().map(|c| (c.label.clone(), c.place.clone())).collect();
             out.push(
-                crumb_box("crumb_overflow", hover)
+                crumb_box("crumb_overflow", hover, p)
                     .w(px(OVERFLOW_WIDTH))
                     .justify_center()
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -305,7 +325,7 @@ impl Navigator {
             let color: Rgba = if i == last { p.text } else { p.text_secondary };
             // A file drag over a crumb drops into that folder.
             let drop_folder = crumb.takes_drops().then(|| crumb.place.clone());
-            let crumb_el = crumb_box(("crumb", i), hover);
+            let crumb_el = crumb_box(("crumb", i), hover, p);
             out.push(
                 crate::drop::target(crumb_el, drop_folder, mix(p.content, p.accent, 0.25))
                     .when(squeezed, |d| d.w(px(room)))
@@ -330,7 +350,7 @@ impl Navigator {
             let folder = crumb.place.clone();
             let glyph = if open == Some(i) { Glyph::Down } else { Glyph::Right };
             out.push(
-                crumb_box(("crumb_chevron", i), hover)
+                crumb_box(("crumb_chevron", i), hover, p)
                     .w(px(m::CRUMB_CHEVRON))
                     .justify_center()
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -370,32 +390,35 @@ fn address_path(
 }
 
 /// One clickable part of the breadcrumbs.
-fn crumb_box(id: impl Into<gpui::ElementId>, hover: Rgba) -> gpui::Stateful<gpui::Div> {
+fn crumb_box(id: impl Into<gpui::ElementId>, hover: Rgba, p: &Palette) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .flex()
         .flex_none()
         .items_center()
-        .h(px(m::CONTROL_HEIGHT - 6.0))
+        .h(px(p.look.sizes().bar_field - 6.0))
         .rounded(px(m::RADIUS_CONTROL as f32))
         .cursor(CursorStyle::Arrow)
         .hover(move |s| s.bg(hover))
 }
 
 /// An icon-only button of the bar.
-fn icon_button(id: &'static str, g: Glyph, enabled: bool, p: &Palette) -> gpui::Stateful<gpui::Div> {
-    button_frame(id, enabled, p).child(glyphs::glyph(g, 14.0, if enabled { p.text } else { p.text_tertiary }))
+fn icon_button(id: &'static str, g: Glyph, enabled: bool, seat: Seat, p: &Palette) -> gpui::Stateful<gpui::Div> {
+    let skin = p.surface(Part::ToolButton(seat), State::toggle(false, enabled));
+    let icon = toolbar::engraved(&skin, skin.mark_or(p.text), |color| glyphs::glyph(g, 14.0, color));
+    button_frame(id, enabled, seat, p).child(icon)
 }
 
 /// The frame of an icon-only button of the bar (hover and pressed states).
-fn button_frame(id: &'static str, enabled: bool, p: &Palette) -> gpui::Stateful<gpui::Div> {
+fn button_frame(id: &'static str, enabled: bool, seat: Seat, p: &Palette) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .flex()
         .flex_none()
         .items_center()
         .justify_center()
-        .size(px(m::NAV_BUTTON))
+        .w(px(m::NAV_BUTTON))
+        .h(px(toolbar::button_height(p)))
         .rounded(px(m::RADIUS_CONTROL as f32))
-        .dress_as(Part::ToolButton, State::toggle(false, enabled), p)
+        .dress_as(Part::ToolButton(seat), State::toggle(false, enabled), p)
 }

@@ -135,14 +135,15 @@ pub(crate) fn group_box(p: &Palette) -> Div {
 /// A Fluent toggle switch with "On" / "Off" left of it; the caller adds `on_click`. A Tab stop that Space toggles.
 /// `enabled: false` dims it and takes no clicks.
 pub(crate) fn switch(id: impl Into<ElementId>, on: bool, enabled: bool, p: &Palette) -> Control {
-    let knob_inset = (m::SWITCH_HEIGHT - m::SWITCH_KNOB) / 2.0 - 1.0;
-    let skin = p.surface(Part::Switch, if enabled { State::toggle(on, true) } else { State::Disabled });
+    let size = p.look.sizes().switch_knob;
+    let knob_inset = (m::SWITCH_HEIGHT - size) / 2.0 - 1.0;
+    let state = if enabled { State::toggle(on, true) } else { State::Disabled };
     let knob = div()
         .absolute()
         .top(px(knob_inset))
-        .size(px(m::SWITCH_KNOB))
-        .rounded(px(m::SWITCH_KNOB / 2.0))
-        .bg(skin.mark_or(p.text))
+        .size(px(size))
+        .rounded(px(size / 2.0))
+        .dress(&p.surface(Part::SwitchKnob, state))
         .when(on, |d| d.right(px(knob_inset)))
         .when(!on, |d| d.left(px(knob_inset)));
     let switch = div()
@@ -152,7 +153,7 @@ pub(crate) fn switch(id: impl Into<ElementId>, on: bool, enabled: bool, p: &Pale
         .h(px(m::SWITCH_HEIGHT))
         .rounded(px(m::SWITCH_HEIGHT / 2.0))
         .border_1()
-        .dress(&skin)
+        .dress(&p.surface(Part::Switch, state))
         .child(knob);
     let id = id.into();
     let state = if on { filemar_i18n::t("common.on") } else { filemar_i18n::t("common.off") };
@@ -367,6 +368,6 @@ pub(crate) fn separator(p: &Palette) -> Div {
 /// reason where one helps (Fluent: disable only together with the reason).
 pub(crate) fn disabled_button(id: impl Into<ElementId>, label: impl Into<SharedString>, p: &Palette) -> Control {
     let id = id.into();
-    let inner = super::button_base(id.clone(), label).dress(&p.surface(Part::Button, State::Disabled));
+    let inner = super::button_base(id.clone(), label, p).dress(&p.surface(Part::Button, State::Disabled));
     control(id, inner, Kind::Button, p).passive()
 }

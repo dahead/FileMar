@@ -3,7 +3,7 @@
 //! sheets of light. The grays are those measured in Leopard; they give the lightness, the theme gives hue and
 //! strength. Dark themes have steps of their own, built the same way.
 
-use super::{ItemForm, ItemSkin, ItemStanding, Look, Part, Rounding, Sizes, Stage, State, Surface};
+use super::{DropMark, ItemForm, ItemSkin, ItemStanding, Look, Part, Rounding, Seat, Sizes, Stage, State, Surface};
 use crate::color::{Oklch, RgbaExt as _, hex, hex_alpha};
 use crate::geom::V2;
 use crate::theme::{Palette, mix};
@@ -30,6 +30,14 @@ const CELL_RADIUS: f32 = 8.0;
 const PANE_GAP: f32 = 10.0;
 /// Height of the metal buttons in the bars.
 const TOOL_BUTTON: f32 = 26.0;
+/// Height of the glass buttons in the content.
+const PUSH_BUTTON: f32 = 26.0;
+/// The knob of a switch: it fills the track up to its outline.
+const SWITCH_KNOB: f32 = 18.0;
+/// Width of the outline of a control.
+const RIM: f32 = 1.0;
+/// What is left of the ink on a control that cannot be used.
+const DIMMED: f32 = 0.5;
 /// Where the hard step of glass lies.
 const GLASS_STEP: f32 = 0.5;
 /// The gray in the middle of the frame, in light and in dark themes.
@@ -110,6 +118,12 @@ impl Aqua {
         Bands::new(stops.collect()).unwrap_or_else(|| Bands::with_step([p.window.into(); 2], 1.0, [p.window.into(); 2]))
     }
 
+    /// An even slope between two colors.
+    fn slope(top: Rgba, bottom: Rgba) -> Bands {
+        let middle = mix(top, bottom, 0.5);
+        Bands::with_step([top.into(), middle.into()], GLASS_STEP, [middle.into(), bottom.into()])
+    }
+
     /// Clear glass, its four grays from the top.
     fn glass(p: &Palette, day: [u32; 4], night: [u32; 4]) -> Bands {
         let at = |i: usize| Hsla::from(Self::gray(p, p.layer, day[i], night[i]));
@@ -134,13 +148,13 @@ impl Aqua {
     fn clear_glass(p: &Palette, state: State) -> Bands {
         match state {
             State::Hovered | State::ChosenHovered => {
-                Self::glass(p, [0xFFFFFF, 0xF9F9F9, 0xEDEDED, 0xFFFFFF], [0x8F949C, 0x747881, 0x61656D, 0x898E97])
+                Self::glass(p, [0xFFFFFF, 0xFCFCFC, 0xF3F3F3, 0xFFFFFF], [0x747982, 0x656A72, 0x5A5E66, 0x6C717A])
             }
             State::Disabled => {
-                Self::glass(p, [0xF0F0F0, 0xE7E7E7, 0xE1E1E1, 0xF0F0F0], [0x50545A, 0x474A50, 0x404349, 0x4D5157])
+                Self::glass(p, [0xF3F3F3, 0xEEEEEE, 0xEAEAEA, 0xF0F0F0], [0x44474D, 0x3F4248, 0x3B3E44, 0x424549])
             }
             State::Rest | State::Pressed | State::Chosen | State::Focused => {
-                Self::glass(p, [0xFFFFFF, 0xEFEEEF, 0xE1E1E1, 0xFFFFFF], [0x7C8189, 0x62666E, 0x51555C, 0x767B84])
+                Self::glass(p, [0xFFFFFF, 0xF6F6F6, 0xEAEAEA, 0xFBFBFB], [0x666B73, 0x575B63, 0x4C5057, 0x5C6169])
             }
         }
     }
@@ -156,19 +170,21 @@ impl Aqua {
             State::Hovered | State::ChosenHovered => Self::colored_glass(
                 p,
                 [(0.94, 0.035, 0.0), (0.87, 0.066, 0.0), (0.80, 0.10, 0.0), (0.985, 0.03, -40.0)],
-                [(0.79, 0.08, 0.0), (0.66, 0.13, 0.0), (0.56, 0.15, 0.0), (0.76, 0.12, -20.0)],
+                [(0.62, 0.11, 0.0), (0.57, 0.12, 0.0), (0.525, 0.12, 0.0), (0.59, 0.11, 0.0)],
             ),
             State::Rest | State::Chosen | State::Focused | State::Disabled => Self::colored_glass(
                 p,
                 [(0.91, 0.045, 0.0), (0.83, 0.076, 0.0), (0.755, 0.112, 0.0), (0.975, 0.04, -40.0)],
-                [(0.74, 0.085, 0.0), (0.60, 0.13, 0.0), (0.50, 0.15, 0.0), (0.70, 0.12, -20.0)],
+                [(0.58, 0.11, 0.0), (0.53, 0.12, 0.0), (0.485, 0.12, 0.0), (0.55, 0.11, 0.0)],
             ),
         }
     }
 
-    /// The outline of colored glass.
-    fn lit_line(p: &Palette) -> Rgba {
-        Self::accent(p, p.brightness.dark_or((0.17, 0.06, 0.0), (0.30, 0.15, 18.0)))
+    /// The outline of colored glass, all around and along its lower edge.
+    fn lit_lines(p: &Palette) -> (Rgba, Rgba) {
+        let (above, below) =
+            p.brightness.dark_or(((0.24, 0.08, 0.0), (0.17, 0.06, 0.0)), ((0.47, 0.13, 6.0), (0.38, 0.12, 6.0)));
+        (Self::accent(p, above), Self::accent(p, below))
     }
 
     /// Text on colored glass.
@@ -186,76 +202,130 @@ impl Aqua {
         line_below(alpha(WHITE, p.brightness.dark_or(0.14, 0.45)))
     }
 
-    /// The gray that a glass control throws straight below itself.
-    fn shade_below_glass(p: &Palette) -> BoxShadow {
-        line_below(p.brightness.dark_or(alpha(WHITE, 0.12), alpha(BLACK, 0.22)))
+    /// The gray that a glass control throws straight below itself: two sharp lines, nothing above or beside it.
+    fn shade_below_glass(p: &Palette) -> [BoxShadow; 2] {
+        let (near, far) = p.brightness.dark_or((0.30, 0.16), (0.16, 0.07));
+        [BoxShadow::new(px(0.0), px(2.0), alpha(BLACK, far).into()), line_below(alpha(BLACK, near))]
+    }
+
+    /// The outline of a raised control and the light on its upper edge: `above` all around, `below` along the lower
+    /// edge, which lies in the shade.
+    fn rim(p: &Palette, above: Rgba, below: Rgba, shine: f32) -> [BoxShadow; 3] {
+        [
+            inner(RIM * 2.0, 0.0, 0.0, alpha(WHITE, p.brightness.dark_or(shine * 0.22, shine))),
+            ring(above, RIM),
+            inner(-RIM, 0.0, 0.0, below),
+        ]
     }
 
     /// A control of glass in the content; `lit`: in the accent color.
     fn glass_control(p: &Palette, state: State, lit: bool, radius: f32) -> Surface {
-        let pressed = state == State::Pressed;
-        let glass = if lit || pressed { Self::lit_glass(p, state) } else { Self::clear_glass(p, state) };
-        let line = match state {
-            _ if lit || pressed => Self::lit_line(p),
-            State::Disabled => Self::gray(p, p.layer, 0x999999, 0x2A2C30),
-            _ => Self::gray(p, p.layer, 0x565656, 0x0C0D0F),
+        let colored = lit || state == State::Pressed;
+        let glass = if colored { Self::lit_glass(p, state) } else { Self::clear_glass(p, state) };
+        let (above, below) = match state {
+            _ if colored => Self::lit_lines(p),
+            State::Disabled => (Self::gray(p, p.layer, 0xBDBDBD, 0x2A2C30), Self::gray(p, p.layer, 0xB0B0B0, 0x25272B)),
+            _ => (Self::gray(p, p.layer, 0x8E8E8E, 0x17181B), Self::gray(p, p.layer, 0x6C6C6C, 0x0C0D0F)),
         };
         let ink = match state {
-            _ if lit || pressed => Self::lit_ink(p, state),
+            _ if colored => Self::lit_ink(p, state),
             State::Disabled => p.text_tertiary,
             _ => p.text,
         };
-        let engraving = if pressed { alpha(BLACK, 0.45) } else { p.brightness.dark_or(alpha(BLACK, 0.45), CLEAR) };
-        let control = Surface::filled(glass)
-            .bordered(line)
-            .rounded(radius)
-            .inked(ink)
-            .engraved(engraving)
-            .shaded([Self::shade_below_glass(p)]);
+        let engraving = if state == State::Pressed {
+            alpha(BLACK, 0.45)
+        } else {
+            p.brightness.dark_or(alpha(BLACK, 0.45), alpha(WHITE, if colored { 0.35 } else { 0.8 }))
+        };
+        let control = Surface::filled(glass).bordered(CLEAR).rounded(radius).inked(ink).engraved(engraving);
+        let control = match state {
+            State::Pressed => control.shaded([hollow(1.0, 3.0, 0.35), ring(above, RIM)]),
+            State::Disabled => control.shaded(Self::rim(p, above, below, 0.4)),
+            _ => control.shaded(Self::shade_below_glass(p)).shaded(Self::rim(
+                p,
+                above,
+                below,
+                if colored { 0.55 } else { 1.0 },
+            )),
+        };
         if state == State::Focused { control.shaded(focus_ring(p)) } else { control }
     }
 
-    /// A control of metal in the bars. Its outline is drawn inside, so it takes no room.
-    fn metal_control(&self, p: &Palette, state: State) -> Surface {
-        const LINE: (u32, u32) = (0x4B4B4B, 0x0D0E10);
-        let line = Self::gray(p, p.window, LINE.0, LINE.1);
-        let base = |fill: Bands| Surface::filled(fill).rounded(CONTROL_RADIUS).shaded([Self::light_below_metal(p)]);
-        let rest: ([u32; 5], [u32; 5]) =
-            ([0xFEFEFE, 0xF0F0F0, 0xD6D6D6, 0xBCBCBC, 0xA9A9A9], [0x7E828A, 0x6D7178, 0x575B62, 0x484B51, 0x3E4146]);
+    /// The metal of a raised control in the bars.
+    fn raised_metal(&self, p: &Palette, state: State) -> Bands {
         match state {
-            State::Rest | State::Focused => {
-                base(self.metal(p, &rest.0, &rest.1)).engraved(Self::engraving(p)).shaded([ring(line, 1.0)])
+            State::Hovered | State::ChosenHovered => {
+                self.metal(p, &[0xFFFFFF, 0xF8F8F8, 0xEBEBEB, 0xDADADA], &[0x747981, 0x676B73, 0x595D64, 0x4F5359])
             }
-            State::Hovered => base(self.metal(
-                p,
-                &[0xFFFFFF, 0xFBFBFB, 0xE6E6E6, 0xCECECE, 0xBBBBBB],
-                &[0x91959D, 0x80848C, 0x696D75, 0x595C63, 0x4D5056],
-            ))
-            .engraved(Self::engraving(p))
-            .shaded([ring(line, 1.0)]),
-            State::Pressed => base(self.metal(p, &[0x8F8F8F, 0xA8A8A8, 0xB9B9B9], &[0x25272A, 0x33363A, 0x3F4247]))
-                .engraved(Self::engraving(p))
-                .shaded([hollow(1.0, 3.0, 0.5), ring(line, 1.0)]),
-            State::Chosen | State::ChosenHovered => {
-                let lift = if state == State::ChosenHovered { 0x0A0A0A } else { 0 };
-                let ink = p.brightness.dark_or(Self::accent(p, (0.83, 0.10, 0.0)), WHITE);
-                base(self.metal(
-                    p,
-                    &[0x212121 + lift, 0x363636 + lift, 0x404040 + lift, 0x474747 + lift],
-                    &[0x08090A + lift, 0x14161A + lift, 0x1D2024 + lift, 0x24272C + lift],
-                ))
-                .inked(ink)
-                .engraved(alpha(BLACK, 0.8))
-                .shaded([hollow(1.0, 4.0, 0.75), ring(line, 1.0)])
-            }
-            State::Disabled => {
-                let half = |colors: [u32; 5]| [colors[1], colors[2], colors[2], colors[3], colors[3]];
-                base(self.metal(p, &half(rest.0), &half(rest.1)))
-                    .inked(alpha(p.text, 0.42))
-                    .engraved(CLEAR)
-                    .shaded([ring(alpha(line, 0.45), 1.0)])
+            State::Rest | State::Pressed | State::Chosen | State::Focused | State::Disabled => {
+                self.metal(p, &[0xFAFAFA, 0xECECEC, 0xD8D8D8, 0xC0C0C0], &[0x656A72, 0x585C64, 0x4B4F56, 0x41454B])
             }
         }
+    }
+
+    /// A plate of metal in the bars, its outline inside, so it takes no room.
+    fn metal_plate(&self, p: &Palette, state: State, radius: f32) -> Surface {
+        let above = Self::gray(p, p.window, 0x5C5C5C, 0x18191C);
+        let below = Self::gray(p, p.window, 0x4A4A4A, 0x0D0E10);
+        Surface::filled(self.raised_metal(p, state))
+            .rounded(radius)
+            .engraved(Self::engraving(p))
+            .shaded([Self::light_below_metal(p)])
+            .shaded(Self::rim(p, above, below, p.brightness.dark_or(0.6, 1.0)))
+    }
+
+    /// Metal pushed in: dark at the top, where its own edge shades it.
+    fn sunk_metal(&self, p: &Palette, state: State) -> Surface {
+        let pressed = state == State::Pressed;
+        let fill = match state {
+            State::Pressed => self.metal(p, &[0x868686, 0x929292, 0xA0A0A0], &[0x1E2023, 0x23252A, 0x2A2D32]),
+            State::ChosenHovered => self.metal(p, &[0x3E3E3E, 0x505050, 0x606060], &[0x1E2023, 0x272A2E, 0x303338]),
+            State::Rest | State::Hovered | State::Chosen | State::Focused | State::Disabled => {
+                self.metal(p, &[0x303030, 0x404040, 0x505050], &[0x141518, 0x1C1E22, 0x25282C])
+            }
+        };
+        let sunk = Surface::filled(fill).shaded([hollow(1.0, 3.0, p.brightness.dark_or(0.6, 0.35))]);
+        if pressed {
+            sunk.engraved(Self::engraving(p))
+        } else {
+            sunk.inked(Self::accent(p, p.brightness.dark_or((0.83, 0.10, 0.0), (0.88, 0.085, 0.0))))
+                .engraved(alpha(BLACK, 0.6))
+        }
+    }
+
+    /// A control of metal that stands alone, without a row around it.
+    fn metal_control(&self, p: &Palette, state: State, radius: f32) -> Surface {
+        match state {
+            State::Rest | State::Hovered | State::Focused => self.metal_plate(p, state, radius),
+            State::Disabled => self.metal_plate(p, state, radius).inked(alpha(p.text, DIMMED)),
+            State::Pressed | State::Chosen | State::ChosenHovered => {
+                let line = Self::gray(p, p.window, 0x4E4E4E, 0x0D0E10);
+                self.sunk_metal(p, state).rounded(radius).shaded([ring(line, RIM), Self::light_below_metal(p)])
+            }
+        }
+    }
+
+    /// A button in a row of metal: the row is the metal, the button only its light and the seam to the one before it.
+    fn tool_button(&self, p: &Palette, state: State, seat: Seat) -> Surface {
+        let button = match state {
+            State::Rest | State::Focused => Surface::filled(CLEAR).engraved(Self::engraving(p)),
+            State::Hovered => {
+                Surface::filled(alpha(WHITE, p.brightness.dark_or(0.10, 0.62))).engraved(Self::engraving(p))
+            }
+            State::Disabled => {
+                // Its metal sinks back towards the bar.
+                let bar = Self::gray(p, p.window, 0xA8A8A8, 0x3A3C41);
+                Surface::filled(alpha(bar, 0.42)).inked(alpha(p.text, DIMMED)).engraved(alpha(Self::engraving(p), 0.25))
+            }
+            State::Pressed | State::Chosen | State::ChosenHovered => self.sunk_metal(p, state),
+        };
+        let button = button.cornered(seat.corners(CONTROL_RADIUS - RIM));
+        if !seat.follows() {
+            return button;
+        }
+        let seam = Self::gray(p, p.window, 0x828282, 0x26282D);
+        let light = alpha(WHITE, p.brightness.dark_or(0.06, 0.45));
+        button.shaded([beside(light, RIM * 2.0), beside(seam, RIM)])
     }
 
     /// A sunk field.
@@ -304,6 +374,11 @@ fn shadow(y: f32, blur: f32, spread: f32, strength: f32) -> BoxShadow {
 /// A sharp line of 1 pixel straight below.
 fn line_below(color: Rgba) -> BoxShadow {
     BoxShadow::new(px(0.0), px(1.0), color.into())
+}
+
+/// A sharp line inside along the left edge, `width` wide.
+fn beside(color: Rgba, width: f32) -> BoxShadow {
+    BoxShadow::new(px(width), px(0.0), color.into()).inset()
 }
 
 /// Light or shade inside, from the top edge.
@@ -378,38 +453,71 @@ impl Look for Aqua {
                     Surface::filled(CLEAR).engraved(Self::engraving(p))
                 }
             },
-            Part::ToolButton => self.metal_control(p, state),
+            // The rows are plates of their own: the space between them says enough.
+            Part::ToolDivider => Surface::filled(CLEAR),
+            Part::ToolRow => self.metal_plate(p, State::Rest, CONTROL_RADIUS),
+            Part::ToolButton(seat) => self.tool_button(p, state, seat),
             Part::BarField => Self::sunk(p, state, true),
             Part::Strip => Surface::filled(self.metal(p, &[0xC5C5C5, 0x969696], &[0x54575D, 0x2D2F33]))
                 .bordered(Self::gray(p, p.window, 0x404040, 0x08090A))
                 .engraved(Self::engraving(p))
                 .shaded([inner(1.0, 0.0, 0.0, alpha(WHITE, night(0.2, 0.6)))]),
-            Part::Pill if chosen => self.metal_control(p, State::Rest),
+            Part::Pill if chosen => self.metal_control(p, State::Rest, CONTROL_RADIUS),
             Part::Pill => self.surface(Part::Tab, state, p),
             Part::MenuEntry => {
                 let ground = self.selected_row(p, false);
                 Surface::filled(ground).inked(ground.text_on())
             }
-            Part::Chip => {
-                let chip = self.metal_control(p, state);
-                chip.rounded(ROUND)
-            }
+            Part::Chip => self.metal_control(p, state, ROUND),
             Part::Button => Self::glass_control(p, state, false, ROUND),
             Part::PrimaryButton => Self::glass_control(p, state, true, ROUND),
             Part::DropDown => Self::glass_control(p, state, false, CONTROL_RADIUS),
+            // The colored end with the arrows, inside the box's outline.
+            Part::DropDownEnd => Surface::filled(Self::lit_glass(p, State::Rest))
+                .cornered(Rounding::Right(CONTROL_RADIUS - RIM))
+                .inked(Self::lit_ink(p, State::Rest))
+                .shaded([beside(Self::lit_lines(p).0, RIM)]),
             Part::IconButton => Self::glass_control(p, state, chosen, CONTROL_RADIUS),
-            Part::CheckMark | Part::Switch => {
-                let mark =
-                    Self::glass_control(p, state, chosen, if part == Part::Switch { ROUND } else { CONTROL_RADIUS });
-                match (part, chosen) {
-                    // The knob of a switch is a ball of its own.
-                    (Part::Switch, true) => mark.marked(Self::gray(p, p.layer, 0xFDFDFD, 0xE4E8EE)),
-                    (Part::Switch, false) => mark.marked(Self::gray(p, p.layer, 0x8A8A8A, 0xB4B9C2)),
-                    _ => mark,
-                }
+            Part::CheckMark => Self::glass_control(p, state, chosen, CONTROL_RADIUS),
+            // A groove the knob runs in, filled with the accent color while it is on.
+            Part::Switch => {
+                let track = if chosen {
+                    let steps = p.brightness.dark_or([(0.42, 0.12), (0.56, 0.14)], [(0.56, 0.15), (0.70, 0.13)]);
+                    let [top, bottom] = steps.map(|(lightness, strength)| Self::accent(p, (lightness, strength, 0.0)));
+                    Self::slope(top, bottom)
+                } else {
+                    Self::slope(Self::gray(p, p.layer, 0xB4B4B4, 0x15171A), Self::gray(p, p.layer, 0xD6D6D6, 0x2A2D31))
+                };
+                let line = if chosen { Self::lit_lines(p).0 } else { Self::gray(p, p.layer, 0x8E8E8E, 0x0C0D0F) };
+                Surface::filled(track).bordered(CLEAR).rounded(ROUND).shaded([
+                    hollow(1.0, 3.0, night(0.6, 0.30)),
+                    ring(line, RIM),
+                    line_below(alpha(WHITE, night(0.10, 0.75))),
+                ])
+            }
+            // A ball lit from above, light in dark themes too: it has to stand out from its groove.
+            Part::SwitchKnob => {
+                let ball = if state == State::Disabled {
+                    Self::glass(p, [0xF3F3F3, 0xEEEEEE, 0xEAEAEA, 0xF0F0F0], [0x6B6F76, 0x63676E, 0x5C6067, 0x64686F])
+                } else {
+                    Self::glass(p, [0xFFFFFF, 0xF4F4F4, 0xE9E9E9, 0xFBFBFB], [0xE6E9ED, 0xCDD1D7, 0xBFC3CA, 0xD6DADF])
+                };
+                let line = Self::gray(p, p.layer, 0x7C7C7C, 0x0C0D0F);
+                Surface::filled(ball).rounded(ROUND).shaded([
+                    shadow(1.0, 2.0, 0.0, night(0.5, 0.3)),
+                    inner(RIM * 2.0, 0.0, 0.0, alpha(WHITE, 0.8)),
+                    ring(line, RIM),
+                ])
             }
             Part::Knob => {
-                Self::glass_control(p, State::Chosen, true, ROUND).marked(CLEAR).shaded([shadow(1.0, 2.0, 0.0, 0.4)])
+                let knob = Self::glass_control(p, State::Chosen, true, ROUND).marked(CLEAR);
+                // Nothing is written on it: brighter than a button, so it stands out from its groove.
+                let ball = Self::colored_glass(
+                    p,
+                    [(0.91, 0.045, 0.0), (0.83, 0.076, 0.0), (0.755, 0.112, 0.0), (0.975, 0.04, -40.0)],
+                    [(0.82, 0.07, 0.0), (0.72, 0.11, 0.0), (0.64, 0.13, 0.0), (0.78, 0.10, 0.0)],
+                );
+                Surface { fill: ball.into(), ..knob }
             }
             Part::Groove => {
                 let at = |day, night| Self::gray(p, p.layer, day, night).into();
@@ -418,13 +526,13 @@ impl Look for Aqua {
                     0.35,
                     [at(0x8E8E8E, 0x17191B), at(0xA8A8A8, 0x2B2E32)],
                 ))
-                .shaded([Self::shade_below_glass(p)])
+                .shaded([line_below(alpha(WHITE, night(0.10, 0.75)))])
             }
             Part::GrooveFilled => Surface::filled(alpha(Self::accent(p, (0.62, 0.14, 0.0)), 0.75)),
             Part::ProgressTrack => Self::glass_control(p, State::Rest, false, 0.0)
                 .shaded([ring(Self::gray(p, p.layer, 0x9A9A9A, 0x0C0D0F), 1.0)]),
             Part::ProgressDone => {
-                Self::glass_control(p, State::Chosen, true, 0.0).shaded([ring(Self::lit_line(p), 1.0)])
+                Self::glass_control(p, State::Chosen, true, 0.0).shaded([ring(Self::lit_lines(p).0, RIM)])
             }
             Part::Field => Self::sunk(p, state, false),
             Part::Group => Surface::filled(alpha(Self::gray(p, p.layer, 0xE1E1E1, 0x2B2E33), 0.7))
@@ -553,9 +661,22 @@ impl Look for Aqua {
         CLEAR
     }
 
+    fn focus_line(&self, p: &Palette) -> Rgba {
+        p.accent
+    }
+
+    fn drop_mark(&self) -> DropMark {
+        DropMark::UpAndDown
+    }
+
     fn sizes(&self) -> Sizes {
         Sizes {
             tool_button: TOOL_BUTTON,
+            tool_rim: RIM,
+            tool_gap: 0.0,
+            bar_field: TOOL_BUTTON,
+            push_button: PUSH_BUTTON,
+            switch_knob: SWITCH_KNOB,
             head_inset: V2::ZERO,
             list_head: Some(Rounding::Top(PANE_RADIUS)),
             below_tab: 0.0,

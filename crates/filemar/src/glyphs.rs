@@ -46,7 +46,13 @@ pub(crate) fn folder(size: f32, color: Rgba) -> impl IntoElement {
 }
 
 fn paint(g: Glyph, bounds: Bounds<Pixels>, color: Rgba, window: &mut Window) {
-    let c = bounds.center();
+    let c = match g {
+        // Their shaft runs through the middle.
+        Glyph::Up | Glyph::Back | Glyph::Forward => {
+            crate::widgets::pen::pixel_center(bounds.center(), window.scale_factor())
+        }
+        _ => bounds.center(),
+    };
     let at = |x: f32, y: f32| -> Point<Pixels> { point(c.x + px(x), c.y + px(y)) };
     let width = match g {
         Glyph::Minimize | Glyph::Maximize | Glyph::Restore | Glyph::Close => 1.0,

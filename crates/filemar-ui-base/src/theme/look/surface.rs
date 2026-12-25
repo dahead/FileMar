@@ -13,15 +13,22 @@ pub enum Rounding {
     All(f32),
     /// The upper ones: it stands on what is below it.
     Top(f32),
+    /// Those at the left: something is joined to its right side.
+    Left(f32),
+    /// Those at the right.
+    Right(f32),
 }
 
 impl Rounding {
     fn corners(self) -> Corners<Pixels> {
-        let (top, bottom) = match self {
-            Rounding::All(radius) => (radius, radius),
-            Rounding::Top(radius) => (radius, 0.0),
-        };
-        Corners { top_left: px(top), top_right: px(top), bottom_right: px(bottom), bottom_left: px(bottom) }
+        let [top_left, top_right, bottom_right, bottom_left] = match self {
+            Rounding::All(radius) => [radius; 4],
+            Rounding::Top(radius) => [radius, radius, 0.0, 0.0],
+            Rounding::Left(radius) => [radius, 0.0, 0.0, radius],
+            Rounding::Right(radius) => [0.0, radius, radius, 0.0],
+        }
+        .map(px);
+        Corners { top_left, top_right, bottom_right, bottom_left }
     }
 }
 
@@ -65,7 +72,11 @@ impl Surface {
     }
 
     pub(super) fn rounded_above(self, radius: f32) -> Surface {
-        Surface { corners: Some(Rounding::Top(radius)), ..self }
+        self.cornered(Rounding::Top(radius))
+    }
+
+    pub(super) fn cornered(self, corners: Rounding) -> Surface {
+        Surface { corners: Some(corners), ..self }
     }
 
     pub(super) fn engraved(self, engraving: Rgba) -> Surface {
@@ -90,6 +101,14 @@ impl Surface {
     /// The color for an icon on it, `around` where it has none of its own.
     pub fn mark_or(&self, around: Rgba) -> Rgba {
         self.mark.or(self.ink).unwrap_or(around)
+    }
+
+    /// The radius of its round corners in a box `height` high, `around` where it has none of its own.
+    pub fn radius_in(&self, height: f32, around: f32) -> f32 {
+        match self.corners {
+            Some(Rounding::All(r) | Rounding::Top(r) | Rounding::Left(r) | Rounding::Right(r)) => r.min(height / 2.0),
+            None => around,
+        }
     }
 
     /// Paints it into `bounds` with corners of `radius` unless it has its own, and a border of `border` pixels.

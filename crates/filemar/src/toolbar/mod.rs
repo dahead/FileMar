@@ -10,12 +10,12 @@ pub(crate) use glyphs::Glyph;
 use crate::widgets::Tooltip;
 use filemar_core::toolbar::GroupFold;
 use filemar_ui_base::pen;
-use filemar_ui_base::theme::look::{DressControl as _, Part, State};
+use filemar_ui_base::theme::look::{Dress as _, DressControl as _, Part, Seat, State, Surface};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use filemar_view::registry::ModeIcon;
 use gpui::{
-    AnyElement, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    Stateful, StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
+    AnyElement, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Rgba,
+    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
 };
 
 /// A button's icon.
@@ -40,6 +40,8 @@ pub(crate) struct Item {
     /// in the accent color, the label bold. Unlike `checked` without a fill, which is the toggles' own.
     pub(crate) active: bool,
     pub(crate) tooltip: Option<SharedString>,
+    /// Where it sits in its [`row`].
+    pub(crate) seat: Seat,
 }
 
 impl Item {
@@ -58,6 +60,7 @@ impl Item {
             checked: false,
             active: false,
             tooltip: None,
+            seat: Seat::Alone,
         }
     }
 
@@ -73,6 +76,11 @@ impl Item {
 
     pub(crate) fn checked(mut self, checked: bool) -> Self {
         self.checked = checked;
+        self
+    }
+
+    pub(crate) fn seat(mut self, seat: Seat) -> Self {
+        self.seat = seat;
         self
     }
 
@@ -110,10 +118,39 @@ impl Item {
     }
 }
 
+/// The row the buttons of one group lie on, joined where the look joins them.
+pub(crate) fn row(p: &Palette, buttons: impl IntoIterator<Item = AnyElement>) -> Div {
+    let sizes = p.look.sizes();
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .p(px(sizes.tool_rim))
+        .gap(px(sizes.tool_gap))
+        .dress(&p.surface(Part::ToolRow, State::Rest))
+        .children(buttons)
+}
+
+/// Height of a button inside its [`row`].
+pub(crate) fn button_height(p: &Palette) -> f32 {
+    let sizes = p.look.sizes();
+    sizes.tool_button - 2.0 * sizes.tool_rim
+}
+
+/// `face` in the color it gets, engraved like the text of `skin`: with its line of light or shade below.
+pub(crate) fn engraved<E: IntoElement>(skin: &Surface, color: Rgba, face: impl Fn(Rgba) -> E) -> Div {
+    let below = skin.engraving.filter(|line| line.a > 0.0);
+    div()
+        .relative()
+        .flex_none()
+        .children(below.map(|line| div().absolute().left_0().top(px(1.0)).child(face(line))))
+        .child(face(color))
+}
+
 /// The button for `item`; the caller adds `on_click` (only fire it while `item.enabled`).
 pub(crate) fn button(item: Item, p: &Palette) -> Stateful<Div> {
     let state = State::toggle(item.checked, item.enabled);
-    let skin = p.surface(Part::ToolButton, state);
+    let skin = p.surface(Part::ToolButton(item.seat), state);
     let mark = skin.mark_or(p.text);
     let accent = item.checked && item.enabled;
     let active = item.active && item.enabled;
@@ -124,17 +161,20 @@ pub(crate) fn button(item: Item, p: &Palette) -> Stateful<Div> {
         .items_center()
         .justify_center()
         .gap(px(m::ICON_GAP))
-        .h(px(p.look.sizes().tool_button))
+        .h(px(button_height(p)))
         .min_w(px(m::TOOL_BUTTON))
         .px(px(m::TOOL_PADDING))
         .rounded(px(m::RADIUS_CONTROL as f32))
-        .dress_as(Part::ToolButton, state, p)
+        .dress_as(Part::ToolButton(item.seat), state, p)
         .when(active, |d| d.text_color(p.accent).font_weight(FontWeight::BOLD));
     match item.icon {
         Some(ToolIcon::Glyph(glyph)) => {
-            el = el.child(glyphs::icon(glyph, if active && !accent { p.accent } else { mark }, accent));
+            let color = if active && !accent { p.accent } else { mark };
+            el = el.child(engraved(&skin, color, move |color| glyphs::icon(glyph, color, accent)));
         }
-        Some(ToolIcon::Mode(icon)) => el = el.child(pen::icon(16.0, mark, move |p| icon.paint(p))),
+        Some(ToolIcon::Mode(icon)) => {
+            el = el.child(engraved(&skin, mark, move |color| pen::icon(16.0, color, move |p| icon.paint(p))));
+        }
         Some(ToolIcon::Image(image)) => el = el.child(image),
         None => {}
     }
@@ -142,7 +182,11 @@ pub(crate) fn button(item: Item, p: &Palette) -> Stateful<Div> {
         el = el.child(label);
     }
     if item.dropdown {
-        el = el.child(div().ml(px(-2.0)).child(glyphs::icon(Glyph::Chevron, p.text_secondary, false)));
+        el = el.child(
+            engraved(&skin, p.text_secondary, |color| glyphs::icon(Glyph::Chevron, color, false))
+                .ml(px(-3.0))
+                .mr(px(-4.0)),
+        );
     }
     if let Some(tip) = item.tooltip {
         el = el.tooltip(Tooltip::text(tip));
@@ -152,7 +196,7 @@ pub(crate) fn button(item: Item, p: &Palette) -> Stateful<Div> {
 
 /// A thin vertical divider between button groups.
 pub(crate) fn divider(p: &Palette) -> impl IntoElement {
-    div().w(px(1.0)).h(px(20.0)).mx(px(6.0)).bg(p.divider).flex_none()
+    div().w(px(1.0)).h(px(20.0)).mx(px(6.0)).dress(&p.surface(Part::ToolDivider, State::Rest)).flex_none()
 }
 
 /// The small arrow on a group's grip that says what a click does (10 × 10): pointing left to collapse the group,

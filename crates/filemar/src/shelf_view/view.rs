@@ -112,7 +112,7 @@ impl ShelfView {
             .pl(px(m::SHELF_PAD))
             .pr(px(4.0))
             .child(handle)
-            .child(pin)
+            .child(toolbar::row(p, [pin.into_any_element()]))
             .into_any_element()
     }
 

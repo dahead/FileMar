@@ -1,7 +1,7 @@
 //! The flat look: plain surfaces in the Fluent 2 / Windows 11 manner. A part's states differ by a trace of the text
 //! or accent color on the ground it lies on.
 
-use super::{ItemForm, ItemSkin, ItemStanding, Look, Part, Rounding, Sizes, Stage, State, Surface};
+use super::{DropMark, ItemForm, ItemSkin, ItemStanding, Look, Part, Rounding, Sizes, Stage, State, Surface};
 use crate::color::hex_alpha;
 use crate::geom::v2;
 use crate::theme::{Palette, metrics as m, mix};
@@ -55,7 +55,9 @@ impl Look for Flat {
                 }
             },
             Part::StripButton => Surface::filled(trace(p.window, state, None, 0.09, 0.05, p)),
-            Part::ToolButton => match state {
+            Part::ToolDivider => Surface::filled(p.divider),
+            Part::ToolRow => Surface::filled(CLEAR),
+            Part::ToolButton(_) => match state {
                 State::Chosen => Surface::filled(mix(p.layer, p.accent, 0.18)).marked(p.accent),
                 State::ChosenHovered => Surface::filled(mix(p.layer, p.accent, 0.26)).marked(p.accent),
                 State::Disabled => Surface::filled(CLEAR).inked(p.text_tertiary),
@@ -82,6 +84,7 @@ impl Look for Flat {
                 let button = Surface::filled(trace(p.layer, state, Some(rest), 0.08, 0.02, p)).bordered(edge);
                 if state == State::Disabled { button.inked(p.text_tertiary) } else { button }
             }
+            Part::DropDownEnd => Surface::filled(CLEAR).inked(p.text_secondary),
             Part::PrimaryButton => Surface::filled(accent(state, p)).bordered(p.accent).inked(p.on_accent()),
             Part::IconButton if chosen => {
                 Surface::filled(mix(p.content, p.accent, 0.18)).bordered(p.accent).marked(p.accent)
@@ -100,6 +103,7 @@ impl Look for Flat {
                     Surface::filled(CLEAR).bordered(mix(p.divider, p.text, 0.55)).marked(p.text_secondary)
                 }
             },
+            Part::SwitchKnob => Surface::filled(self.surface(Part::Switch, state, p).mark_or(p.text)),
             Part::Knob => Surface::filled(p.content).bordered(mix(p.divider, p.text, 0.2)).marked(p.accent),
             Part::Groove => Surface::filled(mix(p.layer, p.text, 0.25)),
             Part::ProgressTrack => Surface::filled(mix(p.layer, p.text, 0.15)),
@@ -164,9 +168,22 @@ impl Look for Flat {
         p.content
     }
 
+    fn focus_line(&self, p: &Palette) -> Rgba {
+        p.text
+    }
+
+    fn drop_mark(&self) -> DropMark {
+        DropMark::Down
+    }
+
     fn sizes(&self) -> Sizes {
         Sizes {
             tool_button: m::TOOL_BUTTON,
+            tool_rim: 0.0,
+            tool_gap: 2.0,
+            bar_field: m::CONTROL_HEIGHT,
+            push_button: m::CONTROL_HEIGHT,
+            switch_knob: m::SWITCH_KNOB,
             head_inset: v2(1.0, 2.0),
             list_head: Some(Rounding::All(0.0)),
             below_tab: 3.0,

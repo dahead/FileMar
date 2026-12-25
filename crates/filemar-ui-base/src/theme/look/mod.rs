@@ -38,8 +38,12 @@ pub enum Part {
     Tab,
     /// A round button of the tab strip.
     StripButton,
-    /// A button of the bars.
-    ToolButton,
+    /// What a row of joined buttons in the bars lies on.
+    ToolRow,
+    /// The line between two groups of buttons in the bars.
+    ToolDivider,
+    /// A button of the bars, at its place in the row.
+    ToolButton(Seat),
     /// A text field or the address in the bars.
     BarField,
     /// The strip of the shells' names above them.
@@ -58,11 +62,15 @@ pub enum Part {
     IconButton,
     /// A drop-down's closed box.
     DropDown,
+    /// Its end with the arrow.
+    DropDownEnd,
     /// The box of a check box, the ring of a radio button.
     CheckMark,
     /// The track of a switch.
     Switch,
-    /// The knob of a switch or slider.
+    /// The knob of a switch.
+    SwitchKnob,
+    /// The knob of a slider.
     Knob,
     /// The groove a slider's knob runs in.
     Groove,
@@ -86,6 +94,46 @@ pub enum Part {
     Dialog,
     /// The head of a column of the list.
     ColumnHead,
+}
+
+/// Where a button sits in a row of joined buttons.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Seat {
+    /// It is the whole row.
+    Alone,
+    First,
+    Middle,
+    Last,
+}
+
+impl Seat {
+    /// The seat at `index` in a row of `count` buttons.
+    pub fn of(index: usize, count: usize) -> Seat {
+        match (index == 0, index + 1 >= count) {
+            (true, true) => Seat::Alone,
+            (true, false) => Seat::First,
+            (false, false) => Seat::Middle,
+            (false, true) => Seat::Last,
+        }
+    }
+
+    /// Whether another button is joined to its left side.
+    fn follows(self) -> bool {
+        match self {
+            Seat::Middle | Seat::Last => true,
+            Seat::Alone | Seat::First => false,
+        }
+    }
+
+    /// The corners of `radius` it has where the row ends.
+    fn corners(self, radius: f32) -> Rounding {
+        match self {
+            Seat::Alone => Rounding::All(radius),
+            Seat::First => Rounding::Left(radius),
+            Seat::Middle => Rounding::All(0.0),
+            Seat::Last => Rounding::Right(radius),
+        }
+    }
 }
 
 /// How a part is right now.
@@ -164,11 +212,30 @@ pub struct Stage {
     pub gap: f32,
 }
 
+/// The arrow at the end of a drop-down.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DropMark {
+    /// One chevron: the list opens below.
+    Down,
+    /// Two small triangles.
+    UpAndDown,
+}
+
 /// Sizes that differ between the looks.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sizes {
-    /// Height of the buttons in the bars.
+    /// Height of the buttons in the bars, with the rim of their row.
     pub tool_button: f32,
+    /// The rim of a row of buttons in the bars around them.
+    pub tool_rim: f32,
+    /// Space between the buttons of a row in the bars.
+    pub tool_gap: f32,
+    /// Height of the text fields in the bars.
+    pub bar_field: f32,
+    /// Height of the push buttons and drop-downs in the content.
+    pub push_button: f32,
+    /// The knob of a switch.
+    pub switch_knob: f32,
     /// How much smaller than its column a column's head is drawn, at each side.
     pub head_inset: V2,
     /// The corners of the whole list head.
@@ -189,6 +256,12 @@ pub trait Look: Sync {
 
     /// What a pane's content paints below itself (transparent where the pane shows).
     fn pane_ground(&self, p: &Palette) -> Rgba;
+
+    /// The ring around the control the keys act on.
+    fn focus_line(&self, p: &Palette) -> Rgba;
+
+    /// What a drop-down shows at its end.
+    fn drop_mark(&self) -> DropMark;
 
     fn sizes(&self) -> Sizes;
 }

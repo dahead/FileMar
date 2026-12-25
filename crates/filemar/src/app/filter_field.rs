@@ -38,14 +38,17 @@ impl SearchUi {
             .h_full()
             .items_center()
             .justify_end()
+            // As far from the groups after it as these are from each other.
+            .mr(px(-6.0))
             .overflow_hidden()
             .relative()
             .child(fit.measure(Measure::Room));
         let open = list.filter(|_| shown > 0.0 || self.bar_opening());
+        let button_width = m::TOOL_BUTTON + 2.0 * p.look.sizes().tool_rim;
         let button = filter_button(open.is_some(), wcx.read.active_list().is_some(), p, cx);
         let Some(list) = open else {
-            fit.set_needed(m::TOOL_BUTTON);
-            return section.min_w(px(m::TOOL_BUTTON)).child(button).into_any_element();
+            fit.set_needed(button_width);
+            return section.min_w(px(button_width)).child(button).into_any_element();
         };
         let field_width = m::FILTER_FIELD_WIDTH * shown;
         let pane = wcx.read.active_pane();
@@ -69,10 +72,10 @@ impl SearchUi {
         let width = |what| fit.width(what).unwrap_or(0.0);
         let action = super::chips::search_action(&list, cx).map_or(0.0, |_| width(Measure::SearchAction) + 4.0);
         let summary_margin = if pane.is_some() { 8.0 } else { 0.0 };
-        fit.set_needed(field_width + 8.0 + width(Measure::Chips) + summary_margin + action + 6.0 + m::TOOL_BUTTON);
+        fit.set_needed(field_width + 8.0 + width(Measure::Chips) + summary_margin + action + 6.0 + button_width);
         section
             .id("filter_section")
-            .min_w(px(field_width + m::TOOL_BUTTON))
+            .min_w(px(field_width + button_width))
             .on_hover(cx.listener(|root, hovered: &bool, window, cx| {
                 root.with_part(search_ui::at, window, cx, |s, wcx| s.bar_hovered(*hovered, wcx))
             }))
@@ -148,7 +151,7 @@ impl SearchUi {
             .flex_none()
             .items_center()
             .w(px(width))
-            .h(px(m::CONTROL_HEIGHT))
+            .h(px(p.look.sizes().bar_field))
             .overflow_hidden()
             .rounded(px(m::RADIUS_CONTROL as f32))
             .border_1()
@@ -165,13 +168,13 @@ impl SearchUi {
 
 /// The filter's button: it opens the filter and gives its field the keyboard, and while the filter is `open` it
 /// stays at its right end, marked, and closes it.
-fn filter_button(open: bool, enabled: bool, p: &'static Palette, cx: &mut Context<Root>) -> gpui::Stateful<gpui::Div> {
+fn filter_button(open: bool, enabled: bool, p: &'static Palette, cx: &mut Context<Root>) -> gpui::Div {
     let tip = if open { t("toolbar.close_filter") } else { t("toolbar.filter_folder") };
     let item = Item::icon("filter", Glyph::Filter)
         .enabled(enabled)
         .checked(open)
         .tooltip(Command::get(Cmd::Filter).tooltip_as(tip, cx));
-    toolbar::button(item, p).on_click(cx.listener(move |root, _, window, cx| {
+    let button = toolbar::button(item, p).on_click(cx.listener(move |root, _, window, cx| {
         if !enabled {
             return;
         }
@@ -180,7 +183,8 @@ fn filter_button(open: bool, enabled: bool, p: &'static Palette, cx: &mut Contex
         } else {
             root.with_part(search_ui::at, window, cx, SearchUi::focus_filter);
         }
-    }))
+    }));
+    toolbar::row(p, [button.into_any_element()])
 }
 
 /// The shortcut shown for the search box's scope "This folder": Ctrl+F belongs to the command bar's filter while

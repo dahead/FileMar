@@ -2,6 +2,7 @@
 //! scale. Every glyph fits a 16 × 16 point box around its center.
 
 use crate::widgets::pen::{self, Pen};
+use filemar_ui_base::theme::look::DropMark;
 use gpui::{Hsla, IntoElement};
 use std::f32::consts::{PI, TAU};
 
@@ -39,6 +40,8 @@ pub(crate) enum Glyph {
     CommandBar,
     /// The small arrow of a drop-down button.
     Chevron,
+    /// Two small triangles, up and down (a drop-down in the Aqua look).
+    UpDown,
     /// Arrows up and down (previous / next difference).
     ArrowUp,
     ArrowDown,
@@ -54,6 +57,15 @@ pub(crate) enum Glyph {
 }
 
 /// The glyph as a 16 × 16 element (`filled`: the "on" state of star and eye).
+impl From<DropMark> for Glyph {
+    fn from(mark: DropMark) -> Glyph {
+        match mark {
+            DropMark::Down => Glyph::Chevron,
+            DropMark::UpAndDown => Glyph::UpDown,
+        }
+    }
+}
+
 pub(crate) fn icon(glyph: Glyph, color: impl Into<Hsla>, filled: bool) -> impl IntoElement {
     pen::icon(16.0, color, move |p| paint(p, glyph, filled))
 }
@@ -98,6 +110,7 @@ pub(crate) fn paint(p: &mut Pen, glyph: Glyph, filled: bool) {
             p.line((1.2, -1.5), (1.0, 4.0));
         }
         Glyph::Sort => {
+            p.center_on_pixel();
             for (x, up) in [(-3.0, true), (3.0, false)] {
                 let (from, to) = if up { (6.0, -6.0) } else { (-6.0, 6.0) };
                 p.line((x, from), (x, to));
@@ -200,12 +213,18 @@ pub(crate) fn paint(p: &mut Pen, glyph: Glyph, filled: bool) {
                 p.thick_line((dx * 4.6, dy * 4.6), (dx * 7.0, dy * 7.0), 2.2);
             }
         }
-        Glyph::Chevron => p.polyline(&[(-3.0, -1.5), (0.0, 1.5), (3.0, -1.5)]),
+        Glyph::Chevron => p.polyline(&[(-3.5, -1.75), (0.0, 1.75), (3.5, -1.75)]),
+        Glyph::UpDown => {
+            p.fill(&[(-3.5, -1.5), (0.0, -5.5), (3.5, -1.5)]);
+            p.fill(&[(-3.5, 1.5), (0.0, 5.5), (3.5, 1.5)]);
+        }
         Glyph::ArrowUp => {
+            p.center_on_pixel();
             p.line((0.0, -6.0), (0.0, 6.0));
             p.polyline(&[(-4.5, -1.5), (0.0, -6.0), (4.5, -1.5)]);
         }
         Glyph::ArrowDown => {
+            p.center_on_pixel();
             p.line((0.0, -6.0), (0.0, 6.0));
             p.polyline(&[(-4.5, 1.5), (0.0, 6.0), (4.5, 1.5)]);
         }

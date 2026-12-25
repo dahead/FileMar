@@ -33,7 +33,7 @@ use filemar_fs::compare::CompareMode;
 use filemar_fs::listing::GroupBy;
 use filemar_i18n::tr_mark;
 use filemar_i18n::{t, tf};
-use filemar_ui_base::theme::look::{Dress as _, Part, State};
+use filemar_ui_base::theme::look::{Dress as _, Part, Seat, State};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use filemar_view::registry::ModeIcon;
 use gpui::{
@@ -180,7 +180,7 @@ impl ToolButton {
             ToolButton::Collapsed(ToolbarGroup::Arrange) => item.active(look.list.sorted || look.list.grouped),
             ToolButton::New | ToolButton::ShellMenu | ToolButton::Collapsed(_) => item,
         };
-        item.dropdown().label(label.filter(|_| !look.compact).map(t)).tooltip(tip)
+        item.dropdown().seat(look.seat).label(label.filter(|_| !look.compact).map(t)).tooltip(tip)
     }
 
     /// The least width of a button that is its drop-down arrow alone.
@@ -242,6 +242,8 @@ impl ListLook {
 /// How the command bar's buttons show now.
 #[derive(Clone, Copy)]
 struct ButtonLook {
+    /// Where the button sits in its group.
+    seat: Seat,
     /// A narrow window: the buttons show no labels.
     compact: bool,
     list: ListLook,
@@ -364,7 +366,7 @@ impl Menus {
         let compact = window.viewport_size().width < px(m::COMMAND_BAR_COMPACT);
         let CommandBarInputs { mut filter, shelf } = inputs;
         let mut shelf = Some(shelf);
-        let look = ButtonLook { compact, list: ListLook::of(states.read(), cx) };
+        let list = ListLook::of(states.read(), cx);
         // Without the filter its gap needs no width; groups give way to the filter's width, or to the window's.
         let fit = self.tools().fit.clone();
         if filter.is_none() {
@@ -409,10 +411,13 @@ impl Menus {
             let buttons: Vec<AnyElement> = shown
                 .stops
                 .iter()
-                .filter_map(|&stop| {
+                .enumerate()
+                .filter_map(|(i, &stop)| {
+                    let seat = Seat::of(i, shown.stops.len());
+                    let look = ButtonLook { seat, compact, list };
                     let button = match stop {
                         ToolStop::Item(item) => self.item_button(item, &mut shelf, look, states, p, cx),
-                        ToolStop::Custom(id) => custom_button(id, states, p, window, cx),
+                        ToolStop::Custom(id) => custom_button(id, seat, states, p, window, cx),
                     }?;
                     Some(if ring == Some(stop) { focus_ring(button, p) } else { button })
                 })
@@ -427,7 +432,7 @@ impl Menus {
                 .gap(px(2.0))
                 .relative()
                 .children(group_edge(shown.group, shown.form, started, p, cx))
-                .children(buttons)
+                .child(toolbar::row(p, buttons))
                 .child(fit.measure(Measure::Group(shown.group)));
             let side = if middle.is_some() { &mut right } else { &mut left };
             side.push(group);
@@ -461,7 +466,7 @@ impl Menus {
             .w_full()
             .items_center()
             .h(px(m::COMMAND_BAR_HEIGHT))
-            .px(px(6.0))
+            .px(px(8.0))
             .gap(px(8.0))
             .dress(&p.surface(Part::Bar, State::Rest))
             .child(left)
@@ -479,17 +484,19 @@ impl Menus {
         p: &Palette,
         cx: &mut Context<Root>,
     ) -> Option<AnyElement> {
+        let seat = look.seat;
         Some(match item {
-            ToolbarItem::Run(button) => run_button(command_item(button, states, cx), button.cmd, p, cx),
+            ToolbarItem::Run(button) => run_button(command_item(button, states, cx).seat(seat), button.cmd, p, cx),
             ToolbarItem::Menu(button) => {
                 let el = self.drop_down(button, button.item(look), p, cx);
                 el.when_some(button.min_width(), |el, width| el.min_w(px(width))).into_any_element()
             }
-            ToolbarItem::ZoomReset => zoom_reset_button(states, p, cx),
-            ToolbarItem::FolderView => folder_view_button(states.read(), p, cx),
+            ToolbarItem::ZoomReset => zoom_reset_button(seat, states, p, cx),
+            ToolbarItem::FolderView => folder_view_button(seat, states.read(), p, cx),
             ToolbarItem::Shell => {
                 let tip = Some(tr_mark!("toolbar.show_hide_shell"));
-                let item = command_item(ToolbarCommand { id: "shell", cmd: Cmd::ToggleShell, tip }, states, cx);
+                let item =
+                    command_item(ToolbarCommand { id: "shell", cmd: Cmd::ToggleShell, tip }, states, cx).seat(seat);
                 // The click took the keyboard from the shell, so Ctrl+`'s "hide when focused" does not apply here.
                 toolbar::button(item, p)
                     .on_click(cx.listener(|root, _, window, cx| {
@@ -605,14 +612,15 @@ impl Menus {
 /// The save button left of the favorite star: saves the list's look for the shown folder, which then opens with it
 /// (filled: saved and shown; with a dot: saved, but the list shows another look now); a click on a saved view that is
 /// shown forgets it.
-fn folder_view_button(read: WinRead<'_>, p: &Palette, cx: &mut Context<Root>) -> AnyElement {
+fn folder_view_button(seat: Seat, read: WinRead<'_>, p: &Palette, cx: &mut Context<Root>) -> AnyElement {
     use crate::list::FolderViewState as State;
     let state = folder_view_state(read, cx);
     let (glyph, cmd, tip) = folder_view_face(state);
     let item = Item::icon("folder_view", glyph)
         .checked(state == State::Saved)
         .enabled(state != State::Unavailable)
-        .tooltip(Command::get(cmd).tooltip_as(t(tip), cx));
+        .tooltip(Command::get(cmd).tooltip_as(t(tip), cx))
+        .seat(seat);
     run_button(item, cmd, p, cx)
 }
 
@@ -635,18 +643,18 @@ pub(super) fn folder_view_face(state: crate::list::FolderViewState) -> (Glyph, C
 /// The button between the two zoom steps: it takes the zoom back to the size the view starts with and shows the
 /// view's zoom level in percent; in a view without a level (it zooms smoothly, moves a camera or does not zoom) and
 /// without a list it shows the command's icon. The mouse wheel over it zooms like the two steps beside it.
-fn zoom_reset_button(states: &CommandStates<'_>, p: &Palette, cx: &mut Context<Root>) -> AnyElement {
+fn zoom_reset_button(seat: Seat, states: &CommandStates<'_>, p: &Palette, cx: &mut Context<Root>) -> AnyElement {
     let wheel = cx.listener(|root, e: &ScrollEvent, window, cx| {
         let delta = e.delta;
         root.with_part(menus::at, window, cx, |m, wcx| m.zoom_wheel(delta, wcx));
     });
-    div().flex_none().on_scroll(wheel).child(zoom_reset_face(states, p, cx)).into_any_element()
+    div().flex_none().on_scroll(wheel).child(zoom_reset_face(seat, states, p, cx)).into_any_element()
 }
 
 /// The zoom button itself: the level in percent or the command's icon.
-fn zoom_reset_face(states: &CommandStates<'_>, p: &Palette, cx: &mut Context<Root>) -> AnyElement {
+fn zoom_reset_face(seat: Seat, states: &CommandStates<'_>, p: &Palette, cx: &mut Context<Root>) -> AnyElement {
     let cmd = Cmd::Zoom(ZoomChange::Reset);
-    let item = command_item(ToolbarCommand { id: "zoom_reset", cmd, tip: None }, states, cx);
+    let item = command_item(ToolbarCommand { id: "zoom_reset", cmd, tip: None }, states, cx).seat(seat);
     let level = states.read().active_pane().and_then(|pane| pane.read(cx).shown(cx).zoom_level(cx));
     match level {
         Some(level) => {
@@ -657,6 +665,8 @@ fn zoom_reset_face(states: &CommandStates<'_>, p: &Palette, cx: &mut Context<Roo
             // As wide as its longest text, so the buttons after it stay where they are from step to step.
             toolbar::button(shown, p)
                 .min_w(px(m::TOOL_ZOOM_LEVEL))
+                // It tells the level even while there is nothing to reset.
+                .text_color(p.text)
                 .on_click(cx.listener(move |root, _, window, cx| {
                     if enabled {
                         root.run_command(cmd, window, cx);
@@ -672,6 +682,7 @@ fn zoom_reset_face(states: &CommandStates<'_>, p: &Palette, cx: &mut Context<Roo
 /// none; `None` once the command is gone.
 fn custom_button(
     id: CustomCommandId,
+    seat: Seat,
     states: &CommandStates<'_>,
     p: &Palette,
     window: &Window,
@@ -682,7 +693,7 @@ fn custom_button(
     let (name, program) = (command.name.clone(), command.call.program.as_ref()?.to_string());
     // Whether the command applies to the selection.
     let applies = super::item_actions::custom_applies(states.read(), command, cx);
-    let item = Item::plain(("custom", id.get())).tooltip(name.clone()).enabled(applies);
+    let item = Item::plain(("custom", id.get())).tooltip(name.clone()).enabled(applies).seat(seat);
     let item = match custom_icon(&program, window, cx) {
         Some(icon) => {
             let opacity = if applies { 1.0 } else { 0.45 };
@@ -700,7 +711,8 @@ fn custom_button(
 
 /// `button` with the ring that marks the command bar's button the keys act on.
 fn focus_ring(button: AnyElement, p: &Palette) -> AnyElement {
-    let ring = div().absolute().inset_0().rounded(px(m::RADIUS_CONTROL as f32)).border_2().border_color(p.text);
+    let ring =
+        div().absolute().inset_0().rounded(px(m::RADIUS_CONTROL as f32)).border_2().border_color(p.look.focus_line(p));
     div().relative().flex_none().child(button).child(ring).into_any_element()
 }
 
@@ -864,7 +876,15 @@ fn group_edge(
         .on_click(cx.listener(move |_, _, _, cx| {
             SettingsStore::change(cx, |s| s.layout.toolbar.set_fold(group, fold));
         }))
-        .when(line, |d| d.child(div().w(px(1.0)).h(px(20.0)).bg(p.divider).group_hover(GRIP, |s| s.invisible())))
+        .when(line, |d| {
+            d.child(
+                div()
+                    .w(px(1.0))
+                    .h(px(20.0))
+                    .dress(&p.surface(Part::ToolDivider, State::Rest))
+                    .group_hover(GRIP, |s| s.invisible()),
+            )
+        })
         .child(div().absolute().invisible().group_hover(GRIP, |s| s.visible()).child(arrow));
     Some(grip.into_any_element())
 }

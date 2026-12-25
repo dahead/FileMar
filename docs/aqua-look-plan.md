@@ -54,3 +54,13 @@ medium and large icons) and takes its colors from the theme in use.
 22. Phases 16 to 18 are built (2026-12-25); the user has not judged them yet.
 23. The Metal shader of the background has not run on a Mac yet; the Direct3D shader compiles but has not run on Windows.
 24. Calendar, columns and space take the look's item skins; the other special views paint their own surfaces as before.
+
+## Buttons, second version
+
+25. Built on 2026-12-25 after the user did not like the first buttons; not judged by the user yet.
+26. The buttons of one group are joined into one plate of metal (`ToolRow`); a button knows its place in it (`Seat`) and
+    draws only its light, its hollow and the seam before it. Buttons that cannot be used sink back towards the bar.
+27. A light sits at the upper edge, the lower edge of the outline is darker, and glass throws two sharp lines of shade
+    below itself and nothing above or beside it.
+28. Switched on means the same in every theme: a dark hollow with the picture in a pale accent color.
+29. Icons are engraved like the text, and their upright and level lines lie on whole pixels, in the flat look too.
