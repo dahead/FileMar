@@ -4,6 +4,7 @@ use super::trash::FileManagerTrash;
 use super::{MacPlatform, accounts, clipboard, connect, icons, locations, netwatch, thumbnails, trash, volumes};
 use crate::areas::{Clipboard, Icons, Items, Network, Places, Platform, TrashBin};
 use crate::common::cloud_clients;
+use crate::common::cloud_sources::CloudSources;
 use crate::types::{
     ClipboardFiles, ClipboardIntent, ConnectRequest, DiskSpace, Duplex, FileDetails, Image, Interaction, Location,
     NetworkSource, PlaceIcon, PurgeScope, TrashEntry, TrashId, TrashPurged, TrashRestored,
@@ -123,7 +124,7 @@ impl Places for MacPlatform {
 
     fn locations(&self) -> Vec<Location> {
         let mut all = locations::user_folders();
-        all.extend(self.cloud_locations());
+        all.extend(self.cloud_sources().folders());
         all.extend(locations::volumes());
         all
     }
@@ -132,9 +133,8 @@ impl Places for MacPlatform {
         locations::volumes()
     }
 
-    fn cloud_locations(&self) -> Vec<Location> {
-        let folders = filemar_core::cloud::merge(cloud_clients::folders(), self.path_case());
-        folders.into_iter().map(cloud_clients::location).collect()
+    fn cloud_sources(&self) -> CloudSources {
+        CloudSources::new(self.path_case(), cloud_clients::ConfigFile::sources().collect())
     }
 
     fn cloud_stamp(&self) -> u64 {

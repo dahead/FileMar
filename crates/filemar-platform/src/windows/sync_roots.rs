@@ -7,8 +7,10 @@
 
 use super::registry::Key;
 use super::util::{KernelPath, WideString, from_wide_string};
-use filemar_core::cloud::{CloudFolder, CloudId, CloudProvider};
-use std::path::{Path, PathBuf};
+use crate::common::cloud_sources::CloudSource;
+use crate::types::{CloudEntry, CloudId, CloudProvider, Location};
+use filemar_fs::path::LocalPath;
+use std::path::Path;
 use windows::Win32::Foundation::FILETIME;
 use windows::Win32::Storage::FileSystem::{GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW};
 use windows::Win32::UI::Shell::SHLoadIndirectString;
@@ -16,7 +18,15 @@ use windows::Win32::UI::Shell::SHLoadIndirectString;
 const SYNC_ROOT_MANAGER: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager";
 
 /// The sync roots of the current user that exist.
-pub(crate) fn sync_roots() -> Vec<CloudFolder> {
+pub(crate) struct SyncRoots;
+
+impl CloudSource for SyncRoots {
+    fn folders(&self) -> Vec<Location> {
+        sync_roots()
+    }
+}
+
+fn sync_roots() -> Vec<Location> {
     let Ok(manager) = Key::open_machine(SYNC_ROOT_MANAGER) else { return Vec::new() };
     let Some(sid) = super::pipe_security::user_sid() else { return Vec::new() };
     let mut result = Vec::new();
@@ -31,13 +41,9 @@ pub(crate) fn sync_roots() -> Vec<CloudFolder> {
             .string("DisplayNameResource")
             .and_then(|n| resolve(&n))
             .unwrap_or_else(|| path.file_name().map_or_else(|| id.clone(), |n| n.to_string_lossy().into_owned()));
-        result.push(CloudFolder {
-            id: CloudId::SyncRoot(id),
-            account: Some(name.clone()),
-            name,
-            path,
-            sync_state: true,
-        });
+        let entry = CloudEntry { id: CloudId::SyncRoot(id), account: Some(name.clone()) };
+        // The Cloud Files API keeps the sync state of its folders' items (Status column).
+        result.push(Location { sync_state: true, ..Location::cloud(name, LocalPath::from_system(path), entry) });
     }
     result
 }
@@ -55,7 +61,15 @@ fn resolve(name: &str) -> Option<String> {
 }
 
 /// Google Drive for desktop's streaming drive (`G:\`, labeled "Google Drive").
-pub(crate) fn google_drive() -> Vec<CloudFolder> {
+pub(crate) struct GoogleDriveVolume;
+
+impl CloudSource for GoogleDriveVolume {
+    fn folders(&self) -> Vec<Location> {
+        google_drive()
+    }
+}
+
+fn google_drive() -> Vec<Location> {
     /// `GetDriveTypeW`'s value for a fixed disk.
     const DRIVE_FIXED: u32 = 3;
     // SAFETY: plain call.
@@ -76,13 +90,12 @@ pub(crate) fn google_drive() -> Vec<CloudFolder> {
         // SAFETY: `root` is a `KernelPath`, the buffer is written within its length.
         let ok = unsafe { GetVolumeInformationW(root.as_pcwstr(), Some(&mut label), None, None, None, None) };
         if ok.is_ok() && from_wide_string(&label) == "Google Drive" {
-            result.push(CloudFolder {
-                id: CloudId::Account { provider: CloudProvider::GoogleDrive, account: Some(letter.to_string()) },
-                account: Some("Google Drive".into()),
-                name: format!("Google Drive ({letter}:)"),
-                path: PathBuf::from(format!("{letter}:\\")),
-                sync_state: false,
-            });
+            let id = CloudId::Account { provider: CloudProvider::GoogleDrive, account: Some(letter.to_string()) };
+            result.push(Location::cloud(
+                format!("Google Drive ({letter}:)"),
+                LocalPath::from_system(format!("{letter}:\\")),
+                CloudEntry { id, account: Some("Google Drive".into()) },
+            ));
         }
     }
     result

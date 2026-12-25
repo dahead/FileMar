@@ -5,6 +5,7 @@ use super::{
     udisks,
 };
 use crate::areas::{Clipboard, Icons, Items, Launcher, Network, Places, Platform, TrashBin};
+use crate::common::cloud_sources::CloudSources;
 use crate::listed_trash::folder;
 use crate::listed_trash::undo::SystemTrash;
 use crate::types::{ClipboardFiles, DiskSpace, Image, LaunchRequest, Location, PlaceIcon, RunAs};
@@ -134,14 +135,13 @@ impl Places for LinuxPlatform {
 
     fn locations(&self) -> Vec<Location> {
         let mut all = locations::user_folders();
-        all.extend(self.cloud_locations());
+        all.extend(self.cloud_sources().folders());
         all.extend(locations::mounts());
         all
     }
 
-    fn cloud_locations(&self) -> Vec<Location> {
-        let folders = filemar_core::cloud::merge(crate::common::cloud_clients::folders(), self.path_case());
-        folders.into_iter().map(crate::common::cloud_clients::location).collect()
+    fn cloud_sources(&self) -> CloudSources {
+        CloudSources::new(self.path_case(), crate::common::cloud_clients::ConfigFile::sources().collect())
     }
 
     fn cloud_stamp(&self) -> u64 {

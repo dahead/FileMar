@@ -1,64 +1,79 @@
-//! Sync clients that keep their folders on the disk and say so in a configuration file, alike on Linux and
-//! Windows: Nextcloud, ownCloud (`nextcloud.cfg` / `owncloud.cfg`) and Dropbox (`info.json`). The files are parsed
-//! by core `cloud::clients`; [`stamp`] tells the network monitor whether any of them changed since the last read
-//! (one `stat` per file), so the cloud folders are read again only then.
+//! Sync clients that keep their folders on the disk and say so in a configuration file, alike on every system:
+//! Nextcloud, ownCloud (`nextcloud.cfg` / `owncloud.cfg`) and Dropbox (`info.json`). The files are parsed by core
+//! `cloud::clients`; [`stamp`] tells the network monitor whether any of them changed since the last read (one
+//! `stat` per file), so the cloud folders are read again only then.
 
+use super::cloud_sources::CloudSource;
 use crate::types::{CloudEntry, Location};
 use filemar_core::cloud::{ClientConfig, CloudFolder, CloudProvider};
 use filemar_fs::path::LocalPath;
 use std::hash::{Hash, Hasher};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-/// Where the clients keep their configuration: the config folder (Linux `~/.config`, Windows the roaming
-/// AppData), the local AppData on Windows (newer ownCloud and Dropbox), the Flatpak of the Nextcloud client and
-/// Dropbox's own `~/.dropbox` on Linux.
-fn sources() -> Vec<(PathBuf, ClientConfig)> {
-    let mut files = Vec::new();
-    let mut add_cfg = |base: PathBuf| {
-        files.push((base.join("Nextcloud").join("nextcloud.cfg"), ClientConfig::Qt(CloudProvider::Nextcloud)));
-        files.push((base.join("ownCloud").join("owncloud.cfg"), ClientConfig::Qt(CloudProvider::OwnCloud)));
-    };
-    let config = dirs::config_dir();
-    let local = dirs::data_local_dir().filter(|l| Some(l) != config.as_ref());
-    config.iter().chain(local.iter()).for_each(|b| add_cfg(b.clone()));
-    if let Some(home) = dirs::home_dir() {
-        add_cfg(home.join(".var/app/com.nextcloud.desktopclient.nextcloud/config"));
-        files.push((home.join(".dropbox").join("info.json"), ClientConfig::DropboxInfo));
-    }
-    for base in config.iter().chain(local.iter()) {
-        files.push((base.join("Dropbox").join("info.json"), ClientConfig::DropboxInfo));
-    }
-    files
+/// A sync client's configuration file, which need not exist.
+pub(crate) struct ConfigFile {
+    path: PathBuf,
+    config: ClientConfig,
 }
 
-/// The configuration files that are looked at.
-pub(crate) fn config_files() -> Vec<PathBuf> {
-    sources().into_iter().map(|(p, _)| p).collect()
+impl ConfigFile {
+    fn nextcloud(base: &Path) -> ConfigFile {
+        let path = base.join("Nextcloud").join("nextcloud.cfg");
+        ConfigFile { path, config: ClientConfig::Qt(CloudProvider::Nextcloud) }
+    }
+
+    fn own_cloud(base: &Path) -> ConfigFile {
+        let path = base.join("ownCloud").join("owncloud.cfg");
+        ConfigFile { path, config: ClientConfig::Qt(CloudProvider::OwnCloud) }
+    }
+
+    /// Dropbox's file in its own folder `folder`.
+    fn dropbox(folder: &Path) -> ConfigFile {
+        ConfigFile { path: folder.join("info.json"), config: ClientConfig::DropboxInfo }
+    }
+
+    /// Where the clients keep their configuration: the config folder (Linux `~/.config`, Windows the roaming
+    /// AppData), the local AppData on Windows (newer ownCloud and Dropbox), the Flatpak of the Nextcloud client and
+    /// Dropbox's own `~/.dropbox` on Linux.
+    pub(crate) fn all() -> Vec<ConfigFile> {
+        let config = dirs::config_dir();
+        let local = dirs::data_local_dir().filter(|l| Some(l) != config.as_ref());
+        let bases: Vec<PathBuf> = config.into_iter().chain(local).collect();
+        let home = dirs::home_dir();
+        let flatpak = home.as_ref().map(|h| h.join(".var/app/com.nextcloud.desktopclient.nextcloud/config"));
+        let mut files: Vec<ConfigFile> =
+            bases.iter().chain(&flatpak).flat_map(|b| [Self::nextcloud(b), Self::own_cloud(b)]).collect();
+        files.extend(home.map(|h| Self::dropbox(&h.join(".dropbox"))));
+        files.extend(bases.iter().map(|b| Self::dropbox(&b.join("Dropbox"))));
+        files
+    }
+
+    /// [`Self::all`] as sources.
+    pub(crate) fn sources() -> impl Iterator<Item = Box<dyn CloudSource>> {
+        Self::all().into_iter().map(|f| Box::new(f) as Box<dyn CloudSource>)
+    }
 }
 
-/// The synced folders of all clients found (folders that do not exist are left out).
-pub(crate) fn folders() -> Vec<CloudFolder> {
-    let mut result = Vec::new();
-    for (file, config) in sources() {
-        let Ok(text) = std::fs::read_to_string(&file) else { continue };
-        result.extend(config.parse(&text).into_iter().filter(|f| f.path.is_dir()));
+impl CloudSource for ConfigFile {
+    /// The synced folders the file lists (none when the client is not set up).
+    fn folders(&self) -> Vec<Location> {
+        let Ok(text) = std::fs::read_to_string(&self.path) else { return Vec::new() };
+        self.config.parse(&text).into_iter().filter(|f| f.path.is_dir()).map(location).collect()
     }
-    result
 }
 
 /// A number that changes when one of the configuration files appears, disappears or is written.
 pub(crate) fn stamp() -> u64 {
     let mut hasher = std::hash::DefaultHasher::new();
-    for file in config_files() {
-        let meta = std::fs::metadata(&file).ok();
+    for file in ConfigFile::all() {
+        let meta = std::fs::metadata(&file.path).ok();
         (meta.as_ref().map(|m| m.len()), meta.and_then(|m| m.modified().ok())).hash(&mut hasher);
     }
     hasher.finish()
 }
 
 /// The navigation pane's entry of a synced folder, with its account for the tooltip.
-pub(crate) fn location(folder: CloudFolder) -> Location {
+fn location(folder: CloudFolder) -> Location {
     let entry = CloudEntry { id: folder.id, account: folder.account };
-    let path = LocalPath::from_system(folder.path);
-    Location { sync_state: folder.sync_state, ..Location::cloud(folder.name, path, entry) }
+    Location::cloud(folder.name, LocalPath::from_system(folder.path), entry)
 }

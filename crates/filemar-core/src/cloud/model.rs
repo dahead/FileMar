@@ -6,7 +6,6 @@ use filemar_fs::path::{LocalPath, PathCase};
 use filemar_fs::server::{ServerAddress, UserName};
 use filemar_i18n::tr_mark;
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
 use std::fmt;
 use std::path::PathBuf;
 
@@ -212,15 +211,6 @@ pub struct CloudFolder {
     /// The folder's display name.
     pub name: String,
     pub path: PathBuf,
-    /// The folder carries the Cloud Files API's sync attributes (the Status column shows them).
-    pub sync_state: bool,
-}
-
-/// `folders` without the ones whose path an earlier one already has (the first source wins: Windows lists the
-/// Cloud Files API sync roots first, whose entries carry the sync state).
-pub fn merge(folders: Vec<CloudFolder>, case: PathCase) -> Vec<CloudFolder> {
-    let mut seen = HashSet::new();
-    folders.into_iter().filter(|f| seen.insert(case.path_key(&f.path))).collect()
 }
 
 /// `Settings.cloud`: what the navigation pane hides and the rsync pairs.

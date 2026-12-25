@@ -4,6 +4,7 @@
 use super::registry::Key;
 use super::util::{KernelPath, ShellPath, WideString, from_wide_string};
 use crate::LocationName;
+use crate::common::cloud_sources::CloudSource;
 use crate::types::{CloudEntry, CloudId, CloudProvider, Location, LocationGroup, LocationKind};
 use filemar_fs::path::{DriveLetter, LocalPath, PathCase, PathKey, UncPath};
 use std::collections::{BTreeMap, HashSet};
@@ -114,7 +115,20 @@ fn cloud(name: LocationName, path: &Path, indent: u8, id: &CloudId) -> Location 
 }
 
 /// OneDrive (personal and business) and synced SharePoint/Teams libraries, grouped by organization folder.
-pub(crate) fn cloud_folders() -> Vec<Location> {
+pub(crate) struct OneDrive;
+
+impl CloudSource for OneDrive {
+    fn folders(&self) -> Vec<Location> {
+        onedrive_folders()
+    }
+
+    /// A library's folder is registered as a sync root too.
+    fn owns_subfolders(&self) -> bool {
+        true
+    }
+}
+
+fn onedrive_folders() -> Vec<Location> {
     let case = PathCase::Insensitive;
     let mut result = Vec::new();
     let mut seen = HashSet::new();

@@ -5,6 +5,7 @@ use super::{
     network, pins, place_icons, recycle, sync_roots, trash_room,
 };
 use crate::areas::{Clipboard, Icons, Items, Network, Places, TrashBin};
+use crate::common::cloud_sources::{CloudSource, CloudSources};
 use crate::listed_trash::folder;
 use crate::listed_trash::undo::SystemTrash;
 use crate::types::{ClipboardFiles, DiskSpace, Image, Location, PlaceIcon};
@@ -136,22 +137,21 @@ impl Places for WindowsPlatform {
 
     fn locations(&self) -> Vec<Location> {
         let mut all = locations::user_folders();
-        all.extend(self.cloud_locations());
+        all.extend(self.cloud_sources().folders());
         all.extend(drives::drives());
         all
     }
 
-    fn cloud_locations(&self) -> Vec<Location> {
+    fn cloud_sources(&self) -> CloudSources {
         // OneDrive's own reading first (grouped by organization), then the other sync roots, then the clients'
-        // configuration files; a folder found twice keeps its first entry.
-        let onedrive = locations::cloud_folders();
-        let case = filemar_fs::path::PathCase::Insensitive;
-        let mut others = sync_roots::sync_roots();
-        others.extend(sync_roots::google_drive());
-        others.extend(crate::common::cloud_clients::folders());
-        let known = |f: &filemar_core::cloud::CloudFolder| onedrive.iter().any(|l| case.is_under(&f.path, &l.path));
-        let others = filemar_core::cloud::merge(others.into_iter().filter(|f| !known(f)).collect(), case);
-        onedrive.into_iter().chain(others.into_iter().map(crate::common::cloud_clients::location)).collect()
+        // configuration files.
+        let mut sources: Vec<Box<dyn CloudSource>> = vec![
+            Box::new(locations::OneDrive),
+            Box::new(sync_roots::SyncRoots),
+            Box::new(sync_roots::GoogleDriveVolume),
+        ];
+        sources.extend(crate::common::cloud_clients::ConfigFile::sources());
+        CloudSources::new(PathCase::Insensitive, sources)
     }
 
     fn cloud_stamp(&self) -> u64 {

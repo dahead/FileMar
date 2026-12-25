@@ -78,13 +78,7 @@ fn parse_qt(text: &str, provider: CloudProvider) -> Vec<CloudFolder> {
         let id = CloudId::Account { provider, account: label.clone() };
         for path in account.folders.into_values() {
             let path = filemar_fs::path::trim_trailing_separator(&path);
-            result.push(CloudFolder {
-                id: id.clone(),
-                account: label.clone(),
-                name: folder_name(&path),
-                path,
-                sync_state: false,
-            });
+            result.push(CloudFolder { id: id.clone(), account: label.clone(), name: folder_name(&path), path });
         }
     }
     result
@@ -122,7 +116,6 @@ fn parse_dropbox_info(text: &str) -> Vec<CloudFolder> {
             account: Some(folder_name(&path)),
             name: folder_name(&path),
             path,
-            sync_state: false,
         });
     }
     result

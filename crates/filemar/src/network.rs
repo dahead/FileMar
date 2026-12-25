@@ -276,7 +276,7 @@ fn run(
     loop {
         let stamp = platform.places().cloud_stamp();
         let forced = cloud_wanted.swap(false, std::sync::atomic::Ordering::Relaxed);
-        let cloud = (forced || cloud_stamp != Some(stamp)).then(|| platform.places().cloud_locations());
+        let cloud = (forced || cloud_stamp != Some(stamp)).then(|| platform.places().cloud_sources().folders());
         cloud_stamp = Some(stamp);
         let (locations, drives): (Vec<Location>, Vec<Location>) = platform
             .places()

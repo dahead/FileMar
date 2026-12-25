@@ -61,6 +61,7 @@ use macos::MacPlatform as Native;
 use windows::WindowsPlatform as Native;
 
 pub use areas::*;
+pub use common::cloud_sources::CloudSources;
 pub use common::{DiagnosticSink, decode_image, decodes_image, image_thumbnail, log_to, on_failure, unsupported};
 pub use common::{ExecArg, ExecCode, ExecLine, ExecPiece, FieldCode};
 pub use common::{Offered, OpenFailure, PlatformError, PlatformFailure, Unwritten};

@@ -1,3 +1,4 @@
+use crate::common::cloud_sources::CloudSources;
 use crate::types::{DevicePath, DiskSpace, Location, ThisPcDrive, Volume};
 use filemar_fs::path::LocalPath;
 use std::io;
@@ -23,9 +24,9 @@ pub trait Places: Send + Sync {
     fn this_pc(&self) -> Vec<ThisPcDrive> {
         crate::common::virtual_folders::list_drives(&self.drive_locations())
     }
-    /// The cloud folders of [`Places::locations`] (sync clients: OneDrive, Nextcloud, Dropbox, the Cloud Files
-    /// API's sync roots, …), read anew: what the network monitor reads when [`Places::cloud_stamp`] changed.
-    fn cloud_locations(&self) -> Vec<Location>;
+    /// Where the cloud folders of [`Places::locations`] come from (sync clients: OneDrive, Nextcloud, Dropbox, the
+    /// Cloud Files API's sync roots, …): the network monitor reads them anew when [`Places::cloud_stamp`] changed.
+    fn cloud_sources(&self) -> CloudSources;
     /// A number that changes when the sync clients' configuration changed; cheap (one `stat` per configuration
     /// file, on Windows the sync root registry key's last-write time).
     fn cloud_stamp(&self) -> u64;

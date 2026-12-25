@@ -4,6 +4,7 @@
 //! stills kept on disk.
 
 pub(crate) mod cloud_clients;
+pub(crate) mod cloud_sources;
 mod error;
 mod exec_line;
 mod failure;
