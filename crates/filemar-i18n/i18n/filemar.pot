@@ -5115,9 +5115,6 @@ msgstr ""
 msgid "prefs.pattern_not_valid_kept"
 msgstr ""
 
-msgid "prefs.pdf_office_documents_mail"
-msgstr ""
-
 msgid "prefs.pixels"
 msgid_plural "prefs.pixels"
 msgstr[0] ""
@@ -5343,6 +5340,9 @@ msgstr ""
 msgid "prefs.subfolders_button_switches"
 msgstr ""
 
+msgid "prefs.system_previews_help"
+msgstr ""
+
 msgid "prefs.tab_groups"
 msgstr ""
 
@@ -5382,10 +5382,10 @@ msgstr ""
 msgid "prefs.use_menu_bar_keyboard"
 msgstr ""
 
-msgid "prefs.use_system_setting"
+msgid "prefs.use_system_previews_preview"
 msgstr ""
 
-msgid "prefs.use_windows_previews_preview"
+msgid "prefs.use_system_setting"
 msgstr ""
 
 msgid "prefs.version"

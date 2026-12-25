@@ -89,14 +89,9 @@ Reported on 2026-12-24 on macOS; it is the same on Linux and Windows. Meant for 
 - **Integration:** the office shows the same room whatever folder the tab is in, so it does not quite fit in as a view
   of a folder. How it belongs into filemar better is still open and to be discussed first.
 
-## 91. macOS: preview with Quick Look
-
-Points 91 to 98 are what macOS lacks compared with Windows or Linux, found on 2026-12-24 by reading the code.
-
-Windows shows PDF, Office and mail files in the preview through the system's preview handlers. On macOS Quick Look only
-makes the thumbnails so far; it could fill the preview as well.
-
 ## 92. macOS: filemar as the default for folders
+
+Points 92 to 96 are what macOS lacks compared with Windows or Linux, found on 2026-12-24 by reading the code.
 
 "Open folders with filemar" is not supported. To find out first: whether macOS lets another program take the Finder's
 place for folders at all.

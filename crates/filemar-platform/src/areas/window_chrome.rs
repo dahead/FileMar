@@ -41,7 +41,7 @@ pub trait WindowChrome {
     fn accept_virtual_files(&self, _window: NativeWindow) -> bool {
         false
     }
-    /// The system's preview handlers shown in a native window (Windows); `None` where it has none.
+    /// The system's preview handlers shown in a native window (Windows, macOS); `None` where it has none.
     fn preview_host(&self) -> Option<&dyn crate::areas::PreviewHost>;
 }
 

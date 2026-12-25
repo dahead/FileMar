@@ -3,10 +3,10 @@ use crate::window::{NativeWindow, Repaint};
 use filemar_fs::path::LocalPath;
 
 /// The system's preview handlers, as far as worker threads ask about them ([`crate::Platform::previews`]; Windows:
-/// PDF, Office, mail as in Explorer's preview pane).
+/// PDF, Office, mail as in Explorer's preview pane; macOS: what Quick Look shows).
 pub trait Previews: Send + Sync {
-    /// The system has a preview handler for `path` (Windows: a registered `IPreviewHandler`). Reads the registry:
-    /// call it from a worker.
+    /// The system has a preview handler for `path` (Windows: a registered `IPreviewHandler`; macOS: a type
+    /// Quick Look names). Reads the registry or runs a program: call it from a worker.
     fn has_preview_handler(&self, path: &LocalPath) -> bool;
 }
 

@@ -1,10 +1,10 @@
 //! The preview pane right of the file list (Alt+P): name and caption of the focused item above its preview. It fills
 //! the top of the window's right column, which holds its width and, below it, the pinned shelf. With the setting
-//! `pane_system_previews` the system's preview handlers show the types they handle (Windows: PDF, Office, mail) in
-//! a native window over the pane; that window hides while something of filemar's covers the pane (quick look,
-//! dialogs, menus, the command palette), since a native window would stay on top of it. The pane takes the keyboard
-//! by Tab or F6 only (a click leaves it with the list); while it has it, an accent frame shows that, and the arrow
-//! keys, Page Up/Down, Home and End move through the preview ([`ScrollKey`]).
+//! `pane_system_previews` the system's preview handlers show the types they handle (Windows, macOS: PDF, Office, mail)
+//! in a native window over the pane; that window hides while something of filemar's covers the pane (quick look,
+//! dialogs, menus, the command palette), since a native window would stay on top of it. The pane takes the keyboard by
+//! Tab or F6 only (a click leaves it with the list); while it has it, an accent frame shows that, and the arrow keys,
+//! Page Up/Down, Home and End move through the preview ([`ScrollKey`]).
 
 use super::load::PreviewSource;
 use super::model::{HasPreview, Preview};

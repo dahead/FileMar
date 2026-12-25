@@ -1,7 +1,7 @@
 //! macOS implementation of the [`Platform`] trait: listing folders, places, opening files and starting programs, the
-//! embedded shells, videos through an installed `ffmpeg`, and what the Finder shares: tags, icons, thumbnails, the
-//! clipboard, the trash and volumes, and filemar's place in the system: accent color, language, the icon in the menu
-//! bar, starting at login and network drives.
+//! embedded shells, videos through an installed `ffmpeg`, and what the Finder shares: tags, icons, thumbnails,
+//! previews, the clipboard, the trash and volumes, and filemar's place in the system: accent color, language, the icon
+//! in the menu bar, starting at login and network drives.
 
 mod accent;
 mod accounts;
@@ -33,6 +33,8 @@ mod plist;
 mod privacy;
 mod programs;
 mod pty;
+mod quick_look_types;
+mod quick_look_view;
 mod session_restart;
 pub(crate) mod sockets;
 mod tags;
@@ -42,11 +44,13 @@ mod tray;
 mod volumes;
 
 use crate::areas::Platform;
+use crate::preview_host::NativePreview;
 use crate::types::Capabilities;
 use crate::unix::ffmpeg::FfmpegVideos;
 use crate::unix::files::UnixFiles;
+use crate::window::{NativeWindow, Repaint};
 use filemar_fs::listing::DirReader;
-use filemar_fs::path::{NameRules, PathCase};
+use filemar_fs::path::{LocalPath, NameRules, PathCase};
 use std::sync::Arc;
 
 pub(crate) struct MacPlatform;
@@ -136,7 +140,19 @@ impl Platform for MacPlatform {
     }
 
     fn previews(&self) -> Option<&dyn crate::areas::Previews> {
-        None
+        Some(self)
+    }
+}
+
+impl crate::areas::Previews for MacPlatform {
+    fn has_preview_handler(&self, path: &LocalPath) -> bool {
+        quick_look_types::shows(path)
+    }
+}
+
+impl crate::areas::PreviewHost for MacPlatform {
+    fn attach_preview_host(&self, window: NativeWindow, repaint: Repaint) -> Option<Box<dyn NativePreview>> {
+        quick_look_view::QuickLookView::attach(window, repaint).map(|view| Box::new(view) as Box<dyn NativePreview>)
     }
 }
 
@@ -146,6 +162,6 @@ impl crate::areas::WindowChrome for MacPlatform {
     }
 
     fn preview_host(&self) -> Option<&dyn crate::areas::PreviewHost> {
-        None
+        Some(self)
     }
 }

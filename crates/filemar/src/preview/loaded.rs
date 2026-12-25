@@ -42,7 +42,7 @@ pub(crate) enum Loaded {
     },
     /// Nothing to show, and why.
     Nothing(NoPreview),
-    /// The system's preview handler shows the file at this path (quick look on Windows,
+    /// The system's preview handler shows the file at this path (quick look on Windows and macOS,
     /// [`filemar_platform::preview_host`]): the item itself, or the local copy of a server's file.
     Native(LocalPath),
 }

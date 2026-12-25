@@ -239,8 +239,8 @@ pub(crate) fn panes(r: &mut Rows, s: &Settings) {
     if filemar_platform::current().previews().is_some() {
         r.toggle(
             AppSetting::SystemPreviews,
-            t("prefs.use_windows_previews_preview"),
-            t("prefs.pdf_office_documents_mail"),
+            t("prefs.use_system_previews_preview"),
+            t("prefs.system_previews_help"),
             s.layout.pane_system_previews,
             |s, v| s.layout.pane_system_previews = v,
         );

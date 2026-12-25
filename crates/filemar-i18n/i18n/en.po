@@ -5115,9 +5115,6 @@ msgstr "Pattern"
 msgid "prefs.pattern_not_valid_kept"
 msgstr "This pattern is not valid; dates keep the last valid pattern."
 
-msgid "prefs.pdf_office_documents_mail"
-msgstr "PDF, Office documents and mail as in Explorer. Each preview starts a program, which costs time and memory; quick look always uses them."
-
 msgid "prefs.pixels"
 msgid_plural "prefs.pixels"
 msgstr[0] "{} px"
@@ -5343,6 +5340,9 @@ msgstr "Status is shown only in cloud folders (OneDrive)."
 msgid "prefs.subfolders_button_switches"
 msgstr "For new tabs. Otherwise the search box filters the shown folder. The subfolders button in the search box switches it at any time."
 
+msgid "prefs.system_previews_help"
+msgstr "PDF, Office documents and mail as in Explorer or the Finder. Each preview costs extra time and memory; quick look always uses them."
+
 msgid "prefs.tab_groups"
 msgstr "Tab groups"
 
@@ -5382,11 +5382,11 @@ msgstr "Use it here instead"
 msgid "prefs.use_menu_bar_keyboard"
 msgstr "Use the menu bar with the keyboard (shows it when hidden)"
 
+msgid "prefs.use_system_previews_preview"
+msgstr "Use the system's previews in the preview pane"
+
 msgid "prefs.use_system_setting"
 msgstr "Use system setting ({})"
-
-msgid "prefs.use_windows_previews_preview"
-msgstr "Use Windows previews in the preview pane"
 
 msgid "prefs.version"
 msgstr "Version"

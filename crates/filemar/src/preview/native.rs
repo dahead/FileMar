@@ -1,6 +1,7 @@
 //! The system's preview of one owner (quick look, the pane): a native child window over the area the preview body
-//! reserves ([`filemar_platform::preview_host`], Windows preview handlers). The window repaints the owner when the
-//! host's state changes (loading, shown, failed), so the body can draw a spinner or a message below it.
+//! reserves ([`filemar_platform::preview_host`], Windows preview handlers, Quick Look on macOS). The window repaints
+//! the owner when the host's state changes (loading, shown, failed), so the body can draw a spinner or a message below
+//! it.
 
 use super::model::Preview;
 use filemar_platform::preview_host::{NativePreview, PixelRect};

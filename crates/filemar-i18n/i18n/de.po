@@ -5115,9 +5115,6 @@ msgstr "Muster"
 msgid "prefs.pattern_not_valid_kept"
 msgstr "Dieses Muster ist ungültig; Datumsangaben behalten das letzte gültige Muster."
 
-msgid "prefs.pdf_office_documents_mail"
-msgstr "PDF, Office-Dokumente und E-Mails wie im Explorer. Jede Vorschau startet ein Programm, das kostet Zeit und Speicher; die Schnellvorschau verwendet sie immer."
-
 msgid "prefs.pixels"
 msgid_plural "prefs.pixels"
 msgstr[0] "{} px"
@@ -5343,6 +5340,9 @@ msgstr "Status wird nur in Cloud-Ordnern (OneDrive) angezeigt."
 msgid "prefs.subfolders_button_switches"
 msgstr "Für neue Tabs. Sonst filtert das Suchfeld den angezeigten Ordner. Die Unterordner-Schaltfläche im Suchfeld schaltet es jederzeit um."
 
+msgid "prefs.system_previews_help"
+msgstr "PDF, Office-Dokumente und E-Mails wie im Explorer oder im Finder. Jede Vorschau kostet zusätzlich Zeit und Speicher; die Schnellvorschau verwendet sie immer."
+
 msgid "prefs.tab_groups"
 msgstr "Tab-Gruppen"
 
@@ -5382,11 +5382,11 @@ msgstr "Stattdessen hier verwenden"
 msgid "prefs.use_menu_bar_keyboard"
 msgstr "Menüleiste mit der Tastatur bedienen (blendet sie ein, wenn sie ausgeblendet ist)"
 
+msgid "prefs.use_system_previews_preview"
+msgstr "Vorschauen des Systems im Vorschaufenster verwenden"
+
 msgid "prefs.use_system_setting"
 msgstr "Systemeinstellung verwenden ({})"
-
-msgid "prefs.use_windows_previews_preview"
-msgstr "Windows-Vorschauen im Vorschaufenster verwenden"
 
 msgid "prefs.version"
 msgstr "Version"
