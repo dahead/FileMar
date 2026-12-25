@@ -18,9 +18,9 @@ use std::sync::Arc;
 
 /// A radio button with its label; the caller adds `on_click`. A Tab stop that Space chooses.
 pub(crate) fn radio(id: impl Into<ElementId>, selected: bool, label: impl Into<SharedString>, p: &Palette) -> Control {
-    let skin = p.surface(Part::CheckMark, State::toggle(selected, true));
+    let skin = p.surface(Part::RadioRing, State::toggle(selected, true));
     let dot = skin.mark_or(p.text);
-    let side = p.look.sizes().check;
+    let (side, point) = (p.look.sizes().check, p.look.sizes().radio_dot);
     let ring = div()
         .flex()
         .flex_none()
@@ -30,7 +30,7 @@ pub(crate) fn radio(id: impl Into<ElementId>, selected: bool, label: impl Into<S
         .border_1()
         .dress(&skin)
         .rounded(px(side / 2.0))
-        .when(selected, |d| d.child(div().size(px(8.0)).rounded(px(4.0)).bg(dot)));
+        .when(selected, |d| d.child(div().size(px(point)).rounded(px(point / 2.0)).bg(dot)));
     let id = id.into();
     let inner = div()
         .id(id.clone())
@@ -181,6 +181,7 @@ pub(crate) fn nav_item(
     selected: bool,
     p: &Palette,
 ) -> Control {
+    const HEIGHT: f32 = m::MENU_ITEM_HEIGHT + 8.0;
     let id = id.into();
     let inner = div()
         .id(id.clone())
@@ -188,13 +189,23 @@ pub(crate) fn nav_item(
         .flex()
         .items_center()
         .gap(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S))
-        .h(px(m::MENU_ITEM_HEIGHT + 8.0))
+        .h(px(HEIGHT))
         .pl(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S))
         .rounded(px(p.control_radius()))
         .dress_as(Part::PageEntry, State::toggle(selected, true), p)
         .when(selected, |d| {
             let bar = p.surface(Part::PageEntry, State::Chosen).mark_or(p.accent);
-            d.child(div().absolute().left(px(0.0)).top(px(10.0)).w(px(3.0)).h(px(16.0)).rounded(px(2.0)).bg(bar))
+            let form = p.look.sizes().place_mark;
+            d.child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .top(px((HEIGHT - form.page_height) / 2.0))
+                    .w(px(form.width))
+                    .h(px(form.page_height))
+                    .rounded(px(form.radius))
+                    .bg(bar),
+            )
         })
         .child(icon)
         .child(div().flex_1().min_w_0().child(label.into()))

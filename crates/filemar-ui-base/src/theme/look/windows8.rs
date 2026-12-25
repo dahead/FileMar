@@ -6,10 +6,10 @@
 
 use super::made::Made;
 use super::shade::{alpha, ring, shadow};
-use super::tint::{Step, accent, gray, slope};
+use super::tint::{Step, gray, settled, sky_turn, slope, tone};
 use super::{
-    Caption, DialogCorner, DropMark, ItemForm, ItemSkin, ItemStanding, Look, PairPlate, Part, Radii, Rounding,
-    ScrollThumb, Sizes, SliderForm, SortMark, Stage, State, Surface, Titles,
+    Caption, DialogCorner, DropMark, ItemForm, ItemSkin, ItemStanding, Look, PairPlate, Part, PlaceMark, Radii,
+    Rounding, ScrollThumb, Sizes, SliderForm, SortMark, Stage, State, Surface, Titles,
 };
 use crate::color::{Oklch, RgbaExt as _, hex, hex_alpha};
 use crate::geom::{V2, v2};
@@ -110,14 +110,9 @@ impl Windows8 {
         Surface::filled(tone(p, fill)).shaded([ring(tone(p, line), LINE)])
     }
 
-    /// [`Self::plate`] on the ground of the files: as far from it in lightness as it would be from pure white (or
-    /// the usual black), so that it shows on tinted grounds too.
-    fn list_plate(p: &Palette, day: Plate, night: Plate) -> Surface {
-        /// The lightness of the usual ground in dark themes.
-        const NIGHT: f32 = 0.22;
-        let away = Oklch::of(p.content).lightness - p.brightness.dark_or(NIGHT, 1.0);
-        let settle = |((fill, strength, turn), line): Plate| ((fill + away, strength, turn), line);
-        Self::plate(p, settle(day), settle(night))
+    /// [`Self::plate`] on the ground of the files.
+    fn list_plate(p: &Palette, (day_fill, day_line): Plate, (night_fill, night_line): Plate) -> Surface {
+        Self::plate(p, (settled(p, day_fill), day_line), (settled(p, night_fill), night_line))
     }
 
     /// The plate under the pointer in the list.
@@ -219,26 +214,6 @@ impl Windows8 {
     }
 }
 
-/// How far a blue `hue` turns towards the sky, in radians: a deep blue made pale looks violet, and Windows 8 has no
-/// violet in its blues. Other hues stay.
-fn sky_turn(hue: f32, lightness: f32) -> f32 {
-    /// The blue that turns farthest, how far from it hues still turn, and the turn, in degrees.
-    const BLUE: f32 = 258.0;
-    const REACH: f32 = 40.0;
-    const TURN: f32 = -22.0;
-    /// The lightness from which on blues begin to turn, and where they turn in full.
-    const PALE: (f32, f32) = (0.45, 0.75);
-    let near = 1.0 - ((hue.to_degrees().rem_euclid(360.0) - BLUE).abs() / REACH).min(1.0);
-    let pale = ((lightness - PALE.0) / (PALE.1 - PALE.0)).clamp(0.0, 1.0);
-    // Flat around the middle, so that neighboring accents turn alike.
-    (TURN * (near * 2.0).min(1.0) * pale).to_radians()
-}
-
-/// The accent color at `step`.
-fn tone(p: &Palette, (lightness, strength, turn): Step) -> Rgba {
-    accent(p, (lightness, strength, turn + sky_turn(Oklch::of(p.accent).hue, lightness).to_degrees()))
-}
-
 /// The small hard shadow of a menu, to the lower right.
 fn menu_shadow(p: &Palette) -> BoxShadow {
     BoxShadow::new(px(2.0), px(2.0), alpha(BLACK, p.brightness.dark_or(0.6, 0.28)).into()).blur_radius(px(4.0))
@@ -321,7 +296,9 @@ impl Look for Windows8 {
                 plate.marked(p.text)
             }
             Part::IconButton => Self::button(p, state).marked(p.text_secondary),
-            Part::CheckMark => Self::field(p, State::Rest, gray(p, p.layer, 0x707070, 0x9A9A9A)).marked(Self::block(p)),
+            Part::CheckMark | Part::RadioRing => {
+                Self::field(p, State::Rest, gray(p, p.layer, 0x707070, 0x9A9A9A)).marked(Self::block(p))
+            }
             // An outline, a gap, and the colored block.
             Part::Switch => {
                 let off = gray(p, p.layer, 0xA6A6A6, 0x5A5A5A);
@@ -444,6 +421,8 @@ impl Look for Windows8 {
             // It ends with the front tab and stands on the bars like it.
             pair_plate: PairPlate { end: 2.0, foot: 0.0 },
             check: 15.0,
+            radio_dot: 8.0,
+            place_mark: PlaceMark { width: 3.0, side_height: 14.0, page_height: 16.0, radius: 2.0 },
             switch: v2(50.0, m::SWITCH_HEIGHT),
             item_line: LINE,
             focused_foot: LINE,

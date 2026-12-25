@@ -7,7 +7,7 @@ use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::Painter;
 use filemar_ui_base::theme::{Palette, mix};
 
-/// Thickness of a scroll bar (the thumb is drawn a little thinner until hovered).
+/// Thickness of a scroll bar (the thumb is as wide as the look has it, at most this).
 pub const BAR: f32 = 10.0;
 /// Shortest thumb.
 const MIN_THUMB: f32 = 24.0;
@@ -138,17 +138,15 @@ impl ScrollState {
             let thumb_len = (len * len / content).clamp(MIN_THUMB.min(len), len);
             let pos = (len - thumb_len) * (offset / limit);
             let hot = bar.contains(pointer) || self.drag.is_some_and(|d| d.axis == axis);
-            let inset = if hot { 2.0 } else { 3.0 };
+            let form = p.look.sizes().scroll_thumb;
+            let width = if hot { form.active_width } else { form.width }.min(BAR);
+            let inset = (BAR - width) / 2.0;
             let thumb = match axis {
-                Axis::Vertical => {
-                    Rect::from_min_size(v2(bar.left() + inset, area.top() + pos), v2(BAR - 2.0 * inset, thumb_len))
-                }
-                Axis::Horizontal => {
-                    Rect::from_min_size(v2(area.left() + pos, bar.top() + inset), v2(thumb_len, BAR - 2.0 * inset))
-                }
+                Axis::Vertical => Rect::from_min_size(v2(bar.left() + inset, area.top() + pos), v2(width, thumb_len)),
+                Axis::Horizontal => Rect::from_min_size(v2(area.left() + pos, bar.top() + inset), v2(thumb_len, width)),
             };
             let alpha = if hot { 0.45 } else { 0.28 };
-            let radius = p.look.sizes().scroll_thumb.radius.min((BAR - 2.0 * inset) / 2.0);
+            let radius = form.radius.min(width / 2.0);
             painter.rect(thumb, radius, mix(p.content, p.text, alpha));
         }
     }

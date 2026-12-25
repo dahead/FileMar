@@ -7,8 +7,8 @@ use super::made::Made;
 use super::shade::{alpha, beside, hollow, inner, line_below, ring, shadow};
 use super::tint::{Step, accent, gray, slope};
 use super::{
-    Caption, DialogCorner, DropMark, ItemForm, ItemSkin, ItemStanding, Look, PairPlate, Part, Radii, Rounding,
-    ScrollThumb, Seat, Sizes, SliderForm, SortMark, Stage, State, Surface, Titles,
+    Caption, DialogCorner, DropMark, ItemForm, ItemSkin, ItemStanding, Look, PairPlate, Part, PlaceMark, Radii,
+    Rounding, ScrollThumb, Seat, Sizes, SliderForm, SortMark, Stage, State, Surface, Titles,
 };
 use crate::color::{Oklch, RgbaExt as _, SIGNAL_RED, hex, hex_alpha};
 use crate::geom::{V2, v2};
@@ -441,7 +441,7 @@ impl Look for Aqua {
                 .inked(Self::lit_ink(p, State::Rest))
                 .shaded([beside(Self::lit_lines(p).0, RIM)]),
             Part::IconButton => Self::glass_control(p, state, chosen, CONTROL_RADIUS),
-            Part::CheckMark => Self::glass_control(p, state, chosen, CONTROL_RADIUS),
+            Part::CheckMark | Part::RadioRing => Self::glass_control(p, state, chosen, CONTROL_RADIUS),
             // A groove the knob runs in, filled with the accent color while it is on.
             Part::Switch => {
                 let track = if chosen {
@@ -652,6 +652,8 @@ impl Look for Aqua {
             titles: Titles { weight: FontWeight::SEMIBOLD, growth: 0.0, front_tab: FontWeight::SEMIBOLD },
             pair_plate: PairPlate { end: 0.0, foot: 2.0 },
             check: 18.0,
+            radio_dot: 8.0,
+            place_mark: PlaceMark { width: 3.0, side_height: 14.0, page_height: 16.0, radius: 2.0 },
             switch: v2(m::SWITCH_WIDTH, m::SWITCH_HEIGHT),
             item_line: 0.0,
             focused_foot: 2.0,

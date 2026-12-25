@@ -3,8 +3,8 @@
 
 use super::shade::{alpha, shadow};
 use super::{
-    Caption, DialogCorner, DropMark, ItemForm, ItemSkin, ItemStanding, Look, PairPlate, Part, Radii, Rounding,
-    ScrollThumb, Sizes, SliderForm, SortMark, Stage, State, Surface, Titles,
+    Caption, DialogCorner, DropMark, ItemForm, ItemSkin, ItemStanding, Look, PairPlate, Part, PlaceMark, Radii,
+    Rounding, ScrollThumb, Sizes, SliderForm, SortMark, Stage, State, Surface, Titles,
 };
 use crate::color::{RgbaExt as _, SIGNAL_RED, hex, hex_alpha};
 use crate::geom::v2;
@@ -168,8 +168,10 @@ impl Look for Flat {
             Part::IconButton => Surface::filled(trace(p.layer, state, None, 0.06, 0.12, p))
                 .bordered(mix(p.divider, p.text, 0.12))
                 .marked(p.text_secondary),
-            Part::CheckMark if chosen => Surface::filled(p.accent).bordered(p.accent).marked(p.on_accent()),
-            Part::CheckMark => Surface::filled(CLEAR).bordered(mix(p.divider, p.text, 0.35)),
+            Part::CheckMark | Part::RadioRing if chosen => {
+                Surface::filled(p.accent).bordered(p.accent).marked(p.on_accent())
+            }
+            Part::CheckMark | Part::RadioRing => Surface::filled(CLEAR).bordered(mix(p.divider, p.text, 0.35)),
             Part::Switch => match state {
                 State::Chosen | State::ChosenHovered => {
                     Surface::filled(p.accent).bordered(p.accent).marked(p.on_accent())
@@ -280,6 +282,8 @@ impl Look for Flat {
             titles: Titles { weight: FontWeight::SEMIBOLD, growth: 0.0, front_tab: FontWeight::SEMIBOLD },
             pair_plate: PairPlate { end: 0.0, foot: 2.0 },
             check: 18.0,
+            radio_dot: 8.0,
+            place_mark: PlaceMark { width: 3.0, side_height: 14.0, page_height: 16.0, radius: 2.0 },
             switch: v2(m::SWITCH_WIDTH, m::SWITCH_HEIGHT),
             item_line: 0.0,
             focused_foot: 2.0,

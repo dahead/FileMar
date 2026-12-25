@@ -339,9 +339,10 @@ fn side_row(
     let ink = skin.ink_or(p.text);
     // Where the look marks the shown place: a short bar at the entry's edge, like the settings' page list.
     let mark = skin.mark.map(|mark| {
-        let height = m::SIDE_MARK_HEIGHT * zoom;
+        let form = p.look.sizes().place_mark;
+        let height = form.side_height * zoom;
         let top = (m::SIDEBAR_ROW_HEIGHT - 2.0) * zoom / 2.0 - height / 2.0;
-        div().absolute().left_0().top(px(top)).w(px(m::SIDE_MARK_WIDTH)).h(px(height)).rounded(px(2.0)).bg(mark)
+        div().absolute().left_0().top(px(top)).w(px(form.width)).h(px(height)).rounded(px(form.radius)).bg(mark)
     });
     let expander = expander(pane, row, index, zoom, p, cx);
     // Virtual folders have no path worth showing: their name says it.

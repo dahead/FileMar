@@ -165,9 +165,6 @@ pub const SIDEBAR_WIDTH: f32 = 220.0;
 pub const SIDEBAR_MIN_WIDTH: f32 = 140.0;
 pub const SIDEBAR_ROW_HEIGHT: f32 = 28.0;
 pub const SIDEBAR_INDENT: f32 = 16.0;
-/// The short bar at the edge of the shown place's entry.
-pub const SIDE_MARK_WIDTH: f32 = 3.0;
-pub const SIDE_MARK_HEIGHT: f32 = 14.0;
 
 // ---- File operations (phase 7)
 /// Width of a card at the bottom of the file list (file operations, small jobs); narrow windows shrink it.

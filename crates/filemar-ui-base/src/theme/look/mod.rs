@@ -84,8 +84,10 @@ pub enum Part {
     DropDown,
     /// Its end with the arrow.
     DropDownEnd,
-    /// The box of a check box, the ring of a radio button.
+    /// The box of a check box.
     CheckMark,
+    /// The ring of a radio button; its mark is the dot.
+    RadioRing,
     /// The track of a switch.
     Switch,
     /// The knob of a switch.
@@ -276,6 +278,17 @@ pub struct Radii {
     pub pill: f32,
 }
 
+/// The short bar at the left edge of an entry that says: this is the place shown.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PlaceMark {
+    pub width: f32,
+    /// Its height in the navigation pane.
+    pub side_height: f32,
+    /// Its height in the settings' page list.
+    pub page_height: f32,
+    pub radius: f32,
+}
+
 /// The buttons at the right end of the title bar.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Caption {
@@ -359,6 +372,9 @@ pub struct Sizes {
     pub pair_plate: PairPlate,
     /// Side of a check box and of a radio button.
     pub check: f32,
+    /// Diameter of the dot in a chosen radio button.
+    pub radio_dot: f32,
+    pub place_mark: PlaceMark,
     /// The track of a switch.
     pub switch: V2,
     /// Width of the line around a highlighted list item: a field over the item keeps clear of it.
