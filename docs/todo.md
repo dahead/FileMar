@@ -100,12 +100,3 @@ in its look, order and place.
   others) shows filemar's own X on the right.
 - **Windows and Linux:** filemar draws the buttons of the main window and the X of the dialogs itself.
 - **Where it belongs:** in maynard, in its window class, so filemar no longer draws the buttons itself.
-
-## 105. Bug: sockets on SFTP servers appear as folders
-
-Reported on 2026-12-25: in a folder on an SFTP server, socket files are shown as folders.
-
-- **Cause (from reading the code):** `item_meta` in `filemar-remote`'s SFTP module asks `Metadata::is_dir()` of
-  russh-sftp 3.0.1, which only tests whether the folder bit (0x4000) is set. A socket (0xC000) contains that bit, and
-  so does a block device (0x6000), which should be affected too.
-- **Way to fix it:** take the type from `Metadata::file_type()`, which compares the whole value.

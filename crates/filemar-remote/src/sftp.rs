@@ -20,7 +20,7 @@ use russh::client::Handle;
 use russh_sftp::client::error::Error as SftpError;
 use russh_sftp::client::fs::{File, Metadata};
 use russh_sftp::client::{RawSftpSession, SftpSession};
-use russh_sftp::protocol::{Packet, StatusCode};
+use russh_sftp::protocol::{FileType, Packet, StatusCode};
 use std::io::{self, Read, Write};
 use std::sync::OnceLock;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
@@ -107,11 +107,16 @@ impl Drop for SftpFs {
 }
 
 fn item_meta(name: &str, m: &Metadata) -> ItemMeta {
-    let target = if m.is_dir() { ItemKind::Folder } else { ItemKind::File };
+    // Not `Metadata::is_dir`: it only tests the folder's bit, which sockets and block devices have set too.
+    let kind = match m.file_type() {
+        FileType::Dir => ItemKind::Folder,
+        FileType::Symlink => ItemKind::link_to(ItemKind::File),
+        FileType::File | FileType::Other => ItemKind::File,
+    };
     ItemMeta {
-        kind: if m.is_symlink() { ItemKind::link_to(target) } else { target },
+        kind,
         attrs: Attrs::NONE.with_unix_name(name.as_bytes()),
-        size: if m.is_dir() { 0 } else { m.size.unwrap_or(0) },
+        size: if kind.is_folder() { 0 } else { m.size.unwrap_or(0) },
         modified: m.mtime.and_then(|t| Timestamp::from_unix(t.into())),
         accessed: m.atime.and_then(|t| Timestamp::from_unix(t.into())),
         ..Default::default()
@@ -148,7 +153,7 @@ impl RemoteFs for SftpFs {
         // A link stays a link, as in `list`: a link to a folder is never walked into (deleting it must not empty its
         // target). A broken link describes itself.
         let link = runtime::block_on(self.session.symlink_metadata(path.as_str())).map_err(RemoteError::sftp)?;
-        let is_link = link.is_symlink();
+        let is_link = link.file_type().is_symlink();
         let m = if is_link { runtime::block_on(self.session.metadata(path.as_str())).unwrap_or(link) } else { link };
         let mut meta = item_meta(path.name().unwrap_or_default(), &m);
         if is_link {
