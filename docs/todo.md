@@ -96,6 +96,8 @@ favorites.
   How far back it goes is a setting, by default the last 7 days.
 - **Drives:** below that one tile for each drive of the system, with its name, its identifier (drive letter or mount
   point) and its free space as a bar and as text.
+- **Choosing the sections:** as on Firefox's new tab page, the user sets which sections of the page are shown and which
+  are not, both with a click on the page itself and in the settings.
 - **When it opens:** only when the user clicks "Start page", or when there is no last tab to restore. New tabs and
   windows do not open with it.
 - **"This PC":** stays as it is for now; the start page comes in addition and may replace it later.
