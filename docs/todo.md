@@ -67,3 +67,35 @@ in its look, order and place.
   others) shows filemar's own X on the right.
 - **Windows and Linux:** filemar draws the buttons of the main window and the X of the dialogs itself.
 - **Where it belongs:** in maynard, in its window class, so filemar no longer draws the buttons itself.
+
+## 106. Automatic view
+
+Wished for on 2026-12-25: filemar chooses the view of a folder by what lies in it, e.g. the picture view for a folder of
+pictures, the video view for videos and the music view for music.
+
+- So far a folder opens in the view last used, or in the one saved for it ("Save view for this folder").
+- Open: from what share of a kind of file on a folder counts as one of that kind, and which views are chosen at all;
+  whether it is a setting, a view of its own in the View menu ("Automatic") or both; that a view saved for the folder
+  or chosen by hand goes first; and what happens when the contents change while the folder is shown.
+
+
+## 109. 'New' Button is focused 
+
+'New' button gets focused while navigating in the app and changing folders. Looks strange and user does not want this.
+
+## 110. Better Tab Management
+
+- Double click on Tab: use can edit tab name and give pinned tab a name.
+
+## 111. Start page
+
+Wished for on 2026-12-26: a new view, "Start page", with its own entry at the top left of the navigation pane, above the
+favorites.
+
+- **Recent folders and files:** at the top the folders and files used last, nicely grouped. How far back it goes is a
+  setting, by default the last 7 days.
+- **Drives:** below that one tile for each drive of the system, with facts about the drive and its free space.
+- **Needed first:** the session keeps the recent folders and files without a time and only 50 of each, so each entry
+  needs the time of its last use and the limit has to fit the chosen days.
+- Open: how it is grouped (by day, by folders and files, or both); which facts a drive's tile shows; how the page
+  relates to "This PC"; and whether new tabs and windows open with it.
