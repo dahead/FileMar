@@ -28,7 +28,7 @@ use filemar_fs::day::{Day, DayRange, Year};
 use filemar_fs::listing::DateKind;
 use filemar_ui_base::geom::Rect;
 use filemar_ui_base::pen::Pen;
-use filemar_view::registry::{ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
+use filemar_view::registry::{FolderChange, ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::scan_job::{Feed, Source};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_parts::{Hover, Picks, ScanSlot};
@@ -77,6 +77,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     empty: empty_of::<Calendar>,
     folder_look: false,
     stays_on_browse: false,
+    folder_change: FolderChange::TurnsPage,
     marks_type_ahead: false,
     filter_marks: &[],
     deep: filemar_view::registry::DeepUse::Drops,

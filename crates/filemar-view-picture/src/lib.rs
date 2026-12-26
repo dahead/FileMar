@@ -24,7 +24,7 @@ use crate::wall::Wall;
 use filemar_core::settings::{ModeId, ViewId};
 use filemar_core::view_sections::Section;
 use filemar_ui_base::pen::Pen;
-use filemar_view::registry::{DeepUse, GroupUse, ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
+use filemar_view::registry::{DeepUse, FolderChange, GroupUse, ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::rows::Header;
 use filemar_view::view_submenu::{SubmenuPart, ViewSubmenu};
 use std::sync::Arc;
@@ -60,6 +60,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     empty: empty_of::<PictureWall>,
     folder_look: false,
     stays_on_browse: false,
+    folder_change: FolderChange::TurnsPage,
     marks_type_ahead: false,
     filter_marks: &[],
     deep: DeepUse::Drops,

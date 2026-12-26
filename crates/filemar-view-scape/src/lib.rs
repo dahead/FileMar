@@ -49,7 +49,7 @@ mod trail;
 use filemar_core::settings::ViewId;
 use filemar_ui_base::pen::Pen;
 pub(crate) use filemar_view::node_tags::NodeTags;
-use filemar_view::registry::{ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
+use filemar_view::registry::{FolderChange, ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
 pub(crate) use mode::ScapeMode;
 use scene::Shown;
 use sight::Sight;
@@ -133,6 +133,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     empty: empty_of::<Scape>,
     folder_look: false,
     stays_on_browse: true,
+    folder_change: FolderChange::ShowsTheWay,
     marks_type_ahead: true,
     filter_marks: &[FSN],
     deep: filemar_view::registry::DeepUse::Drops,

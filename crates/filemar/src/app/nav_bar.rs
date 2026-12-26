@@ -10,7 +10,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::commands::{Cmd, Command};
 use crate::glyphs::{self, Glyph, Way};
 use crate::nav::NavAction;
-use crate::nav::crumbs::{CRUMB_PAD, OVERFLOW_WIDTH};
+use crate::nav::crumbs::{CRUMB_PAD, Crumb, OVERFLOW_WIDTH};
 use crate::toolbar;
 use crate::widgets::Tooltip;
 use filemar_core::navigation::HistoryDirection;
@@ -18,6 +18,7 @@ use filemar_core::settings::AddressBar;
 use filemar_fs::path::Place;
 use filemar_i18n::t;
 use filemar_ui_base::color::RgbExt;
+use filemar_ui_base::page_turn::PageFade;
 use filemar_ui_base::place_label::PlaceLabel as _;
 use filemar_ui_base::theme::look::{Dress as _, DressControl as _, Part, Seat, State};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
@@ -193,7 +194,9 @@ impl Navigator {
         p: &'static Palette,
         wcx: &mut WinCx<'_, '_>,
     ) -> AnyElement {
+        let fade = wcx.read.tabs().strip().active_tab().page_fade(wcx.cx);
         let (window, cx) = (&mut *wcx.window, &mut *wcx.cx);
+        fade.follow(window, cx);
         let folder = place.to_path();
         let editing = self.bar.editing();
         let frame = div()
@@ -217,7 +220,7 @@ impl Navigator {
             self.bar
                 .crumbs_mut()
                 .rebuild(place, saved, &mut |s| super::tab_bar::text_width(window, font.as_ref(), s, m::FONT_BODY));
-            self.crumbs(area, wcx.read.popup_open(), p, cx)
+            self.crumbs(area, wcx.read.popup_open(), fade, p, cx)
         };
         // The folder's icon in its folder color (inherited from a colored parent).
         let color = {
@@ -285,8 +288,16 @@ impl Navigator {
             .into_any_element()
     }
 
-    /// The breadcrumb buttons and chevrons that fit in `width`; the leading ones go into a "…" menu.
-    fn crumbs(&self, width: f32, menu_open: bool, p: &'static Palette, cx: &mut Context<Root>) -> Vec<AnyElement> {
+    /// The breadcrumb buttons and chevrons that fit in `width`; the leading ones go into a "…" menu. While the list's
+    /// page turns, the crumbs both paths have stay and the others fade.
+    fn crumbs(
+        &self,
+        width: f32,
+        menu_open: bool,
+        fade: PageFade,
+        p: &'static Palette,
+        cx: &mut Context<Root>,
+    ) -> Vec<AnyElement> {
         let nav = &self.bar;
         let crumbs = nav.crumbs();
         let first = crumbs.first_shown(width);
@@ -322,7 +333,12 @@ impl Navigator {
             );
         }
         let mut used = if first > 0 { OVERFLOW_WIDTH } else { 0.0 };
+        let mut gone = gone_crumbs(crumbs.gone(), fade, p);
         for (i, crumb) in crumbs.list().iter().enumerate().skip(first) {
+            let visible = if crumbs.is_new(i) { fade.coming() } else { 1.0 };
+            if crumbs.is_new(i) {
+                out.extend(gone.take());
+            }
             // A crumb that fits takes the width its label lays out to: a width of its own, measured beforehand,
             // came out a fraction of a pixel short at some scale factors (odd counts of a monospace font's half-pixel
             // advance), and the label got cut. Only the crumb that does not fit gets the room left.
@@ -340,6 +356,7 @@ impl Navigator {
                     .when(squeezed, |d| d.w(px(room)))
                     .px(px(CRUMB_PAD))
                     .text_color(color)
+                    .opacity(visible)
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .when(i != last, |d| {
                         d.on_click(cx.listener(move |root, _, window, cx| {
@@ -361,6 +378,7 @@ impl Navigator {
             out.push(
                 crumb_box(("crumb_chevron", i), p)
                     .w(px(m::CRUMB_CHEVRON))
+                    .opacity(visible)
                     .justify_center()
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(cx.listener(move |root, e: &gpui::ClickEvent, window, cx| {
@@ -375,8 +393,30 @@ impl Navigator {
                     .into_any_element(),
             );
         }
+        out.extend(gone);
         out
     }
+}
+
+/// The crumbs of the path before that are fading out, over the place where the new ones begin (they take no room and
+/// no clicks); none once they are gone.
+fn gone_crumbs(gone: &[Crumb], fade: PageFade, p: &Palette) -> Option<AnyElement> {
+    let visible = fade.leaving();
+    if gone.is_empty() || visible <= 0.0 {
+        return None;
+    }
+    let crumbs = gone.iter().flat_map(|crumb| {
+        let name = div().flex_none().px(px(CRUMB_PAD)).whitespace_nowrap().child(crumb.label.clone());
+        let chevron = div().flex().flex_none().justify_center().w(px(m::CRUMB_CHEVRON)).child(glyphs::arrow(
+            Way::Right,
+            9.0,
+            p.text_tertiary,
+            p,
+        ));
+        [name, chevron]
+    });
+    let row = div().absolute().left_0().top_0().h_full().flex().items_center().text_color(p.text).children(crumbs);
+    Some(div().relative().flex_none().w(px(0.0)).h_full().opacity(visible).child(row).into_any_element())
 }
 
 /// The folder's path as text (address bar style "Path as text"), shortened in the middle when it does not fit.

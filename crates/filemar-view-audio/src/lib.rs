@@ -35,7 +35,7 @@ use filemar_core::settings::{ModeId, ViewId};
 use filemar_core::view_sections::Section;
 use filemar_fs::path::LocalPath;
 use filemar_ui_base::pen::Pen;
-use filemar_view::registry::{DeepUse, ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
+use filemar_view::registry::{DeepUse, FolderChange, ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::rows::Header;
 use filemar_view::view_host::Audio;
 use filemar_view::view_submenu::SubmenuPart;
@@ -74,6 +74,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     empty: empty_of::<AudioWall>,
     folder_look: false,
     stays_on_browse: false,
+    folder_change: FolderChange::TurnsPage,
     marks_type_ahead: false,
     filter_marks: &[],
     deep: DeepUse::Drops,

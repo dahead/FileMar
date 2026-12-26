@@ -59,6 +59,12 @@ pub const MOTION_FAST: Duration = Duration::from_millis(83);
 pub const MOTION_MOVE: Duration = Duration::from_millis(150);
 /// Collapse/expand (tab groups).
 pub const MOTION_COLLAPSE: Duration = Duration::from_millis(200);
+/// One page taking the place of another when the user goes somewhere.
+pub const PAGE_TURN: Duration = Duration::from_millis(250);
+/// How far both pages move meanwhile.
+pub const PAGE_TURN_TRAVEL: f32 = 72.0;
+/// How long the old page stands at most while the new one has nothing to show yet.
+pub const PAGE_HOLD: Duration = Duration::from_millis(100);
 /// How long a list that shows other items holds back the icons that arrive, at most, to bring them in together.
 pub const ICON_GATHER: Duration = Duration::from_millis(180);
 /// The same when another view shows the items, whose icons were on screen just before.

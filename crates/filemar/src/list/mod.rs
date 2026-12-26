@@ -36,6 +36,7 @@ pub(crate) use loader::list_folder;
 mod look;
 pub(crate) use look::FolderViewState;
 mod ops_api;
+mod paging;
 mod pane;
 pub(crate) use pane::{ListPane, ShownList};
 mod picks;
@@ -72,6 +73,7 @@ use crate::network::NetworkMonitor;
 use filemar_core::settings::ModeId;
 use filemar_core::settings::SortOrder;
 use filemar_fs::listing::{DuplicateEntries, Hidden, ItemIx, ItemVec, Visibility};
+use filemar_ui_base::page_turn::PageTurn;
 use filemar_view::columns::{SortCx, order};
 use gpui::{Context, FocusHandle};
 use std::collections::{HashMap, HashSet};
@@ -105,6 +107,8 @@ pub(crate) struct FileList {
     pump: pump::Pump,
     /// How far the thumbnails made ahead are, for the status bar.
     ahead: thumbs_ahead::AheadWatch,
+    /// What was shown before giving way to what is shown now.
+    page: PageTurn,
 }
 
 impl FileList {
@@ -155,6 +159,7 @@ impl FileList {
             link: worker_link::WorkerLink::new(async_tx, wake),
             pump,
             ahead: thumbs_ahead::AheadWatch::default(),
+            page: PageTurn::default(),
         }
     }
 

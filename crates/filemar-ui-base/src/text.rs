@@ -3,10 +3,11 @@
 //! text did not change costs no allocation per frame.
 
 use crate::geom::{Rect, V2};
+use crate::page_turn::PageFrame;
 use crate::theme::look::Surface;
 use gpui::{
-    App, BorderStyle, ContentMask, Corners, Font, FontWeight, Hsla, PathBuilder, Pixels, RenderImage, Rgba, ShapedLine,
-    TextAlign, TextRun, Window, point, px, quad,
+    App, BorderStyle, ContentMask, Corners, Font, FontWeight, Hsla, PaintedPart, PathBuilder, Pixels, RenderImage,
+    Rgba, ShapedLine, TextAlign, TextRun, Window, point, px, quad,
 };
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -74,6 +75,17 @@ impl<'a> Painter<'a> {
         let cx = &mut *self.cx;
         let opacity = (opacity < 1.0).then_some(opacity.max(0.0));
         self.window.with_element_opacity(opacity, |window| f(&mut Painter { window, cx, font, body, small, line_body }))
+    }
+
+    /// Paints a page with `f` as `frame` shows it; tells where the window holds it.
+    pub fn paged<R>(
+        &mut self,
+        frame: PageFrame,
+        f: impl for<'b> FnOnce(&mut Painter<'b>) -> R,
+    ) -> (R, Option<PaintedPart>) {
+        let (font, body, small, line_body) = (self.font.clone(), self.body, self.small, self.line_body);
+        let cx = &mut *self.cx;
+        frame.paint(self.window, |window| f(&mut Painter { window, cx, font, body, small, line_body }))
     }
 
     fn font_size(&self, size: Size) -> Pixels {

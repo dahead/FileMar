@@ -46,7 +46,7 @@ use filemar_fs::listing::ItemIx;
 use filemar_fs::path::Place;
 use filemar_ui_base::pen::Pen;
 use filemar_view::core::ItemRef;
-use filemar_view::registry::{ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
+use filemar_view::registry::{FolderChange, ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::view_cx::ViewMut;
 
 /// The view's id, the address of its worker messages.
@@ -81,6 +81,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     empty: empty_of::<Fps>,
     folder_look: false,
     stays_on_browse: false,
+    folder_change: FolderChange::TurnsPage,
     marks_type_ahead: false,
     filter_marks: &[],
     deep: filemar_view::registry::DeepUse::Drops,

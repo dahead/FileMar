@@ -10,7 +10,7 @@ use crate::list::view_states::ViewStates;
 use crate::list::{FileList, Scope};
 use filemar_core::copy_path::PathFormat;
 use filemar_core::folder_view::Look;
-use filemar_core::navigation::HistoryStep;
+use filemar_core::navigation::{HistoryDirection, HistoryStep};
 use filemar_core::settings::SortOrder;
 use filemar_core::settings::{ColumnId, ModeId};
 use filemar_core::zoom::{ZoomChange, ZoomLevel};
@@ -86,7 +86,7 @@ impl ListPane {
 
     forward!(navigate(place: Place));
     forward!(show_folder(place: Place));
-    forward!(show_step(step: HistoryStep));
+    forward!(show_step(step: HistoryStep, direction: HistoryDirection));
     forward!(show_from_outside(folder: Place, select: Option<OsString>));
     forward!(go_up());
     forward!(refresh_by_user());

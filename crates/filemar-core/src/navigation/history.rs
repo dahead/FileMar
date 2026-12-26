@@ -15,6 +15,38 @@ pub enum HistoryDirection {
     Forward,
 }
 
+/// Whether going somewhere leads on or back to where the user came from, as the change on the screen shows it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Heading {
+    Deeper,
+    Back,
+}
+
+impl HistoryDirection {
+    /// A step back goes back, whatever lies there.
+    pub fn heading(self) -> Heading {
+        match self {
+            HistoryDirection::Back => Heading::Back,
+            HistoryDirection::Forward => Heading::Deeper,
+        }
+    }
+}
+
+impl Heading {
+    /// The way from `from` to `to`: back to a folder above it, or from a search's results to the folder searched
+    /// below; everything else leads deeper. `None` for the same step.
+    pub fn between(from: &HistoryStep, to: &HistoryStep, case: PathCase) -> Option<Heading> {
+        if from.same(to, case) {
+            return None;
+        }
+        let mut above = std::iter::successors(Some(from.place().clone()), |place| place.parent(true));
+        Some(match to {
+            HistoryStep::Place(to) if above.any(|place| place.same(to, case)) => Heading::Back,
+            HistoryStep::Place(_) | HistoryStep::Search(_) => Heading::Deeper,
+        })
+    }
+}
+
 /// One step of a tab's history: a place it showed, or the results of a search typed into its search box.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HistoryStep {

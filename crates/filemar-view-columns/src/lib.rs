@@ -43,7 +43,7 @@ use filemar_fs::path::Place;
 use filemar_ui_base::anim::{Anim, Motion};
 use filemar_ui_base::geom::Rect;
 use filemar_ui_base::pen::Pen;
-use filemar_view::registry::{DeepUse, ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
+use filemar_view::registry::{DeepUse, FolderChange, ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::view_submenu::SubmenuPart;
 
 /// The view's id, the name of its sections of the settings and of a tab's look.
@@ -85,6 +85,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     empty: empty_of::<Columns>,
     folder_look: false,
     stays_on_browse: true,
+    folder_change: FolderChange::ShowsTheWay,
     marks_type_ahead: false,
     filter_marks: &[],
     deep: DeepUse::Drops,

@@ -59,6 +59,8 @@ pub(super) fn half_header(
                 .min_w_0()
                 .flex_shrink(1.0)
                 .truncate()
+                // The list below turns its page and paints this again meanwhile.
+                .opacity(tab.page_fade(cx).coming())
                 .when(focused, |d| d.font_weight(p.look.sizes().titles.front_tab))
                 .child(title),
         )

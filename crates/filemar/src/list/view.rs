@@ -106,7 +106,11 @@ impl FileList {
             self.paint_classic(views, bounds, hitbox.clone(), window, cx);
         } else {
             let frame = self.with_view(views, cx, |v, vcx, cx| v.advance(vcx, bounds, window, cx));
-            self.with_view(views, cx, |v, vcx, cx| v.paint(vcx, bounds, frame, hitbox, window, cx));
+            let page = self.page_frame(window, cx);
+            let ((), part) = page.paint(window, |window| {
+                self.with_view(views, cx, |v, vcx, cx| v.paint(vcx, bounds, frame, hitbox, window, cx));
+            });
+            self.page.painted(part);
         }
         // The paint asked for the thumbnails in view; the rest of the list's files follow behind them.
         self.thumbnails_ahead(cx);

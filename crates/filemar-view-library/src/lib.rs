@@ -29,7 +29,7 @@ use filemar_fs::listing::ItemIx;
 use filemar_fs::path::{ItemPath, LocalPath};
 use filemar_ui_base::pen::Pen;
 use filemar_view::built::{Built, ViewStamp};
-use filemar_view::registry::{ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
+use filemar_view::registry::{FolderChange, ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::scan_job::Feed;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_parts::{DropState, HitMap, Hover, Picks};
@@ -67,6 +67,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     empty: empty_of::<Library>,
     folder_look: false,
     stays_on_browse: false,
+    folder_change: FolderChange::TurnsPage,
     marks_type_ahead: false,
     filter_marks: &[],
     deep: filemar_view::registry::DeepUse::Makes,

@@ -82,6 +82,7 @@ mod dispatch;
 mod focus;
 mod image_atlas;
 mod native_view;
+mod painting;
 mod prompts;
 mod replay;
 mod style;
@@ -94,6 +95,7 @@ pub use focus::{FocusOutEvent, Focusable};
 use image_atlas::{ImageTileKey, MAX_INACTIVE_IMAGE_ATLAS_BYTES, WindowImageAtlasCache};
 pub use native_view::NativeView;
 use native_view::NativeViewState;
+pub use painting::{PaintedPart, Painting};
 #[cfg(debug_assertions)]
 pub use style::DebugBelow;
 use tab_stop::TabStopMap;
@@ -1385,6 +1387,8 @@ pub struct Window {
     /// Incremented every time focus moves. Used to invalidate a
     /// pending keyboard activation state when focus changes.
     focus_generation: FocusGeneration,
+    /// maynard: counts how often glyphs were removed from the atlas, for paintings that hold some.
+    atlas_generation: u64,
     pending_input: Option<PendingInput>,
     pending_modifier: ModifierState,
     pub(crate) pending_input_observers: SingleSubscriberSet<AnyObserver>,
@@ -2608,6 +2612,7 @@ impl Window {
             focus: None,
             focus_enabled: true,
             focus_generation: FocusGeneration::INITIAL,
+            atlas_generation: 0,
             pending_input: None,
             pending_modifier: ModifierState::default(),
             pending_input_observers: SingleSubscriberSet::new(),
@@ -4096,9 +4101,11 @@ impl Window {
                 });
                 self.sprite_atlas.take_glyphs_invalidated();
                 self.glyph_cache.clear();
+                self.atlas_generation += 1;
                 self.last_atlas_scale_factor = scale_factor;
             } else if self.sprite_atlas.take_glyphs_invalidated() {
                 self.glyph_cache.clear();
+                self.atlas_generation += 1;
             }
             self.draw_roots(cx);
             #[cfg(feature = "profiler")]

@@ -10,6 +10,7 @@ pub use favorites::{
     parse_path_list,
 };
 pub use history::{
-    History, HistoryDirection, HistoryStep, Recent, RecentEntry, RecentFiles, RecentPlaces, SearchScope, SearchStep,
+    Heading, History, HistoryDirection, HistoryStep, Recent, RecentEntry, RecentFiles, RecentPlaces, SearchScope,
+    SearchStep,
 };
 pub use sidebar::{SectionLayout, SidebarSection, Visibility, move_entry};

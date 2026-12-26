@@ -12,7 +12,7 @@ use crate::list::read_error::ReadError;
 use crate::list::view_states::ViewStates;
 use crate::list::{Cleared, FileList, ListEvent};
 use crate::ops::SearchJob;
-use filemar_core::navigation::{HistoryStep, SearchStep};
+use filemar_core::navigation::{Heading, HistoryStep, SearchStep};
 use filemar_fs::control::Control;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::path::Place;
@@ -188,6 +188,7 @@ impl FileList {
         let from = if self.finding.in_search() { None } else { self.core.place().cloned() };
         self.search_or_leave(views, scope, query, cx);
         if let (Some(from), Some(to)) = (from, self.search_step()) {
+            self.turn_page(Heading::Deeper, cx);
             cx.emit(ListEvent::Navigated { from: HistoryStep::Place(from), to: HistoryStep::Search(to) });
         }
     }
@@ -285,6 +286,7 @@ impl FileList {
         self.finding.put_find(find);
         self.rebuild_view();
         if let Some(step) = step {
+            self.turn_page(Heading::Back, cx);
             cx.emit(ListEvent::SearchLeft(step));
         }
     }

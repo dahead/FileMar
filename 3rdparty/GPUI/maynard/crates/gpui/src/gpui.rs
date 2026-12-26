@@ -335,9 +335,9 @@ pub use window::{
     A11ySubtreeBuilder, AnyWindowHandle, ArenaClearNeeded, DEFAULT_ADDITIONAL_WINDOW_SIZE,
     DEFAULT_WINDOW_SIZE, DismissEvent, DispatchEventResult, DispatchPhase, ElementId,
     FallbackPromptRenderer, FocusOutEvent, Focusable, Hitbox, HitboxBehavior, ManagedView,
-    NativeView, PaintQuad, PendingInputStatus, PendingInputTimeoutStatus, Prompt, PromptHandle,
-    PromptResponse, RenderablePromptHandle, TooltipId, Window, WindowControlArea, WindowHandle,
-    WindowId, fallback_prompt_renderer, fill, outline, quad,
+    NativeView, PaintQuad, PaintedPart, Painting, PendingInputStatus, PendingInputTimeoutStatus,
+    Prompt, PromptHandle, PromptResponse, RenderablePromptHandle, TooltipId, Window,
+    WindowControlArea, WindowHandle, WindowId, fallback_prompt_renderer, fill, outline, quad,
 };
 
 #[cfg(not(target_family = "wasm"))]

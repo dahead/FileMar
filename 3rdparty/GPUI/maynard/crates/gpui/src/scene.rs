@@ -2,8 +2,10 @@
 #![cfg_attr(windows, allow(dead_code))]
 
 mod bounds_tree;
+mod displacement;
 
 use bounds_tree::BoundsTree;
+pub(crate) use displacement::{Displacement, KeptOperations};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -98,6 +100,8 @@ pub struct Scene {
     // maynard: three-dimensional spaces.
     pub spaces: Vec<PaintSpace>,
     animations: Vec<SpriteAnimation>,
+    // maynard: moves what is inserted.
+    displacement: Option<Displacement>,
 }
 
 #[expect(missing_docs)]
@@ -118,6 +122,7 @@ impl Scene {
         self.native_views.clear();
         self.spaces.clear();
         self.animations.clear();
+        self.displacement = None;
     }
 
     /// Inserts a sprite that [`Self::advance_animations`] keeps moving. The
@@ -129,6 +134,12 @@ impl Scene {
     ) {
         sprite.animation = SpriteAnimationId(self.animations.len() as u32);
         animation.base_color = sprite.color;
+        if let Some(displacement) = &self.displacement {
+            let scale_factor = animation.scale_factor;
+            animation.center += displacement
+                .offset
+                .map(|value| Pixels(value.0 / scale_factor));
+        }
         if self.try_insert_primitive(sprite.into()) {
             self.animations.push(animation);
         }
@@ -305,7 +316,10 @@ impl Scene {
     }
 
     /// Returns whether the primitive was kept, rather than clipped away.
-    fn try_insert_primitive(&mut self, primitive: Primitive) -> bool {
+    fn try_insert_primitive(&mut self, mut primitive: Primitive) -> bool {
+        if let Some(displacement) = &self.displacement {
+            primitive = primitive.displaced(displacement);
+        }
         let clipped_bounds = primitive.clipped_bounds();
         if clipped_bounds.is_empty() {
             return false;
@@ -376,6 +390,8 @@ impl Scene {
     pub fn replay(&mut self, range: Range<usize>, prev_scene: &Scene) {
         let mut operations = &prev_scene.paint_operations[range];
         self.paint_operations.reserve(operations.len());
+        // maynard: what was recorded is where it was drawn, displaced already.
+        let displacement = self.displacement.take();
         while let [operation, rest @ ..] = operations {
             match operation {
                 PaintOperation::Primitive(primitive) => {
@@ -405,6 +421,7 @@ impl Scene {
                 }
             }
         }
+        self.displacement = displacement;
     }
 
     /// Replays a layer without nested layers in one insertion when it is at

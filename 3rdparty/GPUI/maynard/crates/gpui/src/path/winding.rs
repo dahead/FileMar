@@ -87,6 +87,31 @@ impl PathTiles {
         &self.curves
     }
 
+    /// maynard: the same tiles moved by `offset`, which is in whole device pixels.
+    pub(crate) fn displaced(&self, offset: Point<ScaledPixels>) -> Self {
+        let offset = offset.map(|value| value.0);
+        Self {
+            bounds: self.bounds + offset.map(ScaledPixels),
+            tiles: self
+                .tiles
+                .iter()
+                .map(|tile| PathTile {
+                    top_left: tile.top_left + offset,
+                    bottom_right: tile.bottom_right + offset,
+                    reference: tile.reference + offset,
+                    curves_top_left: tile.curves_top_left + offset,
+                    curves_bottom_right: tile.curves_bottom_right + offset,
+                    ..*tile
+                })
+                .collect(),
+            curves: self
+                .curves
+                .iter()
+                .map(|curve| curve.displaced(offset))
+                .collect(),
+        }
+    }
+
     /// Drops the tiles that lie entirely outside `mask`.
     pub(crate) fn retain_visible(&mut self, mask: Bounds<ScaledPixels>) {
         self.tiles.retain(|tile| {
@@ -632,6 +657,15 @@ impl PathCurve {
             b: scale_point(self.b),
             sign: self.sign,
             pad: 0,
+        }
+    }
+
+    /// maynard: the curve moved by `offset`; `a` and `b` are its coefficients, which no move changes.
+    fn displaced(&self, offset: Point<f32>) -> Self {
+        Self {
+            p0: self.p0 + offset,
+            p1: self.p1 + offset,
+            ..*self
         }
     }
 

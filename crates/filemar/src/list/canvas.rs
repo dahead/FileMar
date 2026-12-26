@@ -180,27 +180,33 @@ impl FileList {
         let scale = window.scale_factor();
         let sheet = self.core.palette().look.list_sheet(self.core.palette()).filter(|_| header);
         let style = RowsStyle { icon, stripes, sheet };
-        let shown_rows = cx.update_global::<Icons, _>(|icons, cx| {
+        let page = self.page_frame(window, cx);
+        let (shown_rows, part) = cx.update_global::<Icons, _>(|icons, cx| {
             self.core.icon_generation(icons);
             icons.drop_evicted(window, cx);
             let mut painter = Painter::new(window, cx);
             let mut ic = IconCtx::new(icons, scale, thumbnails, &self.core, &painter);
-            let shown_rows = painter.clipped(area, |pt| {
+            let shown = painter.clipped(area, |pt| {
                 self.with_rows(views, |r| {
-                    let shown_rows = pt.clipped(frame.clip, |pt| r.paint_items(pt, &frame, &mut ic, style));
-                    r.paint_band(pt, &frame);
+                    // The header and the scroll bar stay where they are while the page turns.
+                    let shown = pt.paged(page, |pt| {
+                        let shown_rows = pt.clipped(frame.clip, |pt| r.paint_items(pt, &frame, &mut ic, style));
+                        r.paint_band(pt, &frame);
+                        r.empty_message(pt, frame.clip);
+                        shown_rows
+                    });
                     if header {
                         let bar = Rect::from_min_max(area.min, v2(area.right(), area.top() + m::LIST_HEADER_HEIGHT));
                         r.paint_header(pt, bar, frame.origin.x + m::LIST_MARGIN, pointer);
                     }
-                    r.empty_message(pt, frame.clip);
                     r.paint_scroll_bar(pt, pointer, scroll::IdleBar::Shown);
-                    shown_rows
+                    shown
                 })
             });
             filemar_view::paint::icons_painted(&mut self.core, &mut painter, &mut ic);
-            shown_rows
+            shown
         });
+        self.page.painted(part);
         // The media facts (dimensions, duration) of the rows the details view shows.
         if header && views.classic.header.cols.iter().any(|c| c.spec.needs.any(Needs::MEDIA)) {
             self.request_media(shown_rows);

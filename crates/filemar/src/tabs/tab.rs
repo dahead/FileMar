@@ -12,6 +12,7 @@ use filemar_core::navigation::History;
 use filemar_core::session::GroupId;
 use filemar_core::session::{self, TerminalPane};
 use filemar_fs::path::Place;
+use filemar_ui_base::page_turn::PageFade;
 use filemar_ui_base::place_label::PlaceLabel as _;
 use gpui::App;
 use std::borrow::Cow;
@@ -262,6 +263,11 @@ impl Tab {
             _ if self.shows_full_path(cx) => self.place.address(&[]),
             _ => self.folder_title(cx),
         }
+    }
+
+    /// How visible the texts around the tab's list that change with its page are; all there without a list.
+    pub(crate) fn page_fade(&self, cx: &App) -> PageFade {
+        self.content().list().map_or(PageFade::Still, |list| list.read(cx).page_fade())
     }
 
     /// Whether [`Self::title`] is the folder's full path (virtual folders keep their names).

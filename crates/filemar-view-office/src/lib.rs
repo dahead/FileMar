@@ -55,7 +55,7 @@ mod wording;
 use filemar_core::settings::{ModeId, ViewId};
 use filemar_ui_base::anim::Motion;
 use filemar_ui_base::pen::Pen;
-use filemar_view::registry::{DeepUse, GroupUse, ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
+use filemar_view::registry::{DeepUse, FolderChange, GroupUse, ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::view_submenu::{SubmenuPart, ViewSubmenu};
 
 /// The view's mode.
@@ -86,6 +86,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     empty: empty_of::<OfficeView>,
     folder_look: false,
     stays_on_browse: false,
+    folder_change: FolderChange::StaysInPlace,
     marks_type_ahead: false,
     filter_marks: &[],
     deep: DeepUse::Drops,

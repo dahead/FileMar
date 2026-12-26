@@ -98,7 +98,7 @@ impl Workspace {
         let pane = tab.content().pane().cloned();
         tab.set_place(target.place().clone());
         if let Some(pane) = pane {
-            pane.update(wcx.cx, |p, cx| p.show_step(target, cx));
+            pane.update(wcx.cx, |p, cx| p.show_step(target, direction, cx));
         }
         self.tabs.mark_changed();
         wcx.request(WindowRequest::Notify);

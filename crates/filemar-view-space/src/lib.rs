@@ -30,7 +30,7 @@ use filemar_fs::usage::UsageId;
 use filemar_ui_base::color::RgbExt as _;
 use filemar_ui_base::geom::{Rect, V2};
 use filemar_ui_base::pen::Pen;
-use filemar_view::registry::{ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
+use filemar_view::registry::{FolderChange, ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
 use filemar_view::scan_job::{Feed, ScanJob, Source};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_parts::{DropState, HitMap, Hover, Picks, ScanSlot};
@@ -144,6 +144,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     empty: empty_of::<Space>,
     folder_look: false,
     stays_on_browse: false,
+    folder_change: FolderChange::TurnsPage,
     marks_type_ahead: false,
     filter_marks: &[],
     deep: filemar_view::registry::DeepUse::Drops,

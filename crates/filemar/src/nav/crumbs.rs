@@ -33,12 +33,26 @@ impl Crumb {
 pub(crate) struct Crumbs {
     of: Option<Place>,
     list: Vec<Crumb>,
+    /// How many leading crumbs the path before had too: they stay while the others come into view.
+    kept: usize,
+    /// The crumbs of the path before that this one does not have.
+    gone: Vec<Crumb>,
 }
 
 impl Crumbs {
     /// The crumbs, the root first.
     pub(crate) fn list(&self) -> &[Crumb] {
         &self.list
+    }
+
+    /// Whether crumb `index` came with the last change of the path.
+    pub(crate) fn is_new(&self, index: usize) -> bool {
+        index >= self.kept
+    }
+
+    /// The crumbs the last change of the path took away, which stood behind those that stayed.
+    pub(crate) fn gone(&self) -> &[Crumb] {
+        &self.gone
     }
 
     /// Builds the crumbs of `place` (unless they are built already; a saved search's name from `saved`); `measure`
@@ -53,13 +67,16 @@ impl Crumbs {
         self.of = Some(place.clone());
         let mut chain: Vec<Place> = std::iter::successors(Some(place.clone()), |p| p.parent(true)).collect();
         chain.reverse();
-        self.list = chain
+        let list: Vec<Crumb> = chain
             .into_iter()
             .map(|place| {
                 let label = place.label(saved).into_owned();
                 Crumb { width: measure(&label), label, place }
             })
             .collect();
+        let stays = |(old, new): &(&Crumb, &Crumb)| old.place == new.place && old.label == new.label;
+        self.kept = self.list.iter().zip(&list).take_while(stays).count();
+        self.gone = std::mem::replace(&mut self.list, list).split_off(self.kept);
     }
 
     /// Index of the first crumb shown in `width`: the ones before it go into the overflow menu; the last crumb is

@@ -5,7 +5,7 @@ use filemar_core::settings::ClassicMode;
 use filemar_core::settings::ViewId;
 use filemar_i18n::tr_mark;
 use filemar_ui_base::pen::Pen;
-use filemar_view::registry::{ModeIcon, ModeSpec, ViewRegistry, ViewSlots, ViewSpec, empty_of, make_of};
+use filemar_view::registry::{FolderChange, ModeIcon, ModeSpec, ViewRegistry, ViewSlots, ViewSpec, empty_of, make_of};
 use filemar_view::view_cx::ViewMut;
 use filemar_view::view_roles::ListView;
 use filemar_view::view_submenu::SubmenuPart;
@@ -34,6 +34,7 @@ pub(crate) const CLASSIC: ViewSpec = ViewSpec {
     empty: empty_of::<ClassicState>,
     folder_look: false,
     stays_on_browse: false,
+    folder_change: FolderChange::TurnsPage,
     marks_type_ahead: false,
     filter_marks: &[],
     deep: filemar_view::registry::DeepUse::Keeps,

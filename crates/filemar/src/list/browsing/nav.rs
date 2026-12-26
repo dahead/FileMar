@@ -10,7 +10,7 @@ use crate::list::receive::Async;
 use crate::list::view_states::ViewStates;
 use crate::list::{Cleared, FileList, Lifecycle, ListEvent};
 use crate::watch::{Changed, FolderWatch, Listener};
-use filemar_core::navigation::HistoryStep;
+use filemar_core::navigation::{Heading, HistoryDirection, HistoryStep};
 use filemar_fs::listing::Change;
 use filemar_fs::listing::Listing;
 use filemar_fs::path::Place;
@@ -29,16 +29,27 @@ impl FileList {
         let from = self.history_step();
         self.show_folder(views, place, cx);
         if let (Some(from), Some(to)) = (from, self.core.place()) {
-            cx.emit(ListEvent::Navigated { from, to: HistoryStep::Place(to.clone()) });
+            let to = HistoryStep::Place(to.clone());
+            if let Some(heading) = Heading::between(&from, &to, filemar_platform::current().path_case()) {
+                self.turn_page(heading, cx);
+            }
+            cx.emit(ListEvent::Navigated { from, to });
         }
     }
 
-    /// Shows the step `step` of the tab's history without recording it (back / forward): a place, or a search.
-    pub(in crate::list) fn show_step(&mut self, views: &mut ViewStates, step: HistoryStep, cx: &mut Context<Self>) {
+    /// Shows the step `step` of the tab's history, reached in `direction`, without recording it: a place, or a search.
+    pub(in crate::list) fn show_step(
+        &mut self,
+        views: &mut ViewStates,
+        step: HistoryStep,
+        direction: HistoryDirection,
+        cx: &mut Context<Self>,
+    ) {
         match step {
             HistoryStep::Place(place) => self.show_folder(views, place, cx),
             HistoryStep::Search(search) => self.show_search(views, search, cx),
         }
+        self.turn_page(direction.heading(), cx);
     }
 
     /// Shows the place `path` names, as [`Self::navigate`] does: a path a view or an item's folder hands out, read

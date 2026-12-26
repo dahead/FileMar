@@ -56,6 +56,8 @@ pub struct ViewSpec {
     /// The user walks through the view from folder to folder (the landscape): browsing keeps it shown instead of
     /// taking a folder's saved look's view.
     pub stays_on_browse: bool,
+    /// What the view shows of going to another folder.
+    pub folder_change: FolderChange,
     /// The view marks what type-ahead collects (beams, light, faded stations): the marks go out when it expires, so
     /// the list repaints then.
     pub marks_type_ahead: bool,
@@ -71,6 +73,26 @@ pub struct ViewSpec {
     /// Forgets the widths the view keeps for the columns of single folders in its section of the settings, if it
     /// keeps any; returns whether there were some.
     pub forget_widths: Option<fn(&mut ViewSections) -> bool>,
+}
+
+/// What a view shows of going to another folder.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum FolderChange {
+    /// The folder left and the new one are two pages: one leaves while the other comes in.
+    TurnsPage,
+    /// The view moves from one to the other itself: the camera flies, a column opens.
+    ShowsTheWay,
+    /// The surroundings are the same in every folder and stand still.
+    StaysInPlace,
+}
+
+impl FolderChange {
+    fn turns_pages(self) -> bool {
+        match self {
+            FolderChange::TurnsPage => true,
+            FolderChange::ShowsTheWay | FolderChange::StaysInPlace => false,
+        }
+    }
 }
 
 /// How a view treats the deep selection (items selected below the shown folder).
@@ -162,6 +184,11 @@ impl ViewRegistry {
     /// Whether browsing keeps `mode` shown ([`ViewSpec::stays_on_browse`]).
     pub fn stays_on_browse(&self, mode: ModeId) -> bool {
         self.index_of(mode).is_some_and(|ix| self.specs[ix].stays_on_browse)
+    }
+
+    /// Whether going to another folder turns the page while `mode` is shown.
+    pub fn turns_pages(&self, mode: ModeId) -> bool {
+        self.index_of(mode).is_none_or(|ix| self.specs[ix].folder_change.turns_pages())
     }
 
     /// Whether the view of `mode` marks what type-ahead collects ([`ViewSpec::marks_type_ahead`]).

@@ -104,15 +104,19 @@ impl StatusBar {
     fn section(index: usize, p: &Palette, wcx: &mut WinCx<'_, '_>) -> Vec<AnyElement> {
         let Some(pane) = wcx.read.tabs().strip().tabs()[index].content().pane().cloned() else { return Vec::new() };
         let text = pane.read(wcx.cx).shown(wcx.cx).status_text();
+        // What it says of the folder comes with the list's page.
+        let fade = pane.read(wcx.cx).list().read(wcx.cx).page_fade();
+        fade.follow(wcx.window, wcx.cx);
+        let visible = fade.coming();
         let compare = text.compare.map(|text| Self::compare_totals(text, pane.clone(), p, wcx));
         let below =
             (text.below.zip(registry().deep_maker())).map(|(text, mode)| Self::below(text, mode, pane.clone(), p, wcx));
-        let mut parts = vec![div().flex_none().child(text.main).into_any_element()];
+        let mut parts = vec![div().flex_none().opacity(visible).child(text.main).into_any_element()];
         // It grows while the search runs: cut off at the end, before the parts after it are.
         parts.extend(text.search.map(|text| div().min_w_0().truncate().child(text).into_any_element()));
         parts.extend(below.map(IntoElement::into_any_element));
         parts.extend(compare.map(IntoElement::into_any_element));
-        parts.extend(text.view.map(|text| div().flex_none().child(text).into_any_element()));
+        parts.extend(text.view.map(|text| div().flex_none().opacity(visible).child(text).into_any_element()));
         parts.extend(text.thumbnails.map(|text| div().flex_none().child(text).into_any_element()));
         parts.extend(text.message.map(|shown| {
             let error = shown.is_error();

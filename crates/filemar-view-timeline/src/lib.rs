@@ -38,7 +38,7 @@ mod zoom;
 use filemar_core::settings::ViewId;
 use filemar_fs::listing::Row;
 use filemar_ui_base::pen::Pen;
-use filemar_view::registry::{ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
+use filemar_view::registry::{FolderChange, ModeIcon, ModeSpec, ViewSpec, empty_of, make_of};
 use frame::{Frame, Hit, Stand};
 use zoom::Zoom;
 
@@ -111,6 +111,7 @@ pub const SPEC: ViewSpec = ViewSpec {
     empty: empty_of::<Timeline>,
     folder_look: true,
     stays_on_browse: false,
+    folder_change: FolderChange::TurnsPage,
     marks_type_ahead: true,
     filter_marks: &[],
     deep: filemar_view::registry::DeepUse::Drops,
