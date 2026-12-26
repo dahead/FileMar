@@ -92,10 +92,12 @@ pictures, the video view for videos and the music view for music.
 Wished for on 2026-12-26: a new view, "Start page", with its own entry at the top left of the navigation pane, above the
 favorites.
 
-- **Recent folders and files:** at the top the folders and files used last, nicely grouped. How far back it goes is a
-  setting, by default the last 7 days.
-- **Drives:** below that one tile for each drive of the system, with facts about the drive and its free space.
+- **Recent folders and files:** at the top the folders and files used last, grouped as set with the "Group by" switch.
+  How far back it goes is a setting, by default the last 7 days.
+- **Drives:** below that one tile for each drive of the system, with its name, its identifier (drive letter or mount
+  point) and its free space as a bar and as text.
+- **When it opens:** only when the user clicks "Start page", or when there is no last tab to restore. New tabs and
+  windows do not open with it.
+- **"This PC":** stays as it is for now; the start page comes in addition and may replace it later.
 - **Needed first:** the session keeps the recent folders and files without a time and only 50 of each, so each entry
   needs the time of its last use and the limit has to fit the chosen days.
-- Open: how it is grouped (by day, by folders and files, or both); which facts a drive's tile shows; how the page
-  relates to "This PC"; and whether new tabs and windows open with it.
