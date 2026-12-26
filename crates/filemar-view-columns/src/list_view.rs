@@ -150,6 +150,14 @@ impl ViewQueries for Columns {
         let at = side.row_rect(row).intersect(side.body.intersect(self.area));
         (at.height() > 0.0 && at.width() > 0.0).then(|| v2(at.left() + m::CELL_PAD, at.bottom()).to_point())
     }
+
+    /// The picked row of a side column, else the list's selected rows.
+    fn chosen_rects(&self, vcx: &ViewRead<'_>) -> Vec<Rect> {
+        match self.sides.picked() {
+            Some((side, row)) => vec![side.row_rect(row).intersect(side.body.intersect(self.area))],
+            None => vcx.core.selected_rects(),
+        }
+    }
 }
 
 /// The item picked in a side column, apart from the list's selection.

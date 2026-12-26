@@ -17,6 +17,7 @@ use crate::icons::{BarIcon, Icons, bar_icon};
 use crate::network::NetworkMonitor;
 use crate::sidebar::{Entry, NetLink, Row, RowKind, Section, SideAction};
 use crate::widgets::Tooltip;
+use crate::widgets::context_press::{ContextPress, OnContextPress as _};
 use filemar_core::keys::Key;
 use filemar_fs::listing::{Ext, FileType};
 use filemar_fs::path::Place;
@@ -27,7 +28,7 @@ use filemar_ui_base::place_label::PlaceLabel as _;
 use filemar_ui_base::theme::look::{Dress as _, DressControl as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
-    AnyElement, Context, CursorStyle, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
+    AnyElement, Context, CursorStyle, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
     ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
 use gpui_popup_menu::Move;
@@ -248,16 +249,13 @@ fn section_header(
         }))
         .child(glyphs::arrow(if collapsed { Way::Right } else { Way::Down }, 10.0 * zoom, p.text_secondary, p))
         .child(t(section.title()))
-        .on_mouse_down(
-            MouseButton::Right,
-            wcx.cx.listener(move |root, e: &MouseDownEvent, window, cx| {
-                cx.stop_propagation();
-                root.with_part(nav_pane::at, window, cx, |pane, wcx| {
-                    let entries = super::sidebar_menu::section_menu(&pane.sidebar, section, wcx.cx);
-                    wcx.request(WindowRequest::Menu(MenuRequest::Entries(entries, e.position, None)));
-                });
-            }),
-        );
+        .on_context_press(wcx.cx.listener(move |root, press: &ContextPress, window, cx| {
+            cx.stop_propagation();
+            root.with_part(nav_pane::at, window, cx, |pane, wcx| {
+                let entries = super::sidebar_menu::section_menu(&pane.sidebar, section, wcx.cx);
+                wcx.request(WindowRequest::Menu(MenuRequest::Context(entries, press.clone())));
+            });
+        }));
     let header = super::side_drag::draggable_header(header, section, p, wcx.cx);
     match section {
         Section::Favorites => super::side_drag::favorites_end(header, p).into_any_element(),
@@ -405,15 +403,12 @@ fn side_row(
                 }),
             )
         })
-        .on_mouse_down(
-            MouseButton::Right,
-            cx.listener(move |root, e: &MouseDownEvent, window, cx| {
-                root.with_part(nav_pane::at, window, cx, |pane, wcx| {
-                    let entries = super::side_row_menu::row_menu(pane, &menu_row, wcx.read, wcx.cx);
-                    wcx.request(WindowRequest::Menu(MenuRequest::Entries(entries, e.position, None)));
-                });
-            }),
-        )
+        .on_context_press(cx.listener(move |root, press: &ContextPress, window, cx| {
+            root.with_part(nav_pane::at, window, cx, |pane, wcx| {
+                let entries = super::side_row_menu::row_menu(pane, &menu_row, wcx.read, wcx.cx);
+                wcx.request(WindowRequest::Menu(MenuRequest::Context(entries, press.clone())));
+            });
+        }))
         .relative()
         .children(mark)
         .child(expander)

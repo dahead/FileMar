@@ -141,6 +141,19 @@ impl Calendar {
         self.area.contains(at).then(|| at.to_point())
     }
 
+    /// Where the selected rows in view are drawn, else the keyboard's day.
+    pub(crate) fn chosen_pieces(&self, vcx: &ViewRead<'_>) -> Vec<Rect> {
+        let list = self.rows.body();
+        let selected = (0..self.days.files().len()).filter(|&k| self.row_selected(vcx, k));
+        let rows: Vec<Rect> =
+            selected.map(|k| self.rows.row_rect(k).intersect(list)).filter(Rect::is_positive).collect();
+        if rows.is_empty() {
+            self.day_picks.cursor().and_then(|d| self.years.day_rect(d)).into_iter().collect()
+        } else {
+            rows
+        }
+    }
+
     /// Where the rename field of list item `item` goes: over its row's name, at least [`ts::RENAME_MIN`] wide.
     pub(crate) fn field_rect(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<Rect> {
         let k = self.row_items(vcx)?.iter().position(|&i| i == Some(item))?;

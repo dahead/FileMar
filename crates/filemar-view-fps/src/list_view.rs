@@ -6,7 +6,7 @@ use filemar_fs::listing::Row;
 use filemar_fs::path::ItemPath;
 use filemar_fs::path::Place;
 use filemar_fs::transfer::TransferMode;
-use filemar_ui_base::geom::V2;
+use filemar_ui_base::geom::{Rect, V2};
 use filemar_view::view_cmd::{ContextSlot, ViewCmd, ViewCmdSpec};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_link::ViewMsg;
@@ -141,6 +141,11 @@ impl ViewQueries for Fps {
 
     fn context_anchor(&self, _: &ViewRead<'_>) -> Option<Point<Pixels>> {
         Some(self.paint.area.center().to_point())
+    }
+
+    /// The whole scene.
+    fn chosen_rects(&self, _: &ViewRead<'_>) -> Vec<Rect> {
+        vec![self.paint.area]
     }
 }
 

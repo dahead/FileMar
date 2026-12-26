@@ -211,6 +211,11 @@ impl ViewQueries for Metro {
             text: SharedString::from(super::pick::tip_text(&self.slot, node)),
         })
     }
+
+    /// The whole scene.
+    fn chosen_rects(&self, _: &ViewRead<'_>) -> Vec<Rect> {
+        vec![self.board.whole()]
+    }
 }
 
 impl ViewRename for Metro {

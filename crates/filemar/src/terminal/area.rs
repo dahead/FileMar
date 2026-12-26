@@ -6,15 +6,16 @@
 use super::session::TermSessionId;
 use super::tab::{ShellIx, TabTerminals};
 use crate::widgets::Tooltip;
+use crate::widgets::context_press::{ContextPress, OnContextPress as _};
 use crate::widgets::drag::DragLabel;
 use filemar_core::settings::TerminalPlacement;
 use filemar_i18n::t;
 use filemar_ui_base::theme::look::{Dress as _, DressControl as _, Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m, mix};
 use gpui::{
-    AnyElement, App, AppContext as _, Div, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
-    ParentElement as _, Pixels, Point, SharedString, Stateful, StatefulInteractiveElement as _, StyleRefinement,
-    Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    AnyElement, App, AppContext as _, Div, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
+    SharedString, Stateful, StatefulInteractiveElement as _, StyleRefinement, Styled as _, Window, div,
+    prelude::FluentBuilder as _, px,
 };
 use std::rc::Rc;
 
@@ -33,8 +34,8 @@ pub(crate) enum AreaAction {
     /// The shells move to the other placement.
     TogglePlacement,
     Place(TerminalPlacement),
-    /// A context menu at this window position: for the view, a pill, or the "+" button.
-    Menu(MenuKind, Point<Pixels>),
+    /// A context menu: for the view, a pill, or the "+" button.
+    Menu(MenuKind, ContextPress),
     /// The user pressed somewhere outside the area: the shell gives up the keyboard.
     Blur,
 }
@@ -92,9 +93,11 @@ pub(crate) fn show(
     let view = terms.active_session().map(|s| {
         let index = terms.active();
         let on = on.clone();
-        div().flex_1().min_h_0().child(s.clone()).on_mouse_down(MouseButton::Right, move |e: &MouseDownEvent, w, cx| {
-            on(AreaAction::Menu(MenuKind::View(index), e.position), w, cx)
-        })
+        div()
+            .flex_1()
+            .min_h_0()
+            .child(s.clone())
+            .on_context_press(move |press, w, cx| on(AreaAction::Menu(MenuKind::View(index), press.clone()), w, cx))
     });
     let on_out = on.clone();
     div()
@@ -189,8 +192,8 @@ fn strip_bar(
                 .child(close)
                 .on_click(move |_, w, cx| on_click(AreaAction::Activate(i), w, cx))
                 .on_mouse_up(MouseButton::Middle, move |_, w, cx| on_middle(AreaAction::Close(i), w, cx))
-                .on_mouse_down(MouseButton::Right, move |e: &MouseDownEvent, w, cx| {
-                    on_menu(AreaAction::Menu(MenuKind::Pill(i), e.position), w, cx)
+                .on_context_press(move |press, w, cx| {
+                    on_menu(AreaAction::Menu(MenuKind::Pill(i), press.clone()), w, cx)
                 })
                 .on_drag(drag, move |d: &PillDrag, _, _, cx| cx.new(|_| DragLabel { name: d.title.clone(), p }))
                 .drag_over::<PillDrag>(move |style, d, _, _| landing(style, over.contains(&d.shell), d.from, i, p))
@@ -207,9 +210,7 @@ fn strip_bar(
             .child("+")
             .tooltip(Tooltip::text(t("terminal.new_shell_right_click")))
             .on_click(move |_, w, cx| on_new(AreaAction::New(None), w, cx))
-            .on_mouse_down(MouseButton::Right, move |e: &MouseDownEvent, w, cx| {
-                on_shells(AreaAction::Menu(MenuKind::Shells, e.position), w, cx)
-            }),
+            .on_context_press(move |press, w, cx| on_shells(AreaAction::Menu(MenuKind::Shells, press.clone()), w, cx)),
     );
     let mut right = div().flex().flex_none().items_center().gap(px(2.0));
     if !terms.shell_tab() {
@@ -224,8 +225,8 @@ fn strip_bar(
                     .child(split_glyph(terms.placement().other(), p))
                     .tooltip(Tooltip::text(tip))
                     .on_click(move |_, w, cx| on_below(AreaAction::TogglePlacement, w, cx))
-                    .on_mouse_down(MouseButton::Right, move |e: &MouseDownEvent, w, cx| {
-                        on_place(AreaAction::Menu(MenuKind::Place, e.position), w, cx)
+                    .on_context_press(move |press, w, cx| {
+                        on_place(AreaAction::Menu(MenuKind::Place, press.clone()), w, cx)
                     }),
             )
             .child(

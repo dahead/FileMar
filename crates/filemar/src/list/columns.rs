@@ -7,7 +7,7 @@ use super::{FileList, ListEvent};
 use crate::list::view_states::ViewStates;
 use filemar_core::settings::ColumnId;
 use filemar_fs::path::Place;
-use filemar_ui_base::geom::V2;
+use filemar_ui_base::geom::{Rect, V2};
 use filemar_view::columns::{Needs, order};
 use filemar_view::rows::{self, Click, ColumnWidth, Header, HeaderUse, ListColumns, ListKind};
 use gpui::Context;
@@ -55,6 +55,11 @@ impl FileList {
         let Some(header) = self.header_shown(views) else { return false };
         let used = header.press(p, click);
         self.header_used(views, used, cx)
+    }
+
+    /// Where the column header is drawn (window coordinates).
+    pub(crate) fn header_rect(&self) -> Rect {
+        self.core.header_rect()
     }
 
     /// Right press on the header: the column menu.

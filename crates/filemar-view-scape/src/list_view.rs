@@ -10,7 +10,7 @@ use filemar_core::zoom::{ZoomChange, ZoomStep};
 use filemar_fs::listing::Row;
 use filemar_fs::path::Item;
 use filemar_fs::path::ItemPath;
-use filemar_ui_base::geom::V2;
+use filemar_ui_base::geom::{Rect, V2};
 use filemar_view::view_cmd::{ContextSlot, SharedCmd, ViewCmd, ViewCmdSpec};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_link::ViewMsg;
@@ -219,6 +219,11 @@ impl ViewQueries for Scape {
 
     fn filter_matches(&self, vcx: &ViewRead<'_>) -> Option<usize> {
         self.fx.beams.found(vcx)
+    }
+
+    /// The whole scene.
+    fn chosen_rects(&self, _: &ViewRead<'_>) -> Vec<Rect> {
+        vec![self.paint.area]
     }
 }
 

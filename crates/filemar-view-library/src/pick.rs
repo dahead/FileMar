@@ -238,6 +238,12 @@ impl Library {
         self.map.contains(at).then(|| at.to_point())
     }
 
+    /// Where the selected pieces in view are drawn.
+    pub(crate) fn chosen_pieces(&self, vcx: &ViewRead<'_>) -> Vec<Rect> {
+        let chosen = self.map.hits().iter().filter(|h| self.selected(vcx, h.spot));
+        chosen.map(|h| h.rect.intersect(self.map.area())).collect()
+    }
+
     /// Where the rename field of list item `item` goes: over its plate or below its volume.
     pub(crate) fn field_rect(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<Rect> {
         let hit = self.map.hits().iter().find(|h| self.item(vcx, h.spot) == Some(item))?;

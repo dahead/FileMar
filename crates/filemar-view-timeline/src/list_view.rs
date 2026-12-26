@@ -7,7 +7,7 @@ use filemar_fs::listing::ItemIx;
 use filemar_fs::listing::Row;
 use filemar_fs::path::ItemPath;
 use filemar_ui_base::axis::Orientation;
-use filemar_ui_base::geom::V2;
+use filemar_ui_base::geom::{Rect, V2};
 use filemar_view::view_cmd::{ViewCmd, ViewCmdSpec};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_link::ViewMsg;
@@ -124,6 +124,11 @@ impl ViewQueries for Timeline {
     /// The unit of the towers, once there are towers (the status line names it).
     fn hash_status(&self, vcx: &ViewRead<'_>, mut h: &mut dyn std::hash::Hasher) {
         std::hash::Hash::hash(&self.unit(vcx), &mut h);
+    }
+
+    /// The whole scene.
+    fn chosen_rects(&self, vcx: &ViewRead<'_>) -> Vec<Rect> {
+        vec![vcx.core.viewport().body()]
     }
 }
 

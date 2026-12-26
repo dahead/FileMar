@@ -21,6 +21,7 @@ use crate::tabs::paint;
 use crate::tabs::{Half, Tabs};
 use crate::terminal::area::PillDrag;
 use crate::widgets::Tooltip;
+use crate::widgets::context_press::{ContextPress, OnContextPress as _};
 use crate::window_list::{GroupCmd, OtherWindow, Windows};
 use filemar_ui_base::anim;
 use filemar_ui_base::color::RgbExt as _;
@@ -29,8 +30,8 @@ use filemar_ui_base::theme::look::{Part, State};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, App, Context, DragMoveEvent, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
-    ParentElement as _, Pixels, Point, SharedString, StatefulInteractiveElement as _, Styled as _, TextRun, Window,
-    div, point, prelude::FluentBuilder as _, px,
+    ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, TextRun, Window, div, point,
+    prelude::FluentBuilder as _, px,
 };
 use gpui_popup_menu::MenuEntry;
 
@@ -165,16 +166,13 @@ pub(super) fn render(
         .on_click(cx.listener(|root, _, window, cx| {
             root.with_part(workspace::at, window, cx, |w, wcx| w.tab_cmd(TabCmd::NewTab, wcx))
         }))
-        .on_mouse_down(
-            MouseButton::Right,
-            cx.listener(|root, e: &MouseDownEvent, window, cx| {
-                cx.stop_propagation();
-                let shells = super::menu_extras::new_shell_tab_entry(root.win_read(), &cx.entity(), cx);
-                root.with_part(workspace::at, window, cx, |w, wcx| {
-                    open_menu(w, e.position, wcx, |_, _, send, cx| crate::tabs::menu::new_tab_menu(send, shells, cx))
-                });
-            }),
-        )
+        .on_context_press(cx.listener(|root, press: &ContextPress, window, cx| {
+            cx.stop_propagation();
+            let shells = super::menu_extras::new_shell_tab_entry(root.win_read(), &cx.entity(), cx);
+            root.with_part(workspace::at, window, cx, |w, wcx| {
+                open_menu(w, press, wcx, |_, _, send, cx| crate::tabs::menu::new_tab_menu(send, shells, cx))
+            });
+        }))
         .child(glyphs::glyph(Glyph::Plus, 14.0, strip_ink));
     let list = paint::bar_button("tab_list", p)
         .absolute()
@@ -213,24 +211,24 @@ struct BarLook<'a> {
     p: &'static Palette,
 }
 
-/// Opens the tab bar's menu that `build` makes (from the tabs, the other windows and the tab commands' sender) at
-/// `at`.
+/// Opens the tab bar's menu that `build` makes (from the tabs, the other windows and the tab commands' sender) where
+/// `press` was.
 fn open_menu(
     w: &Workspace,
-    at: Point<Pixels>,
+    press: &ContextPress,
     wcx: &mut WinCx<'_, '_, OwnTabs>,
     build: impl FnOnce(&Tabs, &[OtherWindow], &Send, &App) -> Vec<MenuEntry>,
 ) {
     let others = Windows::others_with_peers(wcx.read.id(), wcx.cx);
     let send = super::workspace::tab_sender(wcx.cx);
     let entries = build(&w.tabs, &others, &send, wcx.cx);
-    wcx.request(WindowRequest::Menu(MenuRequest::Entries(entries, at, None)));
+    wcx.request(WindowRequest::Menu(MenuRequest::Context(entries, press.clone())));
 }
 
-/// Opens the context menu of tab `i` at `at`.
-fn open_tab_menu(w: &Workspace, i: usize, at: Point<Pixels>, wcx: &mut WinCx<'_, '_, OwnTabs>) {
+/// Opens the context menu of tab `i` where `press` was.
+fn open_tab_menu(w: &Workspace, i: usize, press: &ContextPress, wcx: &mut WinCx<'_, '_, OwnTabs>) {
     let shells = super::menu_extras::new_shell_tab_entry(wcx.read.over(&w.tabs), &wcx.cx.entity(), wcx.cx);
-    open_menu(w, at, wcx, |tabs, others, send, cx| crate::tabs::menu::tab_menu(tabs, i, others, send, shells, cx));
+    open_menu(w, press, wcx, |tabs, others, send, cx| crate::tabs::menu::tab_menu(tabs, i, others, send, shells, cx));
 }
 
 /// The handle of the split view whose left half is tab `left`: a click shows the pair (or, when it is shown,
@@ -289,18 +287,15 @@ fn pair_element(
                 w.tab_cmd(TabCmd::Activate(other), wcx);
             });
         }))
-        .on_mouse_down(
-            MouseButton::Right,
-            cx.listener(move |root, e: &MouseDownEvent, window, cx| {
-                cx.stop_propagation();
-                root.with_part(workspace::at, window, cx, |w, wcx| {
-                    let active = w.tabs.strip().active_tab().id();
-                    let id = if active == right_id { right_id } else { left_id };
-                    let Some(i) = w.tabs.strip().position_of(id) else { return };
-                    open_tab_menu(w, i, e.position, wcx);
-                });
-            }),
-        );
+        .on_context_press(cx.listener(move |root, press: &ContextPress, window, cx| {
+            cx.stop_propagation();
+            root.with_part(workspace::at, window, cx, |w, wcx| {
+                let active = w.tabs.strip().active_tab().id();
+                let id = if active == right_id { right_id } else { left_id };
+                let Some(i) = w.tabs.strip().position_of(id) else { return };
+                open_tab_menu(w, i, press, wcx);
+            });
+        }));
     super::tab_drag_out::system_drag(handle, cx).into_any_element()
 }
 
@@ -392,16 +387,13 @@ fn tab_element(
                 root.with_part(workspace::at, window, cx, |w, wcx| close_by_pointer(w, id, wcx))
             }),
         )
-        .on_mouse_down(
-            MouseButton::Right,
-            cx.listener(move |root, e: &MouseDownEvent, window, cx| {
-                cx.stop_propagation();
-                root.with_part(workspace::at, window, cx, |w, wcx| {
-                    let Some(i) = w.tabs.strip().position_of(id) else { return };
-                    open_tab_menu(w, i, e.position, wcx);
-                });
-            }),
-        )
+        .on_context_press(cx.listener(move |root, press: &ContextPress, window, cx| {
+            cx.stop_propagation();
+            root.with_part(workspace::at, window, cx, |w, wcx| {
+                let Some(i) = w.tabs.strip().position_of(id) else { return };
+                open_tab_menu(w, i, press, wcx);
+            });
+        }))
         .children(close);
     el = super::tab_drag_out::system_drag(el, cx);
     // The tooltip is the tab's full path; none over a drag or an open menu.
@@ -487,17 +479,14 @@ fn chip_element(
                 }
             });
         }))
-        .on_mouse_down(
-            MouseButton::Right,
-            cx.listener(move |root, e: &MouseDownEvent, window, cx| {
-                cx.stop_propagation();
-                root.with_part(workspace::at, window, cx, |w, wcx| {
-                    open_menu(w, e.position, wcx, |tabs, others, send, cx| {
-                        crate::tabs::menu::group_menu(tabs, &menu_id, others, send, cx)
-                    });
+        .on_context_press(cx.listener(move |root, press: &ContextPress, window, cx| {
+            cx.stop_propagation();
+            root.with_part(workspace::at, window, cx, |w, wcx| {
+                open_menu(w, press, wcx, |tabs, others, send, cx| {
+                    crate::tabs::menu::group_menu(tabs, &menu_id, others, send, cx)
                 });
-            }),
-        );
+            });
+        }));
     super::tab_drag_out::system_drag(chip, cx).into_any_element()
 }
 

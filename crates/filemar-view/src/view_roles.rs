@@ -260,6 +260,12 @@ pub trait ViewQueries {
         vcx.core.cursor_anchor()
     }
 
+    /// Where what an item command would act on is drawn, as far as it is in view (window coordinates): it stays clear
+    /// while a context menu veils the window. A view that shows a scene gives the whole scene.
+    fn chosen_rects(&self, vcx: &ViewRead<'_>) -> Vec<Rect> {
+        vcx.core.selected_rects()
+    }
+
     /// Window position of the view's top left corner in the last paint.
     fn origin(&self, vcx: &ViewRead<'_>) -> V2 {
         vcx.core.viewport().grid_origin(vcx.core.mode())

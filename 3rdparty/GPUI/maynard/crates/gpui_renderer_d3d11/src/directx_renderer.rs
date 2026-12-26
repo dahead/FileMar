@@ -71,6 +71,7 @@ use crate::directx_atlas::DirectXAtlas;
 use crate::directx_devices::{DirectXDevices, try_to_recover_from_device_lost};
 use crate::directx_renderer::shader_resources::{ShaderModule, ShaderStage, shader_bytes};
 use crate::space_renderer::SpaceRenderer;
+use crate::veil_renderer::{VeilRenderer, VeiledWindow};
 
 const RENDER_TARGET_FORMAT: DXGI_FORMAT = DXGI_FORMAT_B8G8R8A8_UNORM;
 /// maynard: a sheet starts out without anything on it, which is black where nothing is seen through.
@@ -115,6 +116,8 @@ pub struct D3D11Renderer {
     invalidate_devices: Arc<AtomicBool>,
     /// maynard: made when a frame first has a space, so windows without one pay nothing.
     space_renderer: Option<SpaceRenderer>,
+    /// maynard: made when a frame first has a veil.
+    veil_renderer: Option<VeilRenderer>,
     /// maynard: what the sheets of spaces are drawn into, one after the other.
     sheet_target: Option<SheetTarget>,
 
@@ -340,6 +343,7 @@ impl D3D11Renderer {
             font_rendering_params,
             invalidate_devices,
             space_renderer: None,
+            veil_renderer: None,
             sheet_target: None,
             width: 1,
             height: 1,
@@ -481,6 +485,7 @@ impl D3D11Renderer {
         }
 
         self.space_renderer.take();
+        self.veil_renderer.take();
         self.sheet_target.take();
         self.resources.take();
         self.direct_composition.take();
@@ -631,7 +636,12 @@ impl D3D11Renderer {
                     HSTRING::from(format!("opaque quads ({})", scene.quads.len())),
                 )
             });
-            self.draw_opaque_quads(scene.quads.len())?;
+            self.draw_opaque_quads(0..scene.quads_beneath_veil())?;
+        }
+        if scene.veil.is_none()
+            && let Some(veil_renderer) = &mut self.veil_renderer
+        {
+            veil_renderer.drop_pictures();
         }
 
         let mut quad_cursor: u32 = 0;
@@ -683,6 +693,7 @@ impl D3D11Renderer {
                     }
                     Ok(())
                 }
+                PrimitiveBatch::Veil => self.lay_veil(scene),
             }
             .with_context(|| {
                 format!(
@@ -805,7 +816,46 @@ impl D3D11Renderer {
         Ok(())
     }
 
-    fn draw_opaque_quads(&self, quad_count: usize) -> Result<()> {
+    /// maynard: lays the scene's veil over what was drawn so far, and starts on what lies over it.
+    fn lay_veil(&mut self, scene: &Scene) -> Result<()> {
+        let Some(veil) = &scene.veil else {
+            return Ok(());
+        };
+        let devices = self.devices.as_ref().context("devices missing")?;
+        let mut veil_renderer = match self.veil_renderer.take() {
+            Some(veil_renderer) => veil_renderer,
+            None => VeilRenderer::new(&devices.device)?,
+        };
+        let resources = self.resources.as_ref().context("resources missing")?;
+        let depths = resources
+            .depth_stencil_view
+            .as_ref()
+            .context("missing depth stencil view")?;
+        veil_renderer.lay(
+            &devices.device,
+            &devices.device_context,
+            veil,
+            VeiledWindow {
+                picture: resources
+                    .render_target
+                    .as_ref()
+                    .context("missing render target")?,
+                drawn: &resources.render_target_view,
+                depths: Some(depths),
+            },
+        )?;
+        self.veil_renderer = Some(veil_renderer);
+        // SAFETY: the view belongs to this context's device and is alive.
+        unsafe {
+            devices
+                .device_context
+                .ClearDepthStencilView(depths, D3D11_CLEAR_DEPTH.0, 0.0, 0)
+        };
+        self.set_viewport_depth_range(0.0, 1.0)?;
+        self.draw_opaque_quads(scene.quads_beneath_veil()..scene.quads.len())
+    }
+
+    fn draw_opaque_quads(&self, quads: Range<usize>) -> Result<()> {
         let devices = self.devices.as_ref().context("devices missing")?;
         self.pipelines.opaque_quad_pipeline.draw(
             &devices.device_context,
@@ -814,7 +864,7 @@ impl D3D11Renderer {
                 .batch_params_buffer
                 .as_ref()
                 .context("batch params buffer missing")?,
-            quad_count as u32,
+            quads.start as u32..quads.end as u32,
         )
     }
 
@@ -1375,16 +1425,16 @@ struct BatchParams {
     _padding: [u32; 3],
 }
 
-struct StructuredBuffer<T> {
+pub(crate) struct StructuredBuffer<T> {
     label: &'static str,
     buffer: ID3D11Buffer,
     capacity: usize,
-    view: Option<ID3D11ShaderResourceView>,
+    pub(crate) view: Option<ID3D11ShaderResourceView>,
     _marker: std::marker::PhantomData<T>,
 }
 
 impl<T> StructuredBuffer<T> {
-    fn new(device: &ID3D11Device, label: &'static str, capacity: usize) -> Result<Self> {
+    pub(crate) fn new(device: &ID3D11Device, label: &'static str, capacity: usize) -> Result<Self> {
         let buffer = create_buffer(device, std::mem::size_of::<T>(), capacity)?;
         let view = create_buffer_view(device, &buffer)?;
         Ok(StructuredBuffer {
@@ -1396,7 +1446,7 @@ impl<T> StructuredBuffer<T> {
         })
     }
 
-    fn write(
+    pub(crate) fn write(
         &mut self,
         device: &ID3D11Device,
         device_context: &ID3D11DeviceContext,
@@ -1574,22 +1624,22 @@ impl OpaqueQuadPipeline {
         })
     }
 
-    /// Draws every quad, last first. The vertex shader drops all but opaque
+    /// Draws `quads`, last first. The vertex shader drops all but opaque
     /// rectangles.
     fn draw(
         &self,
         device_context: &ID3D11DeviceContext,
         quad_pipeline: &PipelineState<Quad>,
         batch_params_buffer: &ID3D11Buffer,
-        quad_count: u32,
+        quads: Range<u32>,
     ) -> Result<()> {
-        if quad_count == 0 {
+        if quads.is_empty() {
             return Ok(());
         }
-        quad_pipeline.ensure_range(0, quad_count)?;
+        quad_pipeline.ensure_range(quads.start, quads.len() as u32)?;
         // Drawing front to back lets the depth test skip pixels that a later
         // quad already covers.
-        update_batch_start(device_context, batch_params_buffer, quad_count - 1)?;
+        update_batch_start(device_context, batch_params_buffer, quads.end - 1)?;
         set_pipeline_state(
             device_context,
             slice::from_ref(&quad_pipeline.instances.view),
@@ -1599,7 +1649,7 @@ impl OpaqueQuadPipeline {
             &self.blend_state,
             &self.depth_stencil_state,
         );
-        unsafe { device_context.DrawInstanced(4, quad_count, 0, 0) };
+        unsafe { device_context.DrawInstanced(4, quads.len() as u32, 0, 0) };
         Ok(())
     }
 }
@@ -1860,7 +1910,7 @@ pub(crate) fn create_blend_state(device: &ID3D11Device) -> Result<ID3D11BlendSta
 }
 
 #[inline]
-fn create_opaque_blend_state(device: &ID3D11Device) -> Result<ID3D11BlendState> {
+pub(crate) fn create_opaque_blend_state(device: &ID3D11Device) -> Result<ID3D11BlendState> {
     let mut desc = D3D11_BLEND_DESC::default();
     desc.RenderTarget[0].BlendEnable = false.into();
     desc.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;

@@ -298,6 +298,11 @@ impl ViewQueries for Plat {
         let text = format!("{}{TIP_SEPARATOR}{}", vcx.display_name(item), stage!(self).detail(vcx, item));
         Some(ViewTip { rect, id: TipId::new(crate::ID, u64::from(item.as_u32())), text: SharedString::from(text) })
     }
+
+    /// The whole scene.
+    fn chosen_rects(&self, vcx: &ViewRead<'_>) -> Vec<Rect> {
+        vec![vcx.core.viewport().body()]
+    }
 }
 
 impl ViewRename for Plat {

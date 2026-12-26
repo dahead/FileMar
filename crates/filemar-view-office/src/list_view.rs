@@ -9,7 +9,7 @@ use crate::prefs::PREFS;
 use filemar_core::settings::ModeId;
 use filemar_fs::listing::{ItemIx, Row};
 use filemar_fs::path::ItemPath;
-use filemar_ui_base::geom::V2;
+use filemar_ui_base::geom::{Rect, V2};
 use filemar_view::item_targets::{TargetSource, Targets};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_roles::{
@@ -87,6 +87,11 @@ impl ViewQueries for OfficeView {
 
     fn context_anchor(&self, vcx: &ViewRead<'_>) -> Option<Point<Pixels>> {
         Some(vcx.core.viewport().body().center().to_point())
+    }
+
+    /// The whole scene.
+    fn chosen_rects(&self, vcx: &ViewRead<'_>) -> Vec<Rect> {
+        vec![vcx.core.viewport().body()]
     }
 }
 

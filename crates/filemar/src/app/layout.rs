@@ -212,6 +212,7 @@ impl Render for Root {
             .children(self.with_part(file_ops::at, window, cx, |t, wcx| t.dialogs.render(front, wcx)))
             .child(self.panes.preview().quick_look_element())
             .children(self.bars.palette().overlay(window, cx))
+            .children(self.bars.menus().veil_overlay(p, cx))
             .children(self.bars.menus().popup_overlay(cx))
             .children(self.dialogs.overlay(front, cx))
             .children(super::tab_drag::ghost(&self.workspace.tabs, p, window, cx))

@@ -283,9 +283,10 @@ pub use profiler::{
 };
 pub use refineable::{Cascade, CascadeSlot, IsEmpty, Refineable};
 pub use scene::{
-    BorderStyle, ContentMask, DrawOrder, HitboxId, MonochromeSprite, NativeViewId, PaddedBool32,
-    PaintNativeView, PaintSurface, PaintedPath, PathPaint, PolychromeSprite, Primitive,
-    PrimitiveBatch, Quad, Scene, Shadow, SpriteAnimationId, SubpixelSprite, Underline, quad_depth,
+    BorderStyle, ClearArea, ContentMask, DrawOrder, HitboxId, MonochromeSprite, NativeViewId,
+    PaddedBool32, PaintNativeView, PaintSurface, PaintVeil, PaintedPath, PathPaint,
+    PolychromeSprite, Primitive, PrimitiveBatch, Quad, ScaledClearArea, Scene, Shadow,
+    SpriteAnimationId, SubpixelSprite, Underline, Veil, VeilClearing, VeilValues, quad_depth,
     quad_depth_scale,
 };
 pub use shared_uri::SharedUri;

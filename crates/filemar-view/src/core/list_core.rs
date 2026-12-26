@@ -20,7 +20,7 @@ use filemar_core::settings::SortOrder;
 use filemar_core::settings::ViewId;
 use filemar_fs::listing::{FolderPlacement, Listing, Selection, Visibility};
 use filemar_fs::path::{LocalPath, Place};
-use filemar_ui_base::geom::V2;
+use filemar_ui_base::geom::{self, Rect, V2};
 use filemar_ui_base::theme::Palette;
 use gpui::{EntityId, FocusHandle};
 use std::path::{Path, PathBuf};
@@ -195,6 +195,24 @@ impl ListCore {
     /// What the shown items are now.
     pub fn view_stamp(&self) -> ViewStamp {
         ViewStamp { index: self.content.index_stamp(), view: self.shown.version() }
+    }
+
+    /// Where the selected items in view are drawn in the list's grid (window coordinates).
+    pub fn selected_rects(&self) -> Vec<Rect> {
+        let view = self.shown.view();
+        let (layout, origin, body) = (self.viewport.layout(), self.viewport.origin(), self.viewport.body());
+        layout
+            .visible(self.viewport.seen(), view.len())
+            .filter(|row| view.get(row.as_usize()).is_some_and(|&item| self.sel.is_selected(item)))
+            .map(|row| layout.item_rect(row).translate(origin).intersect(body))
+            .filter(Rect::is_positive)
+            .collect()
+    }
+
+    /// Where the column header over the list's grid is drawn (window coordinates); empty without one.
+    pub fn header_rect(&self) -> Rect {
+        let body = self.viewport.body();
+        Rect::from_min_max(self.viewport.grid_origin(self.mode), geom::v2(body.right(), body.top()))
     }
 
     /// Below the start of the cursor item in the list's grid, if it is in view.

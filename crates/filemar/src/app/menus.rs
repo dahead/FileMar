@@ -6,12 +6,15 @@
 //! part asks the window for them with a request, and the window hands them to the part.
 
 use super::menu_bar::MenuBarState;
+use super::menu_veil::MenuVeil;
 use super::menus;
 use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
 use super::toolbar::ToolMenu;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
+use crate::widgets::context_press::ContextPress;
 use filemar_core::navigation::Visibility;
+use filemar_ui_base::theme::Palette;
 use gpui::{AnyElement, App, Entity, IntoElement as _, Pixels, Point, Subscription};
 use gpui_focus::{PreviousFocus, Restored};
 use gpui_popup::{Layer, Placement};
@@ -20,6 +23,8 @@ use gpui_popup_menu::{MenuEntry, MenuEvent, PopupMenu, SubmenuKey};
 pub(super) struct Menus {
     /// The open popup menu and where it is shown.
     popup: Option<(Entity<PopupMenu>, Point<Pixels>, Subscription)>,
+    /// What a context menu lays over the window.
+    veil: MenuVeil,
     bar: MenuBarState,
     /// The drop-downs of the command bar's buttons.
     tools: ToolMenu,
@@ -27,7 +32,7 @@ pub(super) struct Menus {
 
 impl Menus {
     pub(super) fn new(cx: &mut App) -> Self {
-        Menus { popup: None, bar: Default::default(), tools: ToolMenu::new(cx) }
+        Menus { popup: None, veil: MenuVeil::default(), bar: Default::default(), tools: ToolMenu::new(cx) }
     }
 
     /// Whether a popup menu is open.
@@ -50,6 +55,12 @@ impl Menus {
     /// The open popup menu at its place, drawn over the window; a child of the window's root.
     pub(super) fn popup_overlay(&self, cx: &App) -> Option<AnyElement> {
         self.popup.as_ref().map(|(menu, at, _)| PopupMenu::placed(menu, Placement::At(*at), cx).into_any_element())
+    }
+
+    /// The veil of a context menu over the window; a child of the window's root right before
+    /// [`Self::popup_overlay`], so that the menu lies over it.
+    pub(super) fn veil_overlay(&self, p: &'static Palette, cx: &App) -> Option<AnyElement> {
+        self.veil.overlay(p, cx)
     }
 
     pub(super) fn bar(&self) -> &MenuBarState {
@@ -83,9 +94,23 @@ impl Menus {
     /// Opens a popup menu at window position `at`; it closes itself when an entry is chosen or on a click outside.
     /// What cannot be chosen now is left out (`gpui_popup_menu::prune`), and a menu left with nothing does not open.
     pub(super) fn open(&mut self, entries: Vec<MenuEntry>, at: Point<Pixels>, wcx: &mut WinCx<'_, '_>) {
+        if self.show(entries, at, wcx) {
+            self.veil.lift(wcx.cx);
+        }
+    }
+
+    /// Opens a context menu like [`Self::open`]; the window recedes behind it and what it is about.
+    pub(super) fn open_context(&mut self, entries: Vec<MenuEntry>, press: ContextPress, wcx: &mut WinCx<'_, '_>) {
+        if self.show(entries, press.at, wcx) {
+            self.veil.lay(press.about, wcx.cx);
+        }
+    }
+
+    /// Opens a popup menu; returns whether it has an entry that can be chosen, so that it opened.
+    fn show(&mut self, entries: Vec<MenuEntry>, at: Point<Pixels>, wcx: &mut WinCx<'_, '_>) -> bool {
         let entries = gpui_popup_menu::prune(entries);
         if entries.is_empty() {
-            return;
+            return false;
         }
         let previous = PreviousFocus::remember(wcx.window, wcx.cx);
         let menu = PopupMenu::open(entries, Layer::WINDOW, wcx.window, wcx.cx);
@@ -98,6 +123,7 @@ impl Menus {
         });
         self.popup = Some((menu, at, sub));
         wcx.request(WindowRequest::Notify);
+        true
     }
 
     /// The popup closed and the keyboard went where `restored` says; the list takes it when nothing else could.
@@ -106,6 +132,7 @@ impl Menus {
             wcx.request(WindowRequest::FocusList);
         }
         self.popup = None;
+        self.veil.lift(wcx.cx);
         wcx.request(WindowRequest::Notify);
     }
 }

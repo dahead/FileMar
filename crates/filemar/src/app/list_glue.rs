@@ -21,6 +21,7 @@ use crate::dialogs::connect_server::ServerLogin;
 use crate::list::{ListEvent, ListPane};
 use crate::ops::JobSpec;
 use crate::tabs::TabId;
+use crate::widgets::context_press::{ContextPress, MenuSubject};
 use filemar_fs::transfer::{ConflictPolicy, Resolution};
 use filemar_view::view_cx::ViewEvent;
 use gpui::{AppContext as _, Context, Window};
@@ -48,7 +49,10 @@ impl Root {
                 let mut entries = ListPane::column_menu_entries(&pane, cx);
                 entries.push(gpui_popup_menu::MenuEntry::Separator);
                 entries.push(CommandStates::of(self, window, cx).entry(Cmd::SizeColumnsToFit, cx));
-                self.ask(WindowRequest::Menu(MenuRequest::Entries(entries, *at, None)), window, cx);
+                let header = pane.read(cx).shown(cx).header_rect();
+                let about = MenuSubject::drawn_in([header]);
+                let press = ContextPress { at: *at, about };
+                self.ask(WindowRequest::Menu(MenuRequest::Context(entries, press)), window, cx);
             }
             ListEvent::SearchInNewTab { scope, query } => {
                 let Some(folder) = self.workspace.tabs.strip().tabs().iter().find(|t| t.id() == tab_id) else { return };

@@ -44,6 +44,7 @@ mod menu_extras;
 mod menu_request;
 mod menu_row;
 mod menu_target;
+mod menu_veil;
 mod menus;
 mod nav_bar;
 mod nav_pane;

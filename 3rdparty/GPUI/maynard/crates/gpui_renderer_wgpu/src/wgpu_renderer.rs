@@ -1,5 +1,6 @@
 use crate::shaders::{ShaderModules, Variant};
 use crate::space_renderer::{MainPass, SpaceRenderer};
+use crate::veil_renderer::VeilRenderer;
 use crate::{CompositorGpuHint, DeviceErrorState, WgpuAtlas, WgpuContext};
 use anyhow::{Context as _, Result};
 use bytemuck::{Pod, Zeroable};
@@ -165,6 +166,13 @@ struct PathTileBinding {
     curve_base: u32,
 }
 
+/// How many of a frame's instances the batches so far have drawn.
+#[derive(Default)]
+struct DrawnInstances {
+    quads: u32,
+    path_tiles: usize,
+}
+
 /// Where one array of instance data was written this frame.
 struct InstanceAllocation {
     offset: u64,
@@ -239,6 +247,8 @@ struct WgpuRendererCore {
     depth_texture: Option<DepthTexture>,
     /// maynard: made when a frame first has a space, so windows without one pay nothing.
     space_renderer: Option<SpaceRenderer>,
+    /// maynard: made when a frame first has a veil.
+    veil_renderer: Option<VeilRenderer>,
     /// maynard: what the sheets of spaces are drawn into, one after the other.
     sheet_target: Option<SheetTarget>,
     /// Read by the headless renderer to create its render target.
@@ -1374,6 +1384,7 @@ impl WgpuRendererCore {
             adapter_info: context.adapter.get_info(),
             depth_texture: None,
             space_renderer: None,
+            veil_renderer: None,
             sheet_target: None,
             #[cfg(all(not(target_family = "wasm"), any(test, feature = "headless-renderer")))]
             target_format,
@@ -1399,6 +1410,7 @@ impl WgpuRendererCore {
             self.uses_texture_instance_data,
         );
         self.space_renderer = None;
+        self.veil_renderer = None;
         self.sheet_target = None;
     }
 
@@ -1500,153 +1512,79 @@ impl WgpuRendererCore {
                     label: Some("main_encoder"),
                 });
         self.draw_spaces(scene, size, &mut encoder);
-        let depth_view = &self
-            .depth_texture
-            .as_ref()
-            .context("depth texture missing")?
-            .view;
+        let quads_beneath = scene.quads_beneath_veil();
+        let mut batches = scene.batches();
+        let mut drawn = DrawnInstances::default();
+
+        // maynard: what lies beneath a veil is drawn apart, as the veil changes it.
+        let laid_veil = match &scene.veil {
+            Some(veil) => {
+                let mut veil_renderer = self.veil_renderer.take().unwrap_or_else(|| {
+                    let resources = self.resources();
+                    VeilRenderer::new(Arc::clone(&resources.device), resources.pipelines.main_pass)
+                });
+                let beneath = veil_renderer.picture_beneath(size);
+                {
+                    let mut pass = self.begin_pass(
+                        "beneath_veil_pass",
+                        &beneath,
+                        clear_color,
+                        None,
+                        &mut encoder,
+                    )?;
+                    self.draw_opaque_quads(scene, &instance_bindings, 0..quads_beneath, &mut pass);
+                    self.draw_batches(
+                        scene,
+                        &instance_bindings,
+                        &mut batches,
+                        &mut drawn,
+                        size,
+                        &mut pass,
+                    )?;
+                }
+                let laid_veil = veil_renderer.prepare(veil, &mut encoder);
+                self.veil_renderer = Some(veil_renderer);
+                laid_veil
+            }
+            None => {
+                if let Some(veil_renderer) = &mut self.veil_renderer {
+                    veil_renderer.drop_pictures();
+                }
+                None
+            }
+        };
 
         {
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("main_pass"),
-                timestamp_writes: queries
-                    .as_deref_mut()
-                    .and_then(|queries| queries.timestamp_writes()),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: frame_view,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(clear_color),
-                        store: wgpu::StoreOp::Store,
-                    },
-                    depth_slice: None,
-                })],
-                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: depth_view,
-                    depth_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(0.0),
-                        store: wgpu::StoreOp::Discard,
-                    }),
-                    stencil_ops: None,
-                }),
-                ..Default::default()
-            });
+            let timestamp_writes = queries
+                .as_deref_mut()
+                .and_then(|queries| queries.timestamp_writes());
+            let mut pass = self.begin_pass(
+                "main_pass",
+                frame_view,
+                clear_color,
+                timestamp_writes,
+                &mut encoder,
+            )?;
             if let Some(queries) = queries.as_deref_mut() {
                 queries.pass_began(&mut pass);
             }
-            pass.set_bind_group(0, &self.resources().globals_bind_group, &[]);
-
-            self.draw_instances(
-                &instance_bindings.quads,
-                &self.resources().pipelines.opaque_quads,
-                instance_range(0..scene.quads.len()),
-                &mut pass,
-            );
-
-            let viewport_width = size.width.0 as f32;
-            let viewport_height = size.height.0 as f32;
-            let mut quad_cursor: u32 = 0;
-            let mut path_tile_cursor = 0;
-            for batch in scene.batches() {
-                // Quad shaders assign each quad its own depth.
-                // In every other batch type, the depth is fixed to the position of the quad cursor.
-                let (minimum_depth, maximum_depth) = if matches!(&batch, PrimitiveBatch::Quads(_)) {
-                    (0.0, 1.0)
-                } else {
-                    let depth = quad_depth(quad_cursor, depth_scale);
-                    (depth, depth)
-                };
-                pass.set_viewport(
-                    0.0,
-                    0.0,
-                    viewport_width,
-                    viewport_height,
-                    minimum_depth,
-                    maximum_depth,
-                );
-
-                match batch {
-                    PrimitiveBatch::Quads(range) => {
-                        quad_cursor += range.len() as u32;
-                        self.draw_instances(
-                            &instance_bindings.quads,
-                            &self.resources().pipelines.quads,
-                            instance_range(range),
-                            &mut pass,
-                        )
-                    }
-                    PrimitiveBatch::Shadows(range) => self.draw_instances(
-                        &instance_bindings.shadows,
-                        &self.resources().pipelines.shadows,
-                        instance_range(range),
-                        &mut pass,
-                    ),
-                    PrimitiveBatch::Paths(range) => {
-                        let tiles_start = path_tile_cursor;
-                        path_tile_cursor += scene.paths[range]
-                            .iter()
-                            .map(PaintedPath::tile_count)
-                            .sum::<usize>();
-                        self.draw_instances(
-                            &instance_bindings.path_tiles.tiles,
-                            &self.resources().pipelines.path_tiles,
-                            instance_range(tiles_start..path_tile_cursor),
-                            &mut pass,
-                        )
-                    }
-                    PrimitiveBatch::Underlines(range) => self.draw_instances(
-                        &instance_bindings.underlines,
-                        &self.resources().pipelines.underlines,
-                        instance_range(range),
-                        &mut pass,
-                    ),
-                    PrimitiveBatch::MonochromeSprites { texture_id, range } => {
-                        self.draw_sprites(
-                            &instance_bindings.monochrome_sprites,
-                            texture_id,
-                            &self.resources().pipelines.mono_sprites,
-                            instance_range(range),
-                            &mut pass,
-                        )?;
-                    }
-                    PrimitiveBatch::SubpixelSprites { texture_id, range } => {
-                        let resources = self.resources();
-                        self.draw_sprites(
-                            &instance_bindings.subpixel_sprites,
-                            texture_id,
-                            resources
-                                .pipelines
-                                .subpixel_sprites
-                                .as_ref()
-                                .unwrap_or(&resources.pipelines.mono_sprites),
-                            instance_range(range),
-                            &mut pass,
-                        )?;
-                    }
-                    PrimitiveBatch::PolychromeSprites { texture_id, range } => {
-                        self.draw_sprites(
-                            &instance_bindings.polychrome_sprites,
-                            texture_id,
-                            &self.resources().pipelines.poly_sprites,
-                            instance_range(range),
-                            &mut pass,
-                        )?;
-                    }
-                    // Surfaces are macOS-only for video playback and are not
-                    // implemented by the WGPU renderer.
-                    PrimitiveBatch::Surfaces(_surfaces) => {}
-                    // Native views are only composited by the Metal renderer.
-                    PrimitiveBatch::NativeViews(_) => {}
-                    PrimitiveBatch::Spaces(range) => {
-                        if let Some(space_renderer) = &self.space_renderer {
-                            for index in range {
-                                space_renderer.lay_into_window(index, &mut pass);
-                            }
-                            pass.set_bind_group(0, &self.resources().globals_bind_group, &[]);
-                        }
-                    }
+            let quads = match (&self.veil_renderer, &laid_veil) {
+                (Some(veil_renderer), Some(laid_veil)) => {
+                    veil_renderer.lay_into_window(laid_veil, &mut pass);
+                    pass.set_bind_group(0, &self.resources().globals_bind_group, &[]);
+                    quads_beneath..scene.quads.len()
                 }
-            }
+                _ => 0..scene.quads.len(),
+            };
+            self.draw_opaque_quads(scene, &instance_bindings, quads, &mut pass);
+            self.draw_batches(
+                scene,
+                &instance_bindings,
+                &mut batches,
+                &mut drawn,
+                size,
+                &mut pass,
+            )?;
             if let Some(queries) = queries {
                 queries.pass_ending(&mut pass);
             }
@@ -1655,6 +1593,180 @@ impl WgpuRendererCore {
         self.resources()
             .queue
             .submit(std::iter::once(encoder.finish()));
+        Ok(())
+    }
+
+    /// Begins a pass that draws elements into `view` with depths of its own.
+    fn begin_pass<'encoder>(
+        &self,
+        label: &str,
+        view: &wgpu::TextureView,
+        clear_color: wgpu::Color,
+        timestamp_writes: Option<wgpu::RenderPassTimestampWrites<'_>>,
+        encoder: &'encoder mut wgpu::CommandEncoder,
+    ) -> Result<wgpu::RenderPass<'encoder>> {
+        let depth_view = &self
+            .depth_texture
+            .as_ref()
+            .context("depth texture missing")?
+            .view;
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some(label),
+            timestamp_writes,
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(clear_color),
+                    store: wgpu::StoreOp::Store,
+                },
+                depth_slice: None,
+            })],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: depth_view,
+                depth_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(0.0),
+                    store: wgpu::StoreOp::Discard,
+                }),
+                stencil_ops: None,
+            }),
+            ..Default::default()
+        });
+        pass.set_bind_group(0, &self.resources().globals_bind_group, &[]);
+        Ok(pass)
+    }
+
+    /// Draws the opaque ones among the scene's `quads`, last first, as the shader counts them.
+    fn draw_opaque_quads(
+        &self,
+        scene: &Scene,
+        instance_bindings: &InstanceBindings,
+        quads: Range<usize>,
+        pass: &mut wgpu::RenderPass<'_>,
+    ) {
+        let count = scene.quads.len();
+        self.draw_instances(
+            &instance_bindings.quads,
+            &self.resources().pipelines.opaque_quads,
+            instance_range(count - quads.end..count - quads.start),
+            pass,
+        );
+    }
+
+    /// Draws `batches` up to the scene's veil or their end.
+    fn draw_batches(
+        &self,
+        scene: &Scene,
+        instance_bindings: &InstanceBindings,
+        batches: &mut dyn Iterator<Item = PrimitiveBatch>,
+        drawn: &mut DrawnInstances,
+        size: Size<DevicePixels>,
+        pass: &mut wgpu::RenderPass<'_>,
+    ) -> Result<()> {
+        let depth_scale = quad_depth_scale(scene.quads.len());
+        let viewport_width = size.width.0 as f32;
+        let viewport_height = size.height.0 as f32;
+        for batch in batches {
+            // Quad shaders assign each quad its own depth.
+            // In every other batch type, the depth is fixed to the position of the quad cursor.
+            let (minimum_depth, maximum_depth) = if matches!(&batch, PrimitiveBatch::Quads(_)) {
+                (0.0, 1.0)
+            } else {
+                let depth = quad_depth(drawn.quads, depth_scale);
+                (depth, depth)
+            };
+            pass.set_viewport(
+                0.0,
+                0.0,
+                viewport_width,
+                viewport_height,
+                minimum_depth,
+                maximum_depth,
+            );
+
+            match batch {
+                PrimitiveBatch::Quads(range) => {
+                    drawn.quads += range.len() as u32;
+                    self.draw_instances(
+                        &instance_bindings.quads,
+                        &self.resources().pipelines.quads,
+                        instance_range(range),
+                        pass,
+                    )
+                }
+                PrimitiveBatch::Shadows(range) => self.draw_instances(
+                    &instance_bindings.shadows,
+                    &self.resources().pipelines.shadows,
+                    instance_range(range),
+                    pass,
+                ),
+                PrimitiveBatch::Paths(range) => {
+                    let tiles_start = drawn.path_tiles;
+                    drawn.path_tiles += scene.paths[range]
+                        .iter()
+                        .map(PaintedPath::tile_count)
+                        .sum::<usize>();
+                    self.draw_instances(
+                        &instance_bindings.path_tiles.tiles,
+                        &self.resources().pipelines.path_tiles,
+                        instance_range(tiles_start..drawn.path_tiles),
+                        pass,
+                    )
+                }
+                PrimitiveBatch::Underlines(range) => self.draw_instances(
+                    &instance_bindings.underlines,
+                    &self.resources().pipelines.underlines,
+                    instance_range(range),
+                    pass,
+                ),
+                PrimitiveBatch::MonochromeSprites { texture_id, range } => {
+                    self.draw_sprites(
+                        &instance_bindings.monochrome_sprites,
+                        texture_id,
+                        &self.resources().pipelines.mono_sprites,
+                        instance_range(range),
+                        pass,
+                    )?;
+                }
+                PrimitiveBatch::SubpixelSprites { texture_id, range } => {
+                    let resources = self.resources();
+                    self.draw_sprites(
+                        &instance_bindings.subpixel_sprites,
+                        texture_id,
+                        resources
+                            .pipelines
+                            .subpixel_sprites
+                            .as_ref()
+                            .unwrap_or(&resources.pipelines.mono_sprites),
+                        instance_range(range),
+                        pass,
+                    )?;
+                }
+                PrimitiveBatch::PolychromeSprites { texture_id, range } => {
+                    self.draw_sprites(
+                        &instance_bindings.polychrome_sprites,
+                        texture_id,
+                        &self.resources().pipelines.poly_sprites,
+                        instance_range(range),
+                        pass,
+                    )?;
+                }
+                // Surfaces are macOS-only for video playback and are not
+                // implemented by the WGPU renderer.
+                PrimitiveBatch::Surfaces(_surfaces) => {}
+                // Native views are only composited by the Metal renderer.
+                PrimitiveBatch::NativeViews(_) => {}
+                PrimitiveBatch::Spaces(range) => {
+                    if let Some(space_renderer) = &self.space_renderer {
+                        for index in range {
+                            space_renderer.lay_into_window(index, pass);
+                        }
+                        pass.set_bind_group(0, &self.resources().globals_bind_group, &[]);
+                    }
+                }
+                PrimitiveBatch::Veil => return Ok(()),
+            }
+        }
         Ok(())
     }
 
@@ -3159,6 +3271,67 @@ mod tests {
         Ok(())
     }
 
+    /// A white window whose right half is black, under a veil with a clear area on the edge between them, and an
+    /// opaque green quad over the veil.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_veil_softens_only_what_lies_beneath_it() -> anyhow::Result<()> {
+        use gpui::{
+            Bounds, ContentMask, Corners, PaintVeil, Quad, ScaledClearArea, ScaledPixels, point,
+            size,
+        };
+        let area = |x: f32, y: f32, width: f32, height: f32| Bounds {
+            origin: point(ScaledPixels(x), ScaledPixels(y)),
+            size: size(ScaledPixels(width), ScaledPixels(height)),
+        };
+        let content_mask = ContentMask {
+            bounds: area(0., 0., 64., 64.),
+        };
+        let quad = |bounds, color: gpui::Hsla| Quad {
+            bounds,
+            content_mask,
+            background: color.into(),
+            ..Default::default()
+        };
+        let mut renderer = WgpuHeadlessRenderer::new()?;
+        let mut draw = |opacity| {
+            let mut scene = Scene::default();
+            scene.insert_primitive(quad(area(0., 0., 64., 64.), gpui::white()));
+            scene.insert_primitive(quad(area(32., 0., 32., 64.), gpui::black()));
+            scene.insert_primitive(PaintVeil {
+                order: 0,
+                bounds: area(0., 0., 64., 64.),
+                content_mask,
+                blur: ScaledPixels(2.),
+                tint: gpui::transparent_black(),
+                opacity,
+                clear: std::rc::Rc::new([ScaledClearArea {
+                    bounds: area(16., 0., 32., 16.),
+                    corner_radii: Corners::default(),
+                }]),
+            });
+            scene.insert_primitive(quad(area(0., 48., 28., 16.), gpui::green()));
+            scene.finish();
+            renderer.render_scene_to_image(&scene, device_size(64, 64))
+        };
+        let red = |image: &gpui::BgraImage, x: usize, y: usize| image.pixels()[y * 64 + x][2];
+
+        let veiled = draw(1.)?;
+        // Clear: the edge is as sharp as it was painted.
+        assert_eq!((red(&veiled, 31, 8), red(&veiled, 32, 8)), (255, 0));
+        // Smeared: the edge is gray, what is far from it is unchanged.
+        let (left, right) = (red(&veiled, 31, 32), red(&veiled, 32, 32));
+        assert!((130..200).contains(&left), "{left}");
+        assert!((55..125).contains(&right), "{right}");
+        assert_eq!((red(&veiled, 4, 32), red(&veiled, 60, 32)), (255, 0));
+        // What lies over the veil is not smeared, neither within nor into its surroundings.
+        assert_eq!((red(&veiled, 4, 47), red(&veiled, 4, 48)), (255, 0));
+
+        let half = draw(0.5)?;
+        assert!(red(&half, 31, 32) > left && red(&half, 32, 32) < right);
+        Ok(())
+    }
+
     #[test]
     fn webgl_shader_is_valid_wgsl_without_storage_buffers() {
         assert!(!WEBGL_SHADERS.contains("var<storage"));
@@ -3195,6 +3368,14 @@ mod tests {
         );
         validate_wgsl(
             include_str!("space_picture.wgsl"),
+            naga::valid::Capabilities::empty(),
+        );
+    }
+
+    #[test]
+    fn veil_shaders_are_valid() {
+        validate_wgsl(
+            include_str!("veil.wgsl"),
             naga::valid::Capabilities::empty(),
         );
     }

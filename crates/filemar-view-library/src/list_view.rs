@@ -3,7 +3,7 @@
 use super::Library;
 use filemar_fs::listing::Row;
 use filemar_fs::path::ItemPath;
-use filemar_ui_base::geom::V2;
+use filemar_ui_base::geom::{Rect, V2};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_link::ViewMsg;
 use filemar_view::view_parts;
@@ -76,6 +76,10 @@ impl ViewQueries for Library {
 
     fn context_anchor(&self, vcx: &ViewRead<'_>) -> Option<Point<Pixels>> {
         self.menu_anchor(vcx)
+    }
+
+    fn chosen_rects(&self, vcx: &ViewRead<'_>) -> Vec<Rect> {
+        self.chosen_pieces(vcx)
     }
 
     fn origin(&self, vcx: &ViewRead<'_>) -> V2 {

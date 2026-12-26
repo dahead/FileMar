@@ -26,7 +26,8 @@ const FRAGMENT: ShaderStage = ("fragment", "ps");
 const SHADER_FILE: &str = "shaders.hlsl";
 const SPACE_FILE: &str = "space.hlsl";
 const SPACE_PICTURE_FILE: &str = "space_picture.hlsl";
-const SHADER_FILES: [&str; 3] = [SHADER_FILE, SPACE_FILE, SPACE_PICTURE_FILE];
+const VEIL_FILE: &str = "veil.hlsl";
+const SHADER_FILES: [&str; 4] = [SHADER_FILE, SPACE_FILE, SPACE_PICTURE_FILE, VEIL_FILE];
 
 // maynard: the shaders for three-dimensional spaces, of which many have only one stage.
 const SPACE_SHADERS: [(&str, &str, &[ShaderStage]); 8] = [
@@ -40,12 +41,20 @@ const SPACE_SHADERS: [(&str, &str, &[ShaderStage]); 8] = [
     (SPACE_PICTURE_FILE, "space_in_window", &SHADER_STAGES),
 ];
 
+// maynard: the shaders for veils.
+const VEIL_SHADERS: [(&str, &str, &[ShaderStage]); 3] = [
+    (VEIL_FILE, "veil_smear", &[FRAGMENT]),
+    (VEIL_FILE, "veil", &SHADER_STAGES),
+    (VEIL_FILE, "veil_clearing", &SHADER_STAGES),
+];
+
 /// Every shader to compile, as its file, its module and its stage.
 fn shaders() -> impl Iterator<Item = (&'static str, &'static str, ShaderStage)> {
     SHADER_MODULES
         .iter()
         .map(|module| (SHADER_FILE, *module, SHADER_STAGES.as_slice()))
         .chain(SPACE_SHADERS)
+        .chain(VEIL_SHADERS)
         .flat_map(|(file, module, stages)| stages.iter().map(move |stage| (file, module, *stage)))
 }
 

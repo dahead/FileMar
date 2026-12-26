@@ -7,6 +7,7 @@ mod directx_renderer;
 #[cfg(any(test, feature = "headless-renderer"))]
 mod headless;
 mod space_renderer;
+mod veil_renderer;
 
 use std::sync::{
     Arc,

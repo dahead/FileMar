@@ -16,6 +16,7 @@ use crate::archive::require_local;
 use crate::commands::Cmd;
 use crate::dialogs::DialogEvent;
 use crate::prefs::Page;
+use crate::widgets::context_press::ContextPress;
 use crate::widgets::dialog_size::DialogSize;
 use filemar_core::copy_path::PathStyle;
 use filemar_core::custom_commands::CustomCommand;
@@ -114,7 +115,8 @@ impl ItemActions {
                 let fallback = gpui::point(gpui::px(32.0), gpui::px(120.0));
                 let pane = wcx.read.active_pane();
                 let at = pane.and_then(|p| p.read(wcx.cx).shown(wcx.cx).context_anchor()).unwrap_or(fallback);
-                wcx.request(WindowRequest::Menu(MenuRequest::Entries(entries, at, None)));
+                let about = super::context_menu::list_subject(wcx.read, wcx.cx);
+                wcx.request(WindowRequest::Menu(MenuRequest::Context(entries, ContextPress { at, about })));
             }
             return;
         };

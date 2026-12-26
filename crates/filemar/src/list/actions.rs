@@ -9,6 +9,7 @@ use filemar_fs::new_item::{NewEntry, NewItem, NotCreated};
 use filemar_fs::path::{FileName, Item, ItemLocation, LocalPath, PathKey, Place};
 use filemar_fs::rename::RenameSource;
 use filemar_i18n::{Choice, tr_mark};
+use filemar_ui_base::geom::Rect;
 use filemar_ui_base::notice::Notice;
 use filemar_view::view_cx::ViewEvent;
 use gpui::Context;
@@ -154,6 +155,11 @@ impl FileList {
     /// item, if it is in view.
     pub(in crate::list) fn context_anchor(&self, views: &ViewStates) -> Option<gpui::Point<gpui::Pixels>> {
         self.read_view(views, |v, vcx| v.context_anchor(vcx))
+    }
+
+    /// Where the chosen items in view are drawn (window coordinates).
+    pub(in crate::list) fn chosen_rects(&self, views: &ViewStates) -> Vec<Rect> {
+        self.read_view(views, |v, vcx| v.chosen_rects(vcx))
     }
 
     /// The focused item for previews: the cursor if it is selected, else the first selected item.

@@ -50,7 +50,7 @@ impl DayRows {
     }
 
     /// The scrolling part of the list, below its head and the divider.
-    fn body(&self) -> Rect {
+    pub(super) fn body(&self) -> Rect {
         let list = self.area;
         Rect::from_min_max(v2(list.left(), list.top() + ts::LIST_HEAD + 1.0), list.max)
     }

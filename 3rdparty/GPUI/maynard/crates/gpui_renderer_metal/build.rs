@@ -231,7 +231,7 @@ fn write_placeholder_shaders(out_dir: &Path) {
 /// maynard: puts the shaders for spaces behind the window's, so that all are one source, however
 /// it is compiled.
 fn join_shaders(crate_dir: &Path, out_dir: &Path) -> PathBuf {
-    let joined: String = ["shaders.metal", "space.metal"]
+    let joined: String = ["shaders.metal", "space.metal", "veil.metal"]
         .map(|name| {
             let path = crate_dir.join("src").join(name);
             fs::read_to_string(&path)
@@ -285,6 +285,8 @@ fn generate_shader_bindings(crate_dir: &Path, out_dir: &Path) -> PathBuf {
         "SpaceInputIndex".into(),
         "SpaceTextureIndex".into(),
         "SpacePlacement".into(),
+        "VeilInputIndex".into(),
+        "VeilTextureIndex".into(),
     ]);
     config.no_includes = true;
     config.enumeration.prefix_with_name = true;
@@ -305,6 +307,7 @@ fn generate_shader_bindings(crate_dir: &Path, out_dir: &Path) -> PathBuf {
     let local_src_paths = [
         crate_dir.join("src/metal_renderer.rs"),
         crate_dir.join("src/space_renderer.rs"),
+        crate_dir.join("src/veil_renderer.rs"),
     ];
 
     for src_path in gpui_src_paths.iter().chain(local_src_paths.iter()) {

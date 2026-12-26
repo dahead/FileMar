@@ -25,6 +25,7 @@ use crate::app_state::settings_store::SettingsStore;
 use crate::command_menu::{self as fold, MenuSlot};
 use crate::commands::{COMMANDS, Cmd, Command, Submenu};
 use crate::sidebar::Row;
+use crate::widgets::context_press::MenuSubject;
 use crate::widgets::glyph_icon;
 use filemar_core::settings::ContextMenuStyle;
 use filemar_i18n::{t, tr_mark};
@@ -296,6 +297,12 @@ pub(super) fn row_item_menu(
     let mut menu = MenuBuilder { style, target, cx, entries: Vec::new(), last_group: None };
     menu.item_menu(open_with);
     menu.entries
+}
+
+/// What the active list's context menu is about: its chosen items in view.
+pub(super) fn list_subject(read: WinRead<'_>, cx: &App) -> MenuSubject {
+    let chosen = read.active_pane().map(|p| p.read(cx).shown(cx).chosen_rects()).unwrap_or_default();
+    MenuSubject::drawn_in(chosen)
 }
 
 /// The context menu key (the Menu key or Shift+F10) opens the list's context menu under the cursor row (near the top

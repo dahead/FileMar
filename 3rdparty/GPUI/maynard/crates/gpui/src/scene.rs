@@ -3,11 +3,13 @@
 
 mod bounds_tree;
 mod displacement;
+mod veil;
 
 use bounds_tree::BoundsTree;
 pub(crate) use displacement::{Displacement, KeptOperations};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+pub use veil::{ClearArea, PaintVeil, ScaledClearArea, Veil, VeilClearing, VeilValues};
 
 use crate::{
     AtlasTextureId, AtlasTile, Background, Bounds, Corners, Edges, Hsla, Path, PathCurve, PathTile,
@@ -76,9 +78,10 @@ struct Layer {
     bounds: Bounds<ScaledPixels>,
     max_kind: PrimitiveKind,
     max_shared_kind: PrimitiveKind,
-    /// Whether a native view was painted in the layer, which then can't be
-    /// drawn as one: what was painted after the view has to cover it.
-    has_native_view: bool,
+    /// Whether a native view (maynard: or a veil) was painted in the layer,
+    /// which then can't be drawn as one: what was painted after it has to
+    /// cover it.
+    splits: bool,
 }
 
 #[derive(Default)]
@@ -99,6 +102,8 @@ pub struct Scene {
     pub native_views: Vec<PaintNativeView>,
     // maynard: three-dimensional spaces.
     pub spaces: Vec<PaintSpace>,
+    // maynard: what softens the picture beneath popups.
+    pub veil: Option<PaintVeil>,
     animations: Vec<SpriteAnimation>,
     // maynard: moves what is inserted.
     displacement: Option<Displacement>,
@@ -121,6 +126,7 @@ impl Scene {
         self.surfaces.clear();
         self.native_views.clear();
         self.spaces.clear();
+        self.veil = None;
         self.animations.clear();
         self.displacement = None;
     }
@@ -186,10 +192,13 @@ impl Scene {
     }
 
     /// maynard: whether this finished scene is painted just like `other`, so that a picture of one
-    /// is a picture of the other. Scenes with surfaces, native views or spaces never are.
+    /// is a picture of the other. Scenes with surfaces, native views, spaces or a veil never are.
     pub fn is_painted_like(&self, other: &Self) -> bool {
         let is_plain = |scene: &Self| {
-            scene.surfaces.is_empty() && scene.native_views.is_empty() && scene.spaces.is_empty()
+            scene.surfaces.is_empty()
+                && scene.native_views.is_empty()
+                && scene.spaces.is_empty()
+                && scene.veil.is_none()
         };
         is_plain(self)
             && is_plain(other)
@@ -214,7 +223,7 @@ impl Scene {
             bounds: Bounds::default(),
             max_kind: PrimitiveKind::Shadow,
             max_shared_kind: PrimitiveKind::NativeView,
-            has_native_view: false,
+            splits: false,
         });
         self.paint_operations.push(PaintOperation::StartLayer(None));
     }
@@ -224,7 +233,7 @@ impl Scene {
         // A layer whose primitives fill everything after its start has no
         // nested layers, so replaying it can insert them all with these bounds.
         if let Some(layer) = layer
-            && !layer.has_native_view
+            && !layer.splits
             && layer.primitives.as_slice() == [layer.start + 1..self.paint_operations.len()]
         {
             self.paint_operations[layer.start] = PaintOperation::StartLayer(Some(LayerBounds {
@@ -247,8 +256,8 @@ impl Scene {
         if layer.primitives.is_empty() {
             return;
         }
-        if layer.has_native_view {
-            self.insert_layer_around_native_views(layer, paint_operations);
+        if layer.splits {
+            self.insert_layer_in_parts(layer, paint_operations);
             return;
         }
         let order =
@@ -263,23 +272,20 @@ impl Scene {
         }
     }
 
-    /// Inserts a layer that a native view was painted in.
+    /// Inserts a layer that a native view (maynard: or a veil, which likewise
+    /// changes what is drawn before it) was painted in.
     ///
     /// A layer's primitives share one place in the drawing order, where they
     /// are drawn by kind and not in the order they were painted. A native
     /// view erases what is drawn before it, so the layer is inserted in parts:
     /// what was painted before each view, the view, and what was painted after.
-    fn insert_layer_around_native_views(
-        &mut self,
-        layer: Layer,
-        paint_operations: &[PaintOperation],
-    ) {
+    fn insert_layer_in_parts(&mut self, layer: Layer, paint_operations: &[PaintOperation]) {
         let mut part = Vec::new();
         for index in layer.primitives.into_iter().flatten() {
             let PaintOperation::Primitive(primitive) = &paint_operations[index] else {
                 continue;
             };
-            if primitive.kind() == PrimitiveKind::NativeView {
+            if primitive.kind().splits_layer() {
                 self.insert_layer_part(&part);
                 part.clear();
                 self.insert_layer_part(&[primitive]);
@@ -331,7 +337,7 @@ impl Scene {
             layer.bounds = layer.bounds.join(&clipped_bounds);
             layer.max_kind = layer.max_kind.max(kind);
             layer.max_shared_kind = layer.max_shared_kind.min(kind.max_shared_kind());
-            layer.has_native_view |= kind == PrimitiveKind::NativeView;
+            layer.splits |= kind.splits_layer();
             let index = self.paint_operations.len();
             match layer.primitives.last_mut() {
                 Some(range) if range.end == index => range.end += 1,
@@ -384,6 +390,12 @@ impl Scene {
                 order,
                 ..space.clone()
             }),
+            Primitive::Veil(veil) => {
+                self.veil = Some(PaintVeil {
+                    order,
+                    ..veil.clone()
+                })
+            }
         }
     }
 
@@ -560,6 +572,7 @@ impl Scene {
             native_views_iter: self.native_views.iter().peekable(),
             spaces_start: 0,
             spaces_iter: self.spaces.iter().peekable(),
+            veil: self.veil.as_ref(),
         }
     }
 }
@@ -635,9 +648,17 @@ enum PrimitiveKind {
     Surface,
     NativeView,
     Space,
+    // Last, so that it is drawn over everything that shares its place in the order.
+    Veil,
 }
 
 impl PrimitiveKind {
+    /// maynard: whether it changes what is drawn before it, so that a layer it is in is drawn in
+    /// parts, before and after it.
+    fn splits_layer(self) -> bool {
+        matches!(self, Self::NativeView | Self::Veil)
+    }
+
     /// We guarantee that overlapping primitives are drawn in paint order.
     /// But, to improve GPU draw batching, the renderer sorts primitives that
     /// share a draw order by kind, then by atlas texture, and only then in
@@ -655,7 +676,8 @@ impl PrimitiveKind {
             | Self::Underline
             | Self::Surface
             | Self::NativeView
-            | Self::Space) => kind,
+            | Self::Space
+            | Self::Veil) => kind,
         }
     }
 }
@@ -688,6 +710,7 @@ pub enum Primitive {
     Surface(PaintSurface),
     NativeView(PaintNativeView),
     Space(PaintSpace),
+    Veil(PaintVeil),
 }
 
 #[expect(missing_docs)]
@@ -704,6 +727,7 @@ impl Primitive {
             Primitive::Surface(_) => PrimitiveKind::Surface,
             Primitive::NativeView(_) => PrimitiveKind::NativeView,
             Primitive::Space(_) => PrimitiveKind::Space,
+            Primitive::Veil(_) => PrimitiveKind::Veil,
         }
     }
 
@@ -719,6 +743,7 @@ impl Primitive {
             Primitive::Surface(surface) => &surface.bounds,
             Primitive::NativeView(native_view) => &native_view.bounds,
             Primitive::Space(space) => &space.bounds,
+            Primitive::Veil(veil) => &veil.bounds,
         }
     }
 
@@ -733,7 +758,8 @@ impl Primitive {
             | Primitive::PolychromeSprite(_)
             | Primitive::Surface(_)
             | Primitive::NativeView(_)
-            | Primitive::Space(_) => TransformationMatrix::unit(),
+            | Primitive::Space(_)
+            | Primitive::Veil(_) => TransformationMatrix::unit(),
         }
     }
 
@@ -755,6 +781,7 @@ impl Primitive {
             Primitive::Surface(surface) => &surface.content_mask,
             Primitive::NativeView(native_view) => &native_view.content_mask,
             Primitive::Space(space) => &space.content_mask,
+            Primitive::Veil(veil) => &veil.content_mask,
         }
     }
 }
@@ -787,6 +814,7 @@ struct BatchIterator<'a> {
     native_views_iter: Peekable<slice::Iter<'a, PaintNativeView>>,
     spaces_start: usize,
     spaces_iter: Peekable<slice::Iter<'a, PaintSpace>>,
+    veil: Option<&'a PaintVeil>,
 }
 
 impl<'a> Iterator for BatchIterator<'a> {
@@ -833,6 +861,7 @@ impl<'a> Iterator for BatchIterator<'a> {
                 self.spaces_iter.peek().map(|space| space.order),
                 PrimitiveKind::Space,
             ),
+            (self.veil.map(|veil| veil.order), PrimitiveKind::Veil),
         ];
         orders_and_kinds.sort_by_key(|(order, kind)| (order.unwrap_or(u32::MAX), *kind));
 
@@ -1008,6 +1037,10 @@ impl<'a> Iterator for BatchIterator<'a> {
                 self.spaces_start = spaces_end;
                 Some(PrimitiveBatch::Spaces(spaces_start..spaces_end))
             }
+            PrimitiveKind::Veil => {
+                self.veil = None;
+                Some(PrimitiveBatch::Veil)
+            }
         }
     }
 }
@@ -1042,6 +1075,8 @@ pub enum PrimitiveBatch {
     Surfaces(Range<usize>),
     NativeViews(Range<usize>),
     Spaces(Range<usize>),
+    /// The scene's veil, which changes what all batches before it have drawn.
+    Veil,
 }
 
 impl PrimitiveBatch {
@@ -1076,6 +1111,7 @@ impl PrimitiveBatch {
             Self::Surfaces(range) => format!("surfaces ({})", range.len()),
             Self::NativeViews(range) => format!("native views ({})", range.len()),
             Self::Spaces(range) => format!("spaces ({})", range.len()),
+            Self::Veil => "veil".to_owned(),
         }
     }
 }

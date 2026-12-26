@@ -1,4 +1,4 @@
-use crate::{metal_atlas::MetalAtlas, space_renderer::SpaceRenderer};
+use crate::{metal_atlas::MetalAtlas, space_renderer::SpaceRenderer, veil_renderer::VeilRenderer};
 use anyhow::{Context as _, Result};
 use block2::RcBlock;
 #[cfg(any(test, feature = "headless-renderer"))]
@@ -180,6 +180,8 @@ pub struct MetalRenderer {
     library: Retained<ProtocolObject<dyn MTLLibrary>>,
     /// maynard: made when a frame first has a space, so windows without one pay nothing.
     space_renderer: Option<SpaceRenderer>,
+    /// maynard: made when a frame first has a veil.
+    veil_renderer: Option<VeilRenderer>,
     /// maynard: what the sheets of spaces are drawn into, one after the other.
     sheet_target: Option<SheetTarget>,
     instance_buffer_pool: Arc<Mutex<InstanceBufferPool>>,
@@ -451,6 +453,7 @@ impl MetalRenderer {
             depth_texture: None,
             library,
             space_renderer: None,
+            veil_renderer: None,
             sheet_target: None,
             instance_buffer_pool,
             sprite_atlas,
@@ -842,6 +845,42 @@ impl MetalRenderer {
             .context("creating command buffer")?;
         let depth_texture = self.depth_texture_matching(texture)?;
 
+        let quads_beneath = scene.quads_beneath_veil();
+        let mut batches = scene.batches();
+        let mut drawn = DrawnInstances::default();
+
+        // maynard: what lies beneath a veil is drawn apart, as the veil changes it.
+        if let Some(veil) = &scene.veil {
+            let mut veil_renderer = match self.veil_renderer.take() {
+                Some(veil_renderer) => veil_renderer,
+                None => VeilRenderer::new(&self.device, &self.library)?,
+            };
+            let beneath = veil_renderer.picture_beneath(&self.device, viewport_size)?;
+            let command_encoder = new_command_encoder_for_texture(
+                &command_buffer,
+                &beneath,
+                &depth_texture,
+                viewport_size,
+                background,
+            )?;
+            let drawn_beneath = self.draw_segment(
+                scene,
+                0..quads_beneath,
+                &mut batches,
+                &mut drawn,
+                instance_bindings,
+                viewport_size,
+                &command_encoder,
+                surface_textures,
+            );
+            command_encoder.endEncoding();
+            drawn_beneath?;
+            veil_renderer.smear(veil, &command_buffer)?;
+            self.veil_renderer = Some(veil_renderer);
+        } else if let Some(veil_renderer) = &mut self.veil_renderer {
+            veil_renderer.drop_pictures();
+        }
+
         let command_encoder = new_command_encoder_for_texture(
             &command_buffer,
             texture,
@@ -849,6 +888,42 @@ impl MetalRenderer {
             viewport_size,
             background,
         )?;
+        let quads = match (&scene.veil, &self.veil_renderer) {
+            (Some(veil), Some(veil_renderer)) => {
+                veil_renderer.lay_into_window(veil, &command_encoder);
+                quads_beneath..scene.quads.len()
+            }
+            _ => 0..scene.quads.len(),
+        };
+        let drawn_rest = self.draw_segment(
+            scene,
+            quads,
+            &mut batches,
+            &mut drawn,
+            instance_bindings,
+            viewport_size,
+            &command_encoder,
+            surface_textures,
+        );
+        command_encoder.endEncoding();
+        drawn_rest?;
+
+        Ok(command_buffer)
+    }
+
+    /// Draws the opaque ones among `quads`, then `batches` up to the scene's veil or their end.
+    #[allow(clippy::too_many_arguments)]
+    fn draw_segment(
+        &mut self,
+        scene: &Scene,
+        quads: Range<usize>,
+        batches: &mut dyn Iterator<Item = PrimitiveBatch>,
+        drawn: &mut DrawnInstances,
+        instance_bindings: &InstanceBindings,
+        viewport_size: Size<DevicePixels>,
+        command_encoder: &ProtocolObject<dyn MTLRenderCommandEncoder>,
+        surface_textures: &mut Vec<CFRetained<CVMetalTexture>>,
+    ) -> Result<()> {
         let depth_scale = quad_depth_scale(scene.quads.len());
         // SAFETY: Metal copies both values, which match every vertex shader's
         // `GlobalInputIndex_ViewportSize` and `GlobalInputIndex_DepthScale` arguments.
@@ -865,18 +940,16 @@ impl MetalRenderer {
             );
         }
 
-        self.draw_opaque_quads(scene.quads.len(), instance_bindings, &command_encoder);
+        self.draw_opaque_quads(quads, instance_bindings, command_encoder);
         command_encoder.setDepthStencilState(Some(&self.depth_test_state));
 
-        let mut quad_cursor: u32 = 0;
-        let mut path_tile_cursor = 0;
-        for batch in scene.batches() {
+        for batch in batches {
             // Quad shaders assign each quad its own depth.
             // In every other batch type, the depth is fixed to the position of the quad cursor.
             let (znear, zfar) = if matches!(&batch, PrimitiveBatch::Quads(_)) {
                 (0.0, 1.0)
             } else {
-                let depth = quad_depth(quad_cursor, depth_scale) as f64;
+                let depth = quad_depth(drawn.quads, depth_scale) as f64;
                 (depth, depth)
             };
             command_encoder.setViewport(MTLViewport {
@@ -890,70 +963,56 @@ impl MetalRenderer {
 
             match batch {
                 PrimitiveBatch::Shadows(range) => {
-                    self.draw_shadows(range, instance_bindings, &command_encoder)
+                    self.draw_shadows(range, instance_bindings, command_encoder)
                 }
                 PrimitiveBatch::Quads(range) => {
-                    quad_cursor += range.len() as u32;
-                    self.draw_quads(range, instance_bindings, &command_encoder)
+                    drawn.quads += range.len() as u32;
+                    self.draw_quads(range, instance_bindings, command_encoder)
                 }
                 PrimitiveBatch::Paths(range) => {
-                    let tiles_start = path_tile_cursor;
-                    path_tile_cursor += scene.paths[range]
+                    let tiles_start = drawn.path_tiles;
+                    drawn.path_tiles += scene.paths[range]
                         .iter()
                         .map(PaintedPath::tile_count)
                         .sum::<usize>();
                     self.draw_path_tiles(
-                        tiles_start..path_tile_cursor,
+                        tiles_start..drawn.path_tiles,
                         instance_bindings,
-                        &command_encoder,
+                        command_encoder,
                     )
                 }
                 PrimitiveBatch::Underlines(range) => {
-                    self.draw_underlines(range, instance_bindings, &command_encoder)
+                    self.draw_underlines(range, instance_bindings, command_encoder)
                 }
                 PrimitiveBatch::MonochromeSprites { texture_id, range } => self
-                    .draw_monochrome_sprites(
-                        texture_id,
-                        range,
-                        instance_bindings,
-                        &command_encoder,
-                    ),
+                    .draw_monochrome_sprites(texture_id, range, instance_bindings, command_encoder),
                 PrimitiveBatch::PolychromeSprites { texture_id, range } => self
-                    .draw_polychrome_sprites(
-                        texture_id,
-                        range,
-                        instance_bindings,
-                        &command_encoder,
-                    ),
+                    .draw_polychrome_sprites(texture_id, range, instance_bindings, command_encoder),
                 PrimitiveBatch::Surfaces(range) => {
-                    if let Err(error) = self.draw_surfaces(
+                    self.draw_surfaces(
                         &scene.surfaces[range.clone()],
                         range.start,
                         instance_bindings,
-                        &command_encoder,
+                        command_encoder,
                         surface_textures,
-                    ) {
-                        command_encoder.endEncoding();
-                        return Err(error);
-                    }
+                    )?;
                 }
                 PrimitiveBatch::NativeViews(range) => {
-                    self.draw_native_views(range, instance_bindings, &command_encoder)
+                    self.draw_native_views(range, instance_bindings, command_encoder)
                 }
                 PrimitiveBatch::Spaces(range) => {
                     if let Some(space_renderer) = &self.space_renderer {
                         for index in range {
-                            space_renderer.lay_into_window(index, &command_encoder);
+                            space_renderer.lay_into_window(index, command_encoder);
                         }
                     }
                 }
+                PrimitiveBatch::Veil => return Ok(()),
                 PrimitiveBatch::SubpixelSprites { .. } => unreachable!(),
             }
         }
 
-        command_encoder.endEncoding();
-
-        Ok(command_buffer)
+        Ok(())
     }
 
     fn depth_texture_matching(
@@ -989,16 +1048,18 @@ impl MetalRenderer {
         Ok(depth_texture)
     }
 
+    /// Draws the opaque ones among `quads`, last first.
     fn draw_opaque_quads(
         &self,
-        quad_count: usize,
+        quads: Range<usize>,
         instance_bindings: &InstanceBindings,
         command_encoder: &ProtocolObject<dyn MTLRenderCommandEncoder>,
     ) {
-        if quad_count == 0 {
+        if quads.is_empty() {
             return;
         }
-        let quad_count_value = quad_count as u32;
+        // The shader counts down from this one.
+        let quad_count_value = quads.end as u32;
 
         command_encoder.setRenderPipelineState(&self.opaque_quads_pipeline_state);
         command_encoder.setDepthStencilState(Some(&self.depth_write_state));
@@ -1019,7 +1080,7 @@ impl MetalRenderer {
                 MTLPrimitiveType::TriangleStrip,
                 0,
                 4,
-                quad_count,
+                quads.len(),
                 0,
             );
         }
@@ -1538,6 +1599,13 @@ fn build_depth_stencil_state(
 struct InstanceBinding {
     buffer: Retained<ProtocolObject<dyn MTLBuffer>>,
     offset: usize,
+}
+
+/// How many of a frame's instances the batches so far have drawn.
+#[derive(Default)]
+struct DrawnInstances {
+    quads: u32,
+    path_tiles: usize,
 }
 
 struct InstanceBindings {

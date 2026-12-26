@@ -10,6 +10,7 @@ use super::menu_bar;
 use super::menus;
 use super::toolbar::{self, ToolButton};
 use crate::commands::{Cmd, Menu};
+use crate::widgets::context_press::ContextPress;
 use gpui::{Context, Pixels, Point, Window};
 use gpui_popup_menu::{MenuEntry, MenuSize};
 
@@ -24,6 +25,8 @@ pub(super) enum OpenedBy {
 pub(super) enum MenuRequest {
     /// These entries at a window position, in this size (`None`: as the entries need).
     Entries(Vec<MenuEntry>, Point<Pixels>, Option<MenuSize>),
+    /// A context menu with these entries.
+    Context(Vec<MenuEntry>, ContextPress),
     /// These commands as the menus show them (`None`: a separator) at a window position.
     Commands(Vec<Option<Cmd>>, Point<Pixels>),
     /// This menu of the menu bar, opened by the pointer or the keyboard.
@@ -51,6 +54,9 @@ impl Root {
                     menu.update(cx, |menu, _| menu.set_size(size));
                 }
             }
+            MenuRequest::Context(entries, press) => {
+                self.with_part(menus::at, window, cx, |m, wcx| m.open_context(entries, press, wcx));
+            }
             MenuRequest::Commands(cmds, at) => {
                 let states = CommandStates::of(self, window, cx);
                 let entries =
@@ -71,9 +77,10 @@ impl Root {
                     Some(ListMenu::Native) => {
                         self.with_part(item_actions::at, window, cx, |_, wcx| ItemActions::show_native_menu(wcx))
                     }
-                    Some(ListMenu::Entries(entries)) => {
-                        self.with_part(menus::at, window, cx, |m, wcx| m.open(entries, at, wcx))
-                    }
+                    Some(ListMenu::Entries(entries)) => self.with_part(menus::at, window, cx, |m, wcx| {
+                        let press = ContextPress { at, about: context_menu::list_subject(wcx.read, wcx.cx) };
+                        m.open_context(entries, press, wcx)
+                    }),
                     None => {}
                 }
             }

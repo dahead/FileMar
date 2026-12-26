@@ -1,7 +1,9 @@
 //! maynard: moving and fading what was already painted. A scene can displace the primitives inserted into it, so
 //! that something is drawn beside the place where it was laid out and where it answers the pointer.
 
-use super::{PaintOperation, PaintedPath, PathPaint, Primitive, Scene, SpriteAnimationId};
+use super::{
+    PaintOperation, PaintedPath, PathPaint, Primitive, ScaledClearArea, Scene, SpriteAnimationId,
+};
 use crate::{ContentMask, Point, ScaledPixels};
 use std::{mem, ops::Range, rc::Rc};
 
@@ -90,15 +92,27 @@ impl Primitive {
                 space.bounds.origin = space.bounds.origin + offset;
                 space.content_mask = by.moved(space.content_mask);
             }
+            Self::Veil(veil) => {
+                veil.bounds.origin = veil.bounds.origin + offset;
+                veil.content_mask = by.moved(veil.content_mask);
+                veil.clear = veil
+                    .clear
+                    .iter()
+                    .map(|area| ScaledClearArea {
+                        bounds: area.bounds + offset,
+                        ..*area
+                    })
+                    .collect();
+            }
         }
         self
     }
 
     /// The primitive as it can be drawn again in later frames, without a motion of its own. `None` for what belongs to
-    /// the frame it was painted in: surfaces, native views and spaces with elements on their sheets.
+    /// the frame it was painted in: surfaces, native views, veils and spaces with elements on their sheets.
     fn kept(&self) -> Option<Self> {
         match self {
-            Self::Surface(_) | Self::NativeView(_) => None,
+            Self::Surface(_) | Self::NativeView(_) | Self::Veil(_) => None,
             Self::MonochromeSprite(sprite) => {
                 let mut sprite = *sprite;
                 sprite.animation = SpriteAnimationId::NONE;
@@ -128,6 +142,7 @@ impl Primitive {
             Self::SubpixelSprite(sprite) => sprite.color = sprite.color.opacity(opacity),
             Self::PolychromeSprite(sprite) => sprite.opacity *= opacity,
             Self::Space(space) => space.opacity *= opacity,
+            Self::Veil(veil) => veil.opacity *= opacity,
             Self::Surface(_) | Self::NativeView(_) => {}
         }
         self

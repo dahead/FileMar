@@ -261,6 +261,12 @@ impl Space {
         self.map.area().contains(at).then(|| at.to_point())
     }
 
+    /// Where the selected nodes in view are drawn.
+    pub(crate) fn chosen_pieces(&self, vcx: &ViewRead<'_>) -> Vec<Rect> {
+        let chosen = self.map.hits().iter().filter(|h| h.node().is_some_and(|n| self.selected(vcx, n)));
+        chosen.map(|h| h.rect.intersect(self.map.area())).collect()
+    }
+
     /// Where the rename field of list item `item` goes: over its bar, at least [`ts::RENAME_MIN`] wide.
     pub(crate) fn field_rect(&self, vcx: &ViewRead<'_>, item: ItemIx) -> Option<Rect> {
         let r = self.rect_of(self.node_of_item(vcx, item)?)?.intersect(self.map.area());

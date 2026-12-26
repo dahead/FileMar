@@ -17,6 +17,7 @@ use filemar_core::zoom::{ZoomChange, ZoomLevel};
 use filemar_fs::listing::GroupBy;
 use filemar_fs::path::Place;
 use filemar_i18n::t;
+use filemar_ui_base::geom::Rect;
 use filemar_view::item_targets::{ItemOp, PickMenu, Targets};
 use filemar_view::view_cmd::ViewCmd;
 use gpui::{App, Context, Entity, Pixels, Point};
@@ -70,6 +71,7 @@ impl ShownList<'_> {
     ask!(can_zoom(change: ZoomChange, cx: &App) -> bool);
     ask!(zoom_level(cx: &App) -> Option<ZoomLevel>);
     ask!(context_anchor() -> Option<Point<Pixels>>);
+    ask!(chosen_rects() -> Vec<Rect>);
     ask!(holds_pointer() -> bool);
     ask!(status_text() -> StatusText);
     ask!(chrome_stamp() -> u64);

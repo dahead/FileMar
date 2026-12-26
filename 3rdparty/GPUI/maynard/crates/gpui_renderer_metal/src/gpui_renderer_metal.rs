@@ -4,5 +4,6 @@
 mod metal_atlas;
 mod metal_renderer;
 mod space_renderer;
+mod veil_renderer;
 
 pub use metal_renderer::*;

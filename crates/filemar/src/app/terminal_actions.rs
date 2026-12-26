@@ -14,6 +14,7 @@ use crate::tabs::{TabId, TabKind, TabScope};
 use crate::terminal::area::{AreaAction, MenuKind};
 use crate::terminal::tab::{ShellIx, TabTerminals};
 use crate::terminal::{TermEvent, TermSession, TermSessionId, input};
+use crate::widgets::context_press::ContextPress;
 use filemar_core::keys::{Key, KeyboardShortcut, Modifiers};
 use filemar_core::launch::ShellId;
 use filemar_core::session::GroupId;
@@ -22,7 +23,7 @@ use filemar_fs::path::{LocalPath, Place};
 use filemar_i18n::{Choice, t};
 use filemar_platform::{LaunchRequest, RunAs};
 use filemar_ui_base::keys::{AsKeystroke as _, keyboard};
-use gpui::{App, Context, Entity, KeyDownEvent, Pixels, Point, Window};
+use gpui::{App, Context, Entity, KeyDownEvent, Window};
 use gpui_popup_menu::{MenuEntry, MenuItem};
 
 /// The terminal's own copy and paste keys (fixed, not commands), shown in its context menu in the UI language.
@@ -368,7 +369,7 @@ impl<'a> Shells<'a> {
                 let session = terms.active_session().cloned();
                 focus_session(session.as_ref(), wcx);
             }
-            AreaAction::Menu(kind, at) => self.area_menu(kind, at, wcx),
+            AreaAction::Menu(kind, press) => self.area_menu(kind, press, wcx),
             AreaAction::Blur => wcx.request(WindowRequest::FocusListUnlessPopup),
         }
         self.tabs.mark_changed();
@@ -482,7 +483,7 @@ impl<'a> Shells<'a> {
     }
 
     /// The context menus of the terminal area.
-    fn area_menu(&mut self, kind: MenuKind, at: Point<Pixels>, wcx: &mut WinCx<'_, '_, OwnTabs>) {
+    fn area_menu(&mut self, kind: MenuKind, press: ContextPress, wcx: &mut WinCx<'_, '_, OwnTabs>) {
         let entity = wcx.cx.entity();
         let run = move |op: ShellMenuOp| {
             let entity = entity.clone();
@@ -544,7 +545,7 @@ impl<'a> Shells<'a> {
                 .collect(),
         };
         if !entries.is_empty() {
-            wcx.request(WindowRequest::Menu(MenuRequest::Entries(entries, at, None)));
+            wcx.request(WindowRequest::Menu(MenuRequest::Context(entries, press)));
         }
     }
 }
