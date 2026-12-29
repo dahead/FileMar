@@ -1,5 +1,6 @@
 //! Command lines from outside: the start's own and those later instances hand over (single instance). A folder
 //! opens as a tab in the most recently used window (or activates the tab showing it); no folder opens a new window.
+//! A later instance that is a newer copy of filemar takes the place of this process.
 
 use super::state::Runner;
 use crate::action_error::Action;
@@ -7,11 +8,18 @@ use crate::window_list::{TabBundle, Windows};
 use crate::windows;
 use filemar_core::launch::{Forwarded, Target};
 use filemar_core::session::WindowId;
+use filemar_core::update::Version;
 use gpui::App;
 
 /// Command line of a later instance (already resolved there, see [`filemar_core::launch`]).
+/// A newer copy of filemar than the running one takes its place instead, unless file operations run.
 pub(super) fn on_args(args: Vec<String>, cx: &mut App) {
     let forwarded = Forwarded::from_args(&args);
+    let newer = forwarded.from_copy().filter(|copy| copy.supersedes(Version::current())).cloned();
+    if let Some(newer) = newer.filter(|_| crate::ops::Operations::get(cx).tasks().active_count() == 0) {
+        super::exit::make_way(newer, forwarded, cx);
+        return;
+    }
     let new_window = forwarded.new_window();
     on_launch(forwarded.target, new_window, cx);
 }

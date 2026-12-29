@@ -1,7 +1,7 @@
 //! The start of the process before GPUI runs: the command line read like Explorer's (`filemar_core::launch`), the
 //! single instance (later instances hand their command line to the first one and quit) and the windows to open.
 
-use filemar_core::launch::{self, Forwarded, Switch, Target};
+use filemar_core::launch::{self, Forwarded, ProgramCopy, Switch, Target};
 use filemar_core::session::{Session, TabState, TabStrip, WindowSession};
 use filemar_core::settings::Settings;
 use filemar_core::store::{ConfigDir, StoredFile};
@@ -33,8 +33,10 @@ impl CommandLine {
     }
 
     /// What a running instance needs: the resolved target and the switches.
+    /// It says which copy of filemar this process is, so an older running copy makes way for it.
     fn forward(&self) -> Forwarded {
-        Forwarded { target: self.target.clone(), switches: self.args.switches.clone() }
+        let copy = std::env::current_exe().ok().map(|program| Switch::FromCopy(ProgramCopy::of_this_build(program)));
+        Forwarded { target: self.target.clone(), switches: self.args.switches.iter().cloned().chain(copy).collect() }
     }
 }
 

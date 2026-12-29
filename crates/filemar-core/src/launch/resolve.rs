@@ -1,6 +1,7 @@
 //! Resolving a parsed command line into what filemar shows, and carrying the result to the running instance.
 
 use super::args::{Args, Switch};
+use super::copy::ProgramCopy;
 use crate::address::{self, AddressRules};
 use crate::copy_path::PathStyle;
 use filemar_fs::path::{FileName, LocalPath, Place, PlaceRules};
@@ -168,6 +169,31 @@ impl Forwarded {
     /// Whether the target opens in a new window.
     pub fn new_window(&self) -> bool {
         self.switches.contains(&Switch::NewWindow)
+    }
+
+    /// The copy of filemar that sent the message, where it said so.
+    pub fn from_copy(&self) -> Option<&ProgramCopy> {
+        self.switches.iter().find_map(|switch| match switch {
+            Switch::FromCopy(copy) => Some(copy),
+            Switch::NewWindow
+            | Switch::FromPid(_)
+            | Switch::Autostart
+            | Switch::Restart
+            | Switch::Version
+            | Switch::Other(_) => None,
+        })
+    }
+
+    /// What the message asks for as a command line of a filemar that is started: the folder or file, and
+    /// [`Switch::NewWindow`]. The item to select is left out.
+    pub fn to_command_line(&self) -> Vec<String> {
+        let target = match &self.target {
+            Target::Folder { folder, .. } => Some(folder.to_path().to_string_lossy().into_owned()),
+            Target::File(path) => Some(path.to_string_lossy().into_owned()),
+            Target::None | Target::HandOff => None,
+        };
+        let new_window = self.new_window().then(|| Switch::NewWindow.to_string());
+        target.into_iter().chain(new_window).collect()
     }
 
     /// The arguments that carry the message (a hand-off is done by the process that got it, so

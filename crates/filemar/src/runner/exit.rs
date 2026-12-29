@@ -1,5 +1,6 @@
 //! Quitting: asks first while file operations run ("Quit when finished" / "Cancel and quit"), restarting with
-//! administrator rights or into a downloaded update (both save the whole session first), and what happens at the
+//! administrator rights, into a downloaded update or into a newer copy of filemar that was started (all save the
+//! whole session first), and what happens at the
 //! exit itself: the session and settings are written, the tray icon goes, the other processes are told.
 
 use super::peers::Peers;
@@ -10,11 +11,12 @@ use crate::app_state::session_store::SessionStore;
 use crate::update::{InstallError, StartFailure, Updater};
 use crate::window_list::Windows;
 use crate::windows;
+use filemar_core::launch::{Forwarded, ProgramCopy};
 use filemar_core::store::{ConfigDir, StoredFile};
 use filemar_core::update::{self, Installation, UpdateFile};
 use filemar_fs::ids::Pid;
 use gpui::{App, BorrowAppContext as _, WindowHandle};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 /// How often "Quit when finished" looks whether the file operations are done.
@@ -226,6 +228,64 @@ fn launch_elevated(cx: &mut App) {
             remove_handoff(Discovery::get(cx).config_dir());
             filemar_ui_base::notice::error(filemar_i18n::tf!("app.cannot_restart_administrator_rights", e));
         }
+    }
+}
+
+/// Makes way for `newer`, a newer copy of filemar that handed over `forwarded`: the session is saved, that copy is
+/// started with what was asked for (it waits for this process to quit, then restores the windows and tabs), the
+/// system starts it from now on where it started this copy, and this process quits. When the copy cannot be
+/// started, this process stays and shows what was asked for itself. Runs deferred like [`restart_elevated`].
+pub(super) fn make_way(newer: ProgramCopy, forwarded: Forwarded, cx: &mut App) {
+    cx.defer(move |cx| make_way_now(newer, forwarded, cx));
+}
+
+fn make_way_now(newer: ProgramCopy, forwarded: Forwarded, cx: &mut App) {
+    let stays = |forwarded: Forwarded, cx: &mut App| {
+        let new_window = forwarded.new_window();
+        super::outside::on_launch(forwarded.target, new_window, cx);
+    };
+    // Until this process quits or stays: a second command line is shown here, as its windows are already saved.
+    if Runner::try_get(cx).is_some_and(Runner::installing) {
+        return stays(forwarded, cx);
+    }
+    set_installing(true, cx);
+    let handoff = Handoff::collect(cx);
+    let args: Vec<String> = restart_args().into_iter().chain(forwarded.to_command_line()).collect();
+    // The session, the new process and the system's entries: never on the UI thread.
+    let work = move || -> std::io::Result<()> {
+        handoff.write()?;
+        std::process::Command::new(newer.program()).args(args).spawn()?;
+        start_from_now_on(newer.program());
+        Ok(())
+    };
+    filemar_ui_base::worker::run_app(cx, "make-way", work, move |result, cx| match result {
+        Some(Ok(())) => quit(cx),
+        failed => {
+            if let Some(Err(e)) = failed {
+                filemar_ui_base::trace::log(&format!("cannot make way for a newer filemar: {e}"));
+            }
+            set_installing(false, cx);
+            remove_handoff(Discovery::get(cx).config_dir());
+            stays(forwarded, cx);
+        }
+    });
+}
+
+/// Where the system starts this copy of filemar, at login or for folders, it starts `program` from now on:
+/// otherwise the older copy would come back with the next login or the next folder opened.
+fn start_from_now_on(program: &Path) {
+    let system = filemar_platform::current().system();
+    let failed = |what: &str, e: std::io::Error| {
+        filemar_ui_base::trace::log(&format!("cannot hand {what} to the newer filemar: {e}"));
+    };
+    if system.autostart_enabled()
+        && let Err(e) = system.set_autostart(Some(program))
+    {
+        failed("the start at login", e);
+    }
+    let is_default = std::env::current_exe().is_ok_and(|own| system.default_file_manager(&own));
+    if is_default && let Err(e) = system.set_default_file_manager(Some(program)) {
+        failed("the default for folders", e);
     }
 }
 

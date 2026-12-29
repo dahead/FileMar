@@ -69,6 +69,11 @@ impl Version {
         (count >= 2).then_some(Version { number, stage: Stage::parse(suffix)? })
     }
 
+    /// Whether it is a release, not a pre-release on the way to one.
+    pub fn is_release(self) -> bool {
+        self.stage == Stage::Release
+    }
+
     /// The version of this build.
     pub fn current() -> Version {
         Version::parse(crate::VERSION).unwrap_or_default()
