@@ -5115,6 +5115,9 @@ msgstr "Downloadseite öffnen"
 msgid "prefs.open_new_tabs"
 msgstr "Neue Tabs öffnen"
 
+msgid "prefs.open_program_folder"
+msgstr "Programmordner öffnen"
+
 msgid "prefs.open_settings_folder"
 msgstr "Einstellungsordner öffnen"
 
@@ -5194,6 +5197,9 @@ msgstr "Tasten drücken …"
 
 msgid "prefs.program"
 msgstr "Programm"
+
+msgid "prefs.program_file"
+msgstr "Programmdatei"
 
 msgid "prefs.programs_scripts_selection_current"
 msgstr "Programme und Skripte für die Auswahl oder den aktuellen Ordner: unter Extras, im Kontextmenü und in der Befehlspalette."

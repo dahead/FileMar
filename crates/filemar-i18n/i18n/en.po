@@ -5115,6 +5115,9 @@ msgstr "Open download page"
 msgid "prefs.open_new_tabs"
 msgstr "Open new tabs"
 
+msgid "prefs.open_program_folder"
+msgstr "Open program folder"
+
 msgid "prefs.open_settings_folder"
 msgstr "Open settings folder"
 
@@ -5194,6 +5197,9 @@ msgstr "Press keys …"
 
 msgid "prefs.program"
 msgstr "Program"
+
+msgid "prefs.program_file"
+msgstr "Program file"
 
 msgid "prefs.programs_scripts_selection_current"
 msgstr "Programs and scripts for the selection or the current folder: in Tools, the context menu and the command palette."

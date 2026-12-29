@@ -1,11 +1,16 @@
-//! About page: the program's logo, name, version, build number, platform and renderer.
+//! About page: the program's logo, name, version, build number, platform and renderer, and where the running copy of
+//! the program lies, with a button that opens its folder.
 
 use super::rows::Rows;
+use crate::action_error::Action;
 use crate::program_version::ProgramVersion;
+use crate::widgets::button;
 use crate::widgets::controls::heading;
 use filemar_i18n::t;
 use filemar_ui_base::theme::metrics as m;
-use gpui::{FontWeight, Image, ImageFormat, ParentElement as _, Styled as _, div, img, px};
+use gpui::{
+    FontWeight, Image, ImageFormat, ParentElement as _, StatefulInteractiveElement as _, Styled as _, div, img, px,
+};
 use std::sync::{Arc, LazyLock};
 
 /// The program icon at 256 px (the Mahr on its folder), shown large at the top of the page.
@@ -47,6 +52,30 @@ pub(super) fn rows(r: &mut Rows, renderer: &str) {
     }
     fact(r, t("prefs.platform"), platform.name());
     fact(r, t("prefs.renderer"), renderer);
+    program_rows(r);
+}
+
+/// Where the copy of the program that runs lies, with a button that opens its folder: the copy the system starts for
+/// folders or at login may be another one than the one the user put somewhere.
+fn program_rows(r: &mut Rows) {
+    let Ok(program) = std::env::current_exe() else { return };
+    let Some(folder) = program.parent().map(filemar_fs::path::LocalPath::from_system) else { return };
+    let p = r.p();
+    r.section(t("prefs.program_file"));
+    let shown = program.to_string_lossy().into_owned();
+    let label = t("prefs.open_program_folder");
+    if r.visible(&[label, &shown]) {
+        let open = button("open-program-folder", label, p).on_click(move |_, _, _| {
+            let (platform, folder) = (filemar_platform::current(), folder.clone());
+            // Opening may start another program: keep it off the UI thread.
+            filemar_ui_base::worker::spawn("open-program-folder", move || {
+                if let Err(e) = platform.launcher().open(&folder, None) {
+                    filemar_ui_base::notice::failure(Action::Open(folder.into_path_buf()).failed(e));
+                }
+            });
+        });
+        r.setting(&shown, "", open);
+    }
 }
 
 /// A label with its value on the right.

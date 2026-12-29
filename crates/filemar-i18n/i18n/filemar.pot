@@ -5115,6 +5115,9 @@ msgstr ""
 msgid "prefs.open_new_tabs"
 msgstr ""
 
+msgid "prefs.open_program_folder"
+msgstr ""
+
 msgid "prefs.open_settings_folder"
 msgstr ""
 
@@ -5193,6 +5196,9 @@ msgid "prefs.press_keys"
 msgstr ""
 
 msgid "prefs.program"
+msgstr ""
+
+msgid "prefs.program_file"
 msgstr ""
 
 msgid "prefs.programs_scripts_selection_current"
