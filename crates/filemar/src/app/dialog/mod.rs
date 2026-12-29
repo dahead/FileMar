@@ -1,7 +1,8 @@
 //! Hosting the window's modal dialog: at most one dialog at a time, drawn over a dimmed backdrop
 //! (`widgets::modal::overlay`). While it is open the window ignores shortcuts and the dialog has the keyboard focus,
 //! which Tab moves inside the dialog only ([`FocusTrap`]); closing it gives the focus back to the element that had it
-//! when the dialog opened (the file list when that is gone). The `open_*` entry points are in the `open` module. [`DialogHost`]
+//! when the dialog opened (the file list when that is gone). The user moves the dialog inside the window with the
+//! mouse; the next one opens in the middle again. The `open_*` entry points are in the `open` module. [`DialogHost`]
 //! is the window's part for the modal stack: it holds the open dialog and closes it (`close`, the backdrop's click). A
 //! part shows a dialog by asking for it ([`Ask`] in a `WindowRequest::Dialog`): its answers, and the cancel answer it
 //! gets when another dialog replaces it, go through [`Root::with_part`] to that part.
@@ -11,9 +12,12 @@ use super::part::{PartAt, WinCx, WindowRequest};
 use crate::app::dialog;
 use crate::dialogs::confirm::{Chosen, Confirm};
 use crate::prefs::{SettingsAt, SettingsDialog};
+use crate::widgets::drag;
+use crate::widgets::modal::{DialogMove, DialogPlace};
 use filemar_ui_base::theme::Palette;
 use gpui::{
-    AnyView, App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render, Subscription, Window,
+    AnyView, App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Pixels, Point, Render,
+    Subscription, Window,
 };
 use gpui_focus::{FocusTrap, PreviousFocus, Restored};
 use std::rc::Rc;
@@ -58,23 +62,65 @@ impl DialogHost {
     }
 
     /// The open dialog over its backdrop (drawn last, above everything).
-    pub(super) fn overlay(&self, p: &Palette, cx: &mut Context<Root>) -> Option<impl IntoElement> {
+    pub(super) fn overlay(&self, p: &Palette, window: &Window, cx: &mut Context<Root>) -> Option<impl IntoElement> {
         let slot = self.slot.as_ref()?;
         let root = cx.entity().downgrade();
         let dismiss = Rc::clone(&slot.dismiss);
         let close =
             (!slot.kind.has_own_close(p)).then_some(move |window: &mut Window, cx: &mut App| dismiss(window, cx));
+        let grabbed = root.clone();
+        let following = slot.moving.map(|_| {
+            drag::tracker(
+                cx,
+                |root: &mut Root, at, window, cx| root.with_part(dialog::at, window, cx, |d, wcx| d.move_to(at, wcx)),
+                |root: &mut Root, window, cx| root.with_part(dialog::at, window, cx, |d, _| d.release()),
+            )
+        });
         Some(crate::widgets::modal::overlay(
             slot.view.clone(),
             &slot.trap,
+            slot.place,
             p,
+            window,
             move |window, cx| {
                 let _ = root.update(cx, |root, cx| {
                     root.with_part(dialog::at, window, cx, |d, wcx| d.backdrop_click(wcx));
                 });
             },
             close,
+            move |at, window, cx| {
+                let _ = grabbed.update(cx, |root, cx| {
+                    root.with_part(dialog::at, window, cx, |d, wcx| d.grab(at, wcx));
+                });
+            },
+            following,
         ))
+    }
+
+    /// The pointer pressed the open dialog at `at` where it can be moved: it follows the pointer until the button
+    /// is released.
+    fn grab(&mut self, at: Point<Pixels>, wcx: &mut WinCx<'_, '_>) {
+        if let Some(slot) = &mut self.slot {
+            slot.moving = Some(slot.place.start_move(at, wcx.window.viewport_size()));
+            wcx.request(WindowRequest::Notify);
+        }
+    }
+
+    /// The pointer is at `at` while the open dialog follows it.
+    fn move_to(&mut self, at: Point<Pixels>, wcx: &mut WinCx<'_, '_>) {
+        if let Some(slot) = &mut self.slot
+            && let Some(moving) = slot.moving
+        {
+            slot.place = moving.to(at, wcx.window.viewport_size());
+            wcx.request(WindowRequest::Notify);
+        }
+    }
+
+    /// The button that moved the open dialog was released.
+    fn release(&mut self) {
+        if let Some(slot) = &mut self.slot {
+            slot.moving = None;
+        }
     }
 
     /// A click on the backdrop: true when it closes the open dialog; otherwise the dialog keeps the keyboard.
@@ -183,6 +229,10 @@ struct Slot {
     trap: FocusTrap,
     /// What had the keyboard when the dialog opened (for a dialog that replaced another: before that one).
     previous: PreviousFocus,
+    /// Where the user moved it.
+    place: DialogPlace,
+    /// The move that follows the pointer now.
+    moving: Option<DialogMove>,
     kind: Kind,
     /// A click on the backdrop closes the dialog (not where typed input could be lost).
     closes_outside: bool,
@@ -229,7 +279,19 @@ impl Slot {
             });
         });
         let view = dialog.into();
-        Slot { view, focus, trap: FocusTrap::new(cx), previous, kind, closes_outside, dismiss, cancel_now, _sub: sub }
+        Slot {
+            view,
+            focus,
+            trap: FocusTrap::new(cx),
+            previous,
+            place: DialogPlace::default(),
+            moving: None,
+            kind,
+            closes_outside,
+            dismiss,
+            cancel_now,
+            _sub: sub,
+        }
     }
 }
 

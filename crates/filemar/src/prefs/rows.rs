@@ -17,8 +17,9 @@ use filemar_i18n::{Choice, t};
 use filemar_ui_base::theme::look::{HeadPlace, Titles};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
-    AnyElement, Context, Div, FontWeight, HighlightStyle, IntoElement, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, StyledText, div, prelude::FluentBuilder as _, px,
+    AnyElement, Context, Div, FontWeight, HighlightStyle, InteractiveElement as _, IntoElement, MouseButton,
+    ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, StyledText, div,
+    prelude::FluentBuilder as _, px,
 };
 use gpui_popup_menu::MenuItem;
 use std::rc::Rc;
@@ -173,8 +174,13 @@ impl<'a> Rows<'a> {
         if self.searching() {
             self.pending_page = Some(title);
         } else {
+            // The page's title is where the dialog is taken to move it, though it scrolls with the page.
             self.column.push(
-                div().pb(px(m::SETTINGS_SPACE_S)).child(heading(title, m::FONT_HEADING, self.p)).into_any_element(),
+                div()
+                    .pb(px(m::SETTINGS_SPACE_S))
+                    .on_mouse_down(MouseButton::Left, |_, window, cx| crate::widgets::modal::grab(window, cx))
+                    .child(heading(title, m::FONT_HEADING, self.p))
+                    .into_any_element(),
             );
         }
     }

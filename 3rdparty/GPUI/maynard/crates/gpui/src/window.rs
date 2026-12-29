@@ -591,6 +591,13 @@ impl HitboxId {
     pub fn should_handle_scroll(self, window: &Window) -> bool {
         window.mouse_hit_test.ids.contains(&self)
     }
+
+    /// maynard: Whether no other hitbox lies in front of this one at the mouse position, so a
+    /// press there is meant for the hitbox's own ground and for nothing that stands on it. An
+    /// application moves a dialog inside a window by its free ground with this.
+    pub fn is_topmost(self, window: &Window) -> bool {
+        window.mouse_hit_test.ids.first() == Some(&self)
+    }
 }
 
 /// A rectangular region that can block hitboxes behind it.

@@ -11,9 +11,9 @@ use super::plan::Coverage;
 use super::presets::PresetMenu;
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{self, icon_choices, icon_toggle, label_column, small_button};
-use crate::widgets::dialog_size;
 use crate::widgets::dropdown::dropdown;
 use crate::widgets::{CheckState, TextInput, Tooltip, button, check_box, checkbox, drag, primary_button, text_field};
+use crate::widgets::{dialog_size, modal};
 use filemar_core::keys::Key;
 use filemar_core::rename_presets::PresetNameProblem;
 use filemar_fs::rename::{NameOrigin, Replacement, SearchMode};
@@ -68,9 +68,11 @@ impl Render for BatchRename {
             .flex_1()
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(|this, e: &MouseDownEvent, _, cx| {
+                cx.listener(|this, e: &MouseDownEvent, window, cx| {
                     if e.click_count == 2 {
                         this.toggle_maximized(cx);
+                    } else {
+                        modal::grab(window, cx);
                     }
                 }),
             );

@@ -424,6 +424,13 @@ pub trait Platform: 'static {
         None
     }
 
+    /// maynard: The buttons this system gives its windows: which, where and drawn in which
+    /// manner. An application with a title bar of its own shows the same with
+    /// [`crate::window_button`].
+    fn window_buttons(&self) -> crate::SystemWindowButtons {
+        crate::SystemWindowButtons::WINDOWS
+    }
+
     /// Returns the factor by which text should be scaled, on top of the window's scale factor.
     fn text_scale_factor(&self) -> f32 {
         1.0

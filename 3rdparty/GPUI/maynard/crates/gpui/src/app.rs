@@ -2100,6 +2100,12 @@ impl App {
         self.platform.button_layout()
     }
 
+    /// maynard: The buttons this system gives its windows: which, where and drawn in which
+    /// manner.
+    pub fn window_buttons(&self) -> crate::SystemWindowButtons {
+        self.platform.window_buttons()
+    }
+
     /// Returns the factor by which text should be scaled, on top of the window's scale factor.
     pub fn text_scale_factor(&self) -> f32 {
         self.platform.text_scale_factor()

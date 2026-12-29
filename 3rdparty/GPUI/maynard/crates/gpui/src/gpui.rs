@@ -71,6 +71,8 @@ mod transformation;
 mod util;
 mod view;
 mod window;
+// maynard: the system's window buttons, drawn for applications with a title bar of their own.
+mod window_buttons;
 
 #[cfg(feature = "profiler")]
 mod debug_overlay;
@@ -339,6 +341,10 @@ pub use window::{
     NativeView, PaintQuad, PaintedPart, Painting, PendingInputStatus, PendingInputTimeoutStatus,
     Prompt, PromptHandle, PromptResponse, RenderablePromptHandle, TooltipId, Window,
     WindowControlArea, WindowHandle, WindowId, fallback_prompt_renderer, fill, outline, quad,
+};
+pub use window_buttons::{
+    SystemWindowButtons, WindowButtonCorner, WindowButtonLook, WindowButtonManner,
+    WindowButtonMetrics, WindowButtonSide, window_button, window_button_row,
 };
 
 #[cfg(not(target_family = "wasm"))]

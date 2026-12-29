@@ -3,7 +3,9 @@
 //! last = rightmost, Fluent order). The backdrop takes every mouse event, so nothing behind the dialog reacts; the
 //! owner keeps the keyboard focus inside the dialog (its window ignores shortcuts while a dialog is open); Tab moves
 //! through the dialog's controls and text fields and never leaves it (`focus::dialog_keys`, with the host's
-//! `FocusTrap`). Every dialog has a close button (X) in its top right corner that does what Esc does.
+//! `FocusTrap`). Every dialog has a close button (X) in its top right corner that does what Esc does. The user moves
+//! a dialog inside the window with the mouse ([`DialogPlace`]): pressed on its free ground or its title bar, not on
+//! one of its controls.
 
 use crate::glyphs::{Glyph, glyph};
 use filemar_ui_base::theme::look::{
@@ -11,9 +13,10 @@ use filemar_ui_base::theme::look::{
 };
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
-    AnyElement, AnyView, App, Bounds, Div, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
-    PathBuilder, Rgba, SharedString, StatefulInteractiveElement as _, Styled as _, Window, canvas, div, fill, point,
-    prelude::FluentBuilder as _, px, rgb, size,
+    AnyElement, AnyView, App, Bounds, Div, HitboxBehavior, InteractiveElement as _, IntoElement, MouseButton,
+    MouseDownEvent, ParentElement as _, PathBuilder, Pixels, Point, Rgba, SharedString, Size,
+    StatefulInteractiveElement as _, Styled as _, Window, canvas, div, fill, point, prelude::FluentBuilder as _, px,
+    rgb, size,
 };
 use gpui_focus::FocusTrap;
 use gpui_popup::Layer;
@@ -22,6 +25,77 @@ use gpui_popup::Layer;
 /// dialog open on its [`Layer::popup`], the color dialog over a dialog on its [`Layer::dialog`].
 pub(crate) fn layer() -> Layer {
     Layer::WINDOW.dialog()
+}
+
+gpui::actions!(
+    dialog,
+    [
+        /// The pointer pressed the open dialog where it can be moved.
+        Grab
+    ]
+);
+
+/// Tells the open dialog that the pointer pressed it where it can be moved; the window that hosts it starts the
+/// move. For a dialog's own handle (a title that also answers a double click).
+pub(crate) fn grab(window: &mut Window, cx: &mut App) {
+    window.dispatch_action(Box::new(Grab), cx);
+}
+
+/// A dialog's ground, behind all it shows: a press that no control took grabs the dialog.
+fn ground() -> impl IntoElement {
+    canvas(
+        |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+        |_, hitbox, window, _| {
+            window.on_mouse_event(move |e: &MouseDownEvent, phase, window, cx| {
+                if phase.bubble() && e.button == MouseButton::Left && hitbox.id.is_topmost(window) {
+                    grab(window, cx);
+                }
+            });
+        },
+    )
+    .absolute()
+    .inset_0()
+}
+
+/// Where a dialog lies in its window: how far the user moved it from the middle.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct DialogPlace {
+    from_middle: Point<Pixels>,
+}
+
+impl DialogPlace {
+    /// How much of the window's half the dialog's middle keeps away from the window's edge, so the dialog can always
+    /// be reached.
+    const KEPT: f32 = 48.0;
+
+    /// The distance from the middle it is shown at in a window of `viewport`: a window that got smaller keeps the
+    /// dialog's middle inside itself.
+    fn shown(self, viewport: Size<Pixels>) -> Point<Pixels> {
+        let reach = |half: Pixels| (half / 2.0 - px(Self::KEPT)).max(px(0.0));
+        let (x, y) = (reach(viewport.width), reach(viewport.height));
+        point(self.from_middle.x.clamp(-x, x), self.from_middle.y.clamp(-y, y))
+    }
+
+    /// A move that starts with the pointer at `from` in a window of `viewport`.
+    pub(crate) fn start_move(self, from: Point<Pixels>, viewport: Size<Pixels>) -> DialogMove {
+        DialogMove { from, start: self.shown(viewport) }
+    }
+}
+
+/// A move of a dialog with the pressed mouse: where the pointer was and where the dialog lay when it began.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct DialogMove {
+    from: Point<Pixels>,
+    start: Point<Pixels>,
+}
+
+impl DialogMove {
+    /// The dialog's place with the pointer at `at` in a window of `viewport`; a pointer outside the window counts
+    /// as at its edge.
+    pub(crate) fn to(self, at: Point<Pixels>, viewport: Size<Pixels>) -> DialogPlace {
+        let inside = point(at.x.clamp(px(0.0), viewport.width), at.y.clamp(px(0.0), viewport.height));
+        DialogPlace { from_middle: self.start + (inside - self.from) }
+    }
 }
 
 /// The surface of a dialog: raised, `width` wide, Fluent padding, below its title bar in the looks that have one.
@@ -95,6 +169,7 @@ fn framed(kind: DialogKind, width: f32, p: &Palette) -> Div {
         .dress(&p.surface(body, State::Rest))
         .text_color(p.text)
         .text_size(px(m::FONT_BODY))
+        .child(ground())
         .children((p.look.sizes().dialog.title_bar > 0.0).then(|| title_bar(title, p)))
 }
 
@@ -127,17 +202,24 @@ pub(crate) fn veil(strength: f32, p: &Palette) -> Rgba {
     Rgba { r: 0.0, g: 0.0, b: 0.0, a }
 }
 
-/// The dialog `view` centered over a dimmed backdrop that covers the window, inside the host's `trap`. `on_outside`
+/// The dialog `view` at `place` over a dimmed backdrop that covers the window, inside the host's `trap`. `on_outside`
 /// runs for a click on the backdrop (close the dialog when that is safe), `on_close` for the close button (the
-/// dialog's Esc; `None`: the dialog draws its own).
+/// dialog's Esc; `None`: the dialog draws its own), `on_grab` for a press where the dialog can be moved, with the
+/// pointer's position. `following` is what the host adds while it follows the pointer.
+#[expect(clippy::too_many_arguments, reason = "the one place every dialog is laid over the window")]
 pub(crate) fn overlay(
     view: AnyView,
     trap: &FocusTrap,
+    place: DialogPlace,
     p: &Palette,
+    window: &Window,
     on_outside: impl Fn(&mut Window, &mut App) + 'static,
     on_close: Option<impl Fn(&mut Window, &mut App) + 'static>,
+    on_grab: impl Fn(Point<Pixels>, &mut Window, &mut App) + 'static,
+    following: Option<AnyElement>,
 ) -> impl IntoElement {
     let form = p.look.sizes().dialog;
+    let moved = place.shown(window.viewport_size());
     layer().deferred(
         div()
             .id("modal-backdrop")
@@ -156,12 +238,16 @@ pub(crate) fn overlay(
             .child(
                 super::focus::dialog_keys(trap, div().id("modal-dialog"))
                     .relative()
+                    .left(moved.x)
+                    .top(moved.y)
+                    .on_action(move |_: &Grab, window, cx| on_grab(window.mouse_position(), window, cx))
                     .occlude()
                     .max_h_full()
                     .flex()
                     .child(view)
                     .children(on_close.map(|on_close| close_button(p, on_close))),
-            ),
+            )
+            .children(following),
     )
 }
 
@@ -198,6 +284,7 @@ fn title_bar(part: Part, p: &Palette) -> impl IntoElement {
         .border_l_1()
         .border_r_1()
         .occlude()
+        .on_mouse_down(MouseButton::Left, |_, window, cx| grab(window, cx))
         .text_color(skin.ink_or(p.text))
         .dress(&skin)
         .map(|d| match p.look.pinstripes(part, p) {

@@ -757,6 +757,11 @@ impl Platform for MacPlatform {
         Ok(Box::new(window))
     }
 
+    // maynard: lights at the left, for what an application draws beside the system's own.
+    fn window_buttons(&self) -> gpui::SystemWindowButtons {
+        gpui::SystemWindowButtons::MACOS
+    }
+
     fn window_appearance(&self) -> WindowAppearance {
         unsafe {
             let app = NSApplication::sharedApplication(self.1);

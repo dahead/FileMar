@@ -195,9 +195,11 @@ impl Render for SavedSearchDialog {
         let size = self.dialog_size();
         let heading = controls::heading(title, m::FONT_HEADING, p).id("ss-title").on_mouse_down(
             MouseButton::Left,
-            cx.listener(|this, e: &MouseDownEvent, _, cx| {
+            cx.listener(|this, e: &MouseDownEvent, window, cx| {
                 if e.click_count == 2 {
                     this.toggle_maximized(cx);
+                } else {
+                    modal::grab(window, cx);
                 }
             }),
         );

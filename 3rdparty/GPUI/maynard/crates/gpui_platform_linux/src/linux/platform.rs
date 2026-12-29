@@ -1152,6 +1152,14 @@ impl Platform for LinuxPlatform {
         Some(self.with_common(|common| common.button_layout))
     }
 
+    // maynard: discs, in the places the desktop's settings give the buttons.
+    fn window_buttons(&self) -> gpui::SystemWindowButtons {
+        gpui::SystemWindowButtons {
+            manner: gpui::WindowButtonManner::Discs,
+            layout: self.with_common(|common| common.button_layout),
+        }
+    }
+
     fn text_scale_factor(&self) -> f32 {
         self.with_common(|common| common.text_scale_factor)
     }

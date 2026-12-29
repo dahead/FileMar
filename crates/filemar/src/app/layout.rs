@@ -214,7 +214,7 @@ impl Render for Root {
             .children(self.bars.palette().overlay(window, cx))
             .children(self.bars.menus().veil_overlay(p, cx))
             .children(self.bars.menus().popup_overlay(cx))
-            .children(self.dialogs.overlay(front, cx))
+            .children(self.dialogs.overlay(front, window, cx))
             .children(super::tab_drag::ghost(&self.workspace.tabs, p, window, cx))
             .children(super::overlay::render(self.bars.frame(), p, cx))
             .children(self.with_part(frame::at, window, cx, |f, wcx| f.border(p, wcx)))
