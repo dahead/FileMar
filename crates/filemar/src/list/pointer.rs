@@ -1,7 +1,7 @@
 //! Mouse handling of the list body: hover, click / Ctrl+click / Shift+click selection (on press, like Explorer),
 //! double-click opens, right-click selects, middle click opens a folder in a new tab, the rubber band from empty
-//! space (Ctrl adds to the selection) scrolling automatically when the pointer leaves the list, dragging the
-//! selection (past a small threshold) and Ctrl+wheel zoom. The canvas forwards GPUI's mouse events here; the pointer's
+//! space and from a row beside its icon and name (Ctrl adds to the selection) scrolling automatically when the
+//! pointer leaves the list, dragging the selection (past a small threshold) and Ctrl+wheel zoom. The canvas forwards GPUI's mouse events here; the pointer's
 //! state is `filemar_view::pointer`.
 
 use super::{FileList, ListEvent};
@@ -65,7 +65,11 @@ impl FileList {
                     }
                     return;
                 }
-                match hovered {
+                // A row holds its item at its grip only (details: icon and name): a press beside it draws the band,
+                // which takes the row with it. Shift extends the selection anywhere on the row.
+                let held = hovered
+                    .filter(|&row| mods.shift || self.core.pointer().grips.holds(self.core.shown().view()[row], p.x));
+                match held {
                     Some(row) => {
                         let item = self.core.shown().view()[row];
                         self.core.pointer_mut().pressed = Some(row);
@@ -88,6 +92,12 @@ impl FileList {
                         let start = self.core.viewport().to_content(p);
                         self.core.pointer_mut().band = Some(Band::new(start));
                         self.core.pointer_mut().band_tick = Some(Instant::now());
+                        if let Some(row) = hovered {
+                            let item = self.core.shown().view()[row];
+                            self.core.update_band(p);
+                            self.core.select().set_cursor(Some(item));
+                            self.core.select().set_anchor(Some(item));
+                        }
                     }
                 }
             }

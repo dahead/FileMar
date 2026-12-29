@@ -122,6 +122,8 @@ impl<'v, 'a> RowsCx<'v, 'a> {
     /// Paints the visible items of the details view (rows with the header's columns) or of a grid view, then the
     /// groups' heads; returns the visible rows (their media facts are asked for).
     pub fn paint_items(&mut self, painter: &mut Painter, frame: &Frame, ic: &mut IconCtx, style: RowsStyle) -> Rows {
+        // The rows painted now give their grips again.
+        self.vcx.core.pointer_mut().grips.clear();
         let rows = match frame.layout {
             Layout::Details { .. } => details::paint(self, painter, frame, ic, style),
             Layout::List { .. } | Layout::Grid { .. } | Layout::Lines(_) => {

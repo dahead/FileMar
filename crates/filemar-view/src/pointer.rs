@@ -1,5 +1,6 @@
 //! Where the pointer is over the list's rows and what it holds: hover, the pressed row, an armed drag of the
-//! selection, the rubber band, the tooltip of a shortened name, the action of a group's head under it. The list's mouse handling (the app) changes it.
+//! selection, the rubber band, the grips of the painted rows, the tooltip of a shortened name, the action of a
+//! group's head under it. The list's mouse handling (the app) changes it.
 
 use super::core::{ItemRef, NamedRef};
 use super::rows::{Band, GroupHit};
@@ -34,10 +35,44 @@ pub struct PointerState {
     pub rows: Vec<ItemIx>,
     /// Time of the last autoscroll step of the band.
     pub band_tick: Option<Instant>,
+    pub grips: Grips,
     /// The hovered item's name is shortened: its rectangle (window coordinates) and the item, for the tooltip
     /// (read in render, before the next paint sets it again: resolved, so other items shown by then show none).
     pub tip: Option<(Rect, ItemRef)>,
     pub zoom_wheel: ZoomWheel,
+}
+
+/// The part of a row that holds its item, in a view whose rows are wider than what they show of the item (details:
+/// icon and name): a press there takes the item, to drag it, a press on the rest of the row draws the rubber band.
+#[derive(Clone, Copy)]
+struct Grip {
+    item: ItemIx,
+    /// Its left and right edge in window coordinates.
+    left: f32,
+    right: f32,
+}
+
+/// The grips of the rows of the last paint. A row painted without one holds its item everywhere.
+#[derive(Default)]
+pub struct Grips {
+    painted: Vec<Grip>,
+}
+
+impl Grips {
+    /// A new paint begins: its rows give their grips again.
+    pub fn clear(&mut self) {
+        self.painted.clear();
+    }
+
+    /// The row of `item` holds it from `left` to `right` (window coordinates).
+    pub fn paint(&mut self, item: ItemIx, left: f32, right: f32) {
+        self.painted.push(Grip { item, left, right });
+    }
+
+    /// Whether a press at window x `x` on the row of `item` takes the item (otherwise it draws the rubber band).
+    pub fn holds(&self, item: ItemIx, x: f32) -> bool {
+        self.painted.iter().find(|g| g.item == item).is_none_or(|g| (g.left..=g.right).contains(&x))
+    }
 }
 
 /// The wheel's turning with Ctrl held, collected until it makes whole notches of one zoom step each: a touchpad sends

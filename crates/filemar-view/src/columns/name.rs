@@ -1,4 +1,5 @@
-//! The Name column: the item's icon, its name (with a tooltip when shortened) and its tags' color dots. It is the
+//! The Name column: the item's icon, its name (with a tooltip when shortened) and its tags' color dots; icon and
+//! name are the row's grip, where a press takes the item instead of drawing the rubber band. It is the
 //! master column: never hidden, it takes the width the others leave, and as every order's tie-breaker it sorts by
 //! nothing of its own.
 
@@ -51,6 +52,9 @@ impl ColumnCell for NameCell {
             let at = vcx.core.content().item_ref(item);
             vcx.core.pointer_mut().tip = Some((tip, at));
         }
+        // Icon and name hold the item; the rest of the row is free for the rubber band.
+        let name_end = x0 + f32::from(line.width());
+        vcx.core.pointer_mut().grips.paint(item, cell.left(), (name_end + m::CELL_PAD).min(cell.right()));
         painter.clipped(clip, |pt| pt.line(&line, x0, cy, Size::Body));
         if !tags.is_empty() {
             let left = x0 + f32::from(line.width()) + m::TAG_GAP;
