@@ -274,6 +274,16 @@ impl Run {
             Run::Alone | Run::Last => false,
         }
     }
+
+    /// The corners of `radius` a row has where the run ends.
+    fn corners(self, radius: f32) -> Rounding {
+        match self {
+            Run::Alone => Rounding::All(radius),
+            Run::First => Rounding::Top(radius),
+            Run::Middle => Rounding::All(0.0),
+            Run::Last => Rounding::Bottom(radius),
+        }
+    }
 }
 
 /// How a list item is right now.
