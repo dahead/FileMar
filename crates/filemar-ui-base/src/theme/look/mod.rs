@@ -133,8 +133,10 @@ pub enum Part {
     PageList,
     /// A page in the settings' list.
     PageEntry,
-    /// A drop-down list, tooltip or card over the window.
+    /// A drop-down list, menu or card over the window.
     Popup,
+    /// The small note that names what the pointer rests on.
+    Tooltip,
     /// A modal dialog.
     Dialog,
     /// A question the program cannot go on without, and its title bar.
@@ -235,6 +237,45 @@ pub enum ItemForm {
     Cell,
 }
 
+/// Where a selected row stands among the selected rows right above and below it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Run {
+    /// Neither the row above nor the one below is selected.
+    #[default]
+    Alone,
+    First,
+    Middle,
+    Last,
+}
+
+impl Run {
+    /// The place of a selected row whose neighbor `above` and `below` is selected too.
+    pub fn of(above: bool, below: bool) -> Run {
+        match (above, below) {
+            (false, false) => Run::Alone,
+            (false, true) => Run::First,
+            (true, true) => Run::Middle,
+            (true, false) => Run::Last,
+        }
+    }
+
+    /// Whether the row above belongs to it.
+    pub fn follows(self) -> bool {
+        match self {
+            Run::Middle | Run::Last => true,
+            Run::Alone | Run::First => false,
+        }
+    }
+
+    /// Whether the row below belongs to it.
+    pub fn goes_on(self) -> bool {
+        match self {
+            Run::First | Run::Middle => true,
+            Run::Alone | Run::Last => false,
+        }
+    }
+}
+
 /// How a list item is right now.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ItemStanding {
@@ -245,6 +286,8 @@ pub struct ItemStanding {
     pub pressed: bool,
     /// The list does not have the focus of the split view: its selection is gray.
     pub idle: bool,
+    /// Its place among selected rows, where the view lays rows below each other.
+    pub run: Run,
 }
 
 /// How a list item is drawn.
@@ -377,13 +420,19 @@ pub enum Behind {
     Inactive,
 }
 
-/// A question in a frame of its own, with a sign beside it and without a close button: only an answer closes it.
+/// A question in a frame of its own, without a close button: only an answer closes it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AlertForm {
     /// Width of the frame around it and its title bar.
     pub frame: f32,
-    /// Side of the sign.
-    pub sign: f32,
+    /// The caution sign beside the question; `None`: the question stands alone.
+    pub sign: Option<AlertSign>,
+}
+
+/// The caution sign beside a question.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AlertSign {
+    pub side: f32,
     /// Space between the sign and the question.
     pub gap: f32,
 }
@@ -463,10 +512,12 @@ pub struct RowForm {
     pub list_inset: f32,
     /// The entries of the navigation pane: from the pane's edges, and above and below.
     pub side_margin: V2,
+    /// Whether the grounds of selected rows below each other touch, as one piece.
+    pub merged: bool,
 }
 
 impl RowForm {
-    pub const INSET: RowForm = RowForm { list_inset: 1.0, side_margin: V2 { x: 4.0, y: 1.0 } };
+    pub const INSET: RowForm = RowForm { list_inset: 1.0, side_margin: V2 { x: 4.0, y: 1.0 }, merged: false };
 }
 
 /// How far the parts of a popup menu stay off its border.
@@ -515,12 +566,14 @@ impl GroupForm {
 }
 
 /// How the settings' page list is told from the page.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PageListForm {
     /// By a line between them.
     Divided,
     /// By a ground of its own that reaches to the dialog's edges.
     Pane,
+    /// By a card of its own that keeps `inset` off the dialog's edges.
+    Card { inset: f32 },
 }
 
 /// The plate under the two tabs of a split view.

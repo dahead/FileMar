@@ -341,7 +341,7 @@ impl Look for Windows8 {
             .inked(p.text)
             .marked(CLEAR)
             .rounded(0.0),
-            Part::Popup => Surface::filled(p.popup)
+            Part::Popup | Part::Tooltip => Surface::filled(p.popup)
                 .bordered(gray(p, p.layer, 0xA0A0A0, 0x5E5E5E))
                 .rounded(0.0)
                 .shaded([menu_shadow(p)]),
@@ -454,7 +454,11 @@ impl Look for Windows8 {
             menu: MenuForm::INSET,
             group: GroupForm::CARD,
             page_list: PageListForm::Divided,
-            switch: SwitchForm::Track { track: v2(50.0, m::SWITCH_HEIGHT), knob: v2(12.0, m::SWITCH_HEIGHT) },
+            switch: SwitchForm::Track {
+                track: v2(50.0, m::SWITCH_HEIGHT),
+                knob: v2(12.0, m::SWITCH_HEIGHT),
+                worded: true,
+            },
             arrows: super::ArrowForm::Lines,
             in_effect: super::EffectMark::Accent,
             item_line: LINE,

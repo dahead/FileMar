@@ -29,11 +29,12 @@ pub(crate) fn dialog_frame(width: f32, p: &Palette) -> Div {
     framed(DialogKind::Window, width, p)
 }
 
-/// The surface of a question with the look's sign beside its `content`, if the look has one.
+/// The surface of a question, with the look's sign beside its `content` if the look has one.
 pub(crate) fn question_frame(width: f32, content: Div, p: &Palette) -> Div {
     let Some(form) = p.look.sizes().dialog.alert else { return dialog_frame(width, p).child(content) };
-    framed(DialogKind::Question, width + form.sign + form.gap, p)
-        .child(div().flex().gap(px(form.gap)).child(caution(form.sign)).child(content.flex_1().min_w_0()))
+    let Some(sign) = form.sign else { return framed(DialogKind::Question, width, p).child(content) };
+    framed(DialogKind::Question, width + sign.side + sign.gap, p)
+        .child(div().flex().gap(px(sign.gap)).child(caution(sign.side)).child(content.flex_1().min_w_0()))
 }
 
 /// What a dialog's frame tells about it.

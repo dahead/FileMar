@@ -141,12 +141,12 @@ pub(crate) fn group_box(p: &Palette) -> Div {
         .dress(&p.surface(Part::Group, State::Rest))
 }
 
-/// A Fluent toggle switch with "On" / "Off" left of it; the caller adds `on_click`. A Tab stop that Space toggles.
+/// A toggle switch, with "On" / "Off" left of it where the look words it; the caller adds `on_click`. A Tab stop that Space toggles.
 /// `enabled: false` dims it and takes no clicks.
 pub(crate) fn switch(id: impl Into<ElementId>, on: bool, enabled: bool, p: &Palette) -> Control {
     let id = id.into();
-    let (track, size) = match p.look.sizes().switch {
-        SwitchForm::Track { track, knob } => (track, knob),
+    let (track, size, worded) = match p.look.sizes().switch {
+        SwitchForm::Track { track, knob, worded } => (track, knob, worded),
         SwitchForm::CheckBox => return check_switch(id, on, enabled, p),
     };
     let knob_inset = (track.y - size.y) / 2.0;
@@ -177,7 +177,7 @@ pub(crate) fn switch(id: impl Into<ElementId>, on: bool, enabled: bool, p: &Pale
         .gap(px(m::SETTINGS_SPACE_M + m::SETTINGS_SPACE_S))
         .min_h(px(m::CONTROL_HEIGHT))
         .text_color(if enabled { p.text } else { p.text_tertiary })
-        .child(state)
+        .children(worded.then_some(state))
         .child(switch);
     let control = control(id, inner, Kind::Toggle, p);
     if enabled { control } else { control.passive() }

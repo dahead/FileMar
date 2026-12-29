@@ -37,9 +37,10 @@ pub(super) fn paint(
     for row in rows {
         let item = vcx.core.shown().view()[row];
         let rect = frame.screen_rect(frame.layout.item_rect(row));
-        let st = ItemState::of(&*vcx.core, item, row);
         // Counted from the row's group, so every group starts with a plain row.
         let start = frame.layout.groups().start_of(row);
+        let st = ItemState::of(&*vcx.core, item, row)
+            .in_run(&*vcx.core, row, |other| frame.layout.groups().start_of(other) == start);
         let striped = style.stripes && row.since(start) % 2 == 1;
         if striped {
             painter.rect(rect, 0.0, stripe);
@@ -54,8 +55,14 @@ pub(super) fn paint(
             Some(_) => Rect::from_min_max(v2(frame.clip.left(), rect.top()), v2(frame.clip.right(), rect.bottom())),
             None => rect,
         };
-        let skin =
-            paint::background(painter, ItemPlace::Row(marked.shrink2(v2(0.0, p.look.sizes().rows.list_inset))), st, p);
+        // Where the look merges selected rows, a row reaches to the one it goes on with.
+        let rows = p.look.sizes().rows;
+        let inset = |joined: bool| if joined && rows.merged { 0.0 } else { rows.list_inset };
+        let marked = Rect::from_min_max(
+            v2(marked.left(), marked.top() + inset(st.run.follows())),
+            v2(marked.right(), marked.bottom() - inset(st.run.goes_on())),
+        );
+        let skin = paint::background(painter, ItemPlace::Row(marked), st, p);
         let under = match skin.ground {
             Some(_) => skin.under,
             None if striped => stripe,

@@ -16,7 +16,7 @@ use filemar_ui_base::anim::{self, Motion};
 use filemar_ui_base::color::RgbExt;
 use filemar_ui_base::geom::{Rect, V2, v2};
 use filemar_ui_base::text::{Align, Painter, Size, faded};
-use filemar_ui_base::theme::look::{ItemForm, ItemSkin, ItemStanding};
+use filemar_ui_base::theme::look::{ItemForm, ItemSkin, ItemStanding, Run};
 use filemar_ui_base::theme::{Palette, mix};
 use gpui::Rgba;
 
@@ -34,6 +34,8 @@ pub struct ItemState {
     pub drop_target: bool,
     /// The list is the unfocused half of a split view: a selection is gray.
     pub inactive: bool,
+    /// Its place among the selected rows right above and below it.
+    pub run: Run,
 }
 
 impl ItemState {
@@ -46,7 +48,18 @@ impl ItemState {
             focused: core.viewport().keyboard_focus() && core.sel().cursor() == Some(item),
             drop_target: core.viewport().drop_row() == Some(row),
             inactive: core.viewport().inactive(),
+            run: Run::Alone,
         }
+    }
+
+    /// The same in a view that lays its rows below each other: `joined(row)` tells whether the row `row` belongs to
+    /// the same block of rows as this one.
+    pub fn in_run(self, core: &ListCore, row: Row, joined: impl Fn(Row) -> bool) -> Self {
+        let selected = |other: Row| {
+            other != row && joined(other) && other.item(core.shown().view()).is_some_and(|i| core.sel().is_selected(i))
+        };
+        let run = if self.selected { Run::of(selected(row.back(1)), selected(row.forward(1))) } else { Run::Alone };
+        ItemState { run, ..self }
     }
 }
 
@@ -64,6 +77,7 @@ impl ItemState {
             touched: self.hovered || self.pressed || self.drop_target,
             pressed: self.pressed,
             idle: self.inactive && !self.drop_target,
+            run: self.run,
         }
     }
 }

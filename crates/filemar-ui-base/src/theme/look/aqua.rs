@@ -525,7 +525,7 @@ impl Look for Aqua {
             },
             Part::PageList => Surface::filled(CLEAR),
             Part::PageEntry => self.surface(Part::SideEntry, state, p).marked(CLEAR),
-            Part::Popup => Surface::filled(alpha(p.popup, 0.97))
+            Part::Popup | Part::Tooltip => Surface::filled(alpha(p.popup, 0.97))
                 .bordered(alpha(BLACK, night(0.7, 0.28)))
                 .rounded(WINDOW_RADIUS)
                 .engraved(CLEAR)
@@ -692,6 +692,7 @@ impl Look for Aqua {
             switch: SwitchForm::Track {
                 track: v2(m::SWITCH_WIDTH, m::SWITCH_HEIGHT),
                 knob: v2(SWITCH_KNOB, SWITCH_KNOB),
+                worded: true,
             },
             arrows: super::ArrowForm::Lines,
             in_effect: super::EffectMark::Accent,

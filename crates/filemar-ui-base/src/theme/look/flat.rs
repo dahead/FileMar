@@ -215,7 +215,7 @@ impl Look for Flat {
                     Surface::filled(trace(p.layer, state, None, 0.04, 0.02, p)).inked(p.text_secondary)
                 }
             },
-            Part::Popup => Surface::filled(p.popup)
+            Part::Popup | Part::Tooltip => Surface::filled(p.popup)
                 .bordered(mix(p.divider, p.text, 0.2))
                 .shaded([shadow(8.0, 20.0, -4.0, 0.16), shadow(2.0, 5.0, -1.0, 0.08)]),
             Part::Dialog | Part::Alert => Surface::filled(p.popup)
@@ -325,6 +325,7 @@ impl Look for Flat {
             switch: SwitchForm::Track {
                 track: v2(m::SWITCH_WIDTH, m::SWITCH_HEIGHT),
                 knob: v2(SWITCH_KNOB, SWITCH_KNOB),
+                worded: true,
             },
             arrows: super::ArrowForm::Lines,
             in_effect: super::EffectMark::Accent,

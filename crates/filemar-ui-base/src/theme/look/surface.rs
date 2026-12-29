@@ -13,6 +13,8 @@ pub enum Rounding {
     All(f32),
     /// The upper ones: it stands on what is below it.
     Top(f32),
+    /// The lower ones: it hangs from what is above it.
+    Bottom(f32),
     /// Those at the left: something is joined to its right side.
     Left(f32),
     /// Those at the right.
@@ -24,6 +26,7 @@ impl Rounding {
         let [top_left, top_right, bottom_right, bottom_left] = match self {
             Rounding::All(radius) => [radius; 4],
             Rounding::Top(radius) => [radius, radius, 0.0, 0.0],
+            Rounding::Bottom(radius) => [0.0, 0.0, radius, radius],
             Rounding::Left(radius) => [radius, 0.0, 0.0, radius],
             Rounding::Right(radius) => [0.0, radius, radius, 0.0],
         }
@@ -112,7 +115,9 @@ impl Surface {
     /// The radius of its round corners in a box `height` high, `around` where it has none of its own.
     pub fn radius_in(&self, height: f32, around: f32) -> f32 {
         match self.corners {
-            Some(Rounding::All(r) | Rounding::Top(r) | Rounding::Left(r) | Rounding::Right(r)) => r.min(height / 2.0),
+            Some(
+                Rounding::All(r) | Rounding::Top(r) | Rounding::Bottom(r) | Rounding::Left(r) | Rounding::Right(r),
+            ) => r.min(height / 2.0),
             None => around,
         }
     }

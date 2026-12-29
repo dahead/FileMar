@@ -9,8 +9,8 @@ use super::made::Made;
 use super::shade::{around, ring};
 use super::tint::{Step, accent, gray, settled, slope};
 use super::{
-    AlertForm, ArrowForm, Behind, ButtonOrder, ButtonRow, Caption, CaptionMarks, CaptionPlace, DialogCorner, DropMark,
-    EffectMark, GroupForm, HeadPlace, ItemForm, ItemSkin, ItemStanding, KnobShape, ListSheet, Look, MenuForm,
+    AlertForm, AlertSign, ArrowForm, Behind, ButtonOrder, ButtonRow, Caption, CaptionMarks, CaptionPlace, DialogCorner,
+    DropMark, EffectMark, GroupForm, HeadPlace, ItemForm, ItemSkin, ItemStanding, KnobShape, ListSheet, Look, MenuForm,
     PageListForm, PairPlate, Part, Pinstripes, PlaceMark, ProgressForm, Radii, Rounding, RowForm, ScrollForm, Sizes,
     SliderForm, SortMark, Stage, State, Surface, SwitchForm, TabForm, TickForm, TitleBarForm, TitlePlace, Titles,
 };
@@ -494,7 +494,7 @@ impl Look for MacOs8 {
                 copy(outline, LINE, 0.0),
                 BoxShadow::new(px(-LINE), px(0.0), Gray::Dim.of(p).into()).inset(),
             ]),
-            Part::Popup => Surface::filled(p.popup).bordered(outline).rounded(0.0).shaded([
+            Part::Popup | Part::Tooltip => Surface::filled(p.popup).bordered(outline).rounded(0.0).shaded([
                 copy(Gray::Shadow.of(p), LINE, LINE),
                 upper_left(light, 2.0 * LINE),
                 lower_right(Gray::Shade.of(p), 2.0 * LINE),
@@ -645,7 +645,7 @@ impl Look for MacOs8 {
                 frame: FRAME,
                 title: TitlePlace::Middle,
                 behind: Behind::Inactive,
-                alert: Some(AlertForm { frame: ALERT_FRAME, sign: 32.0, gap: 20.0 }),
+                alert: Some(AlertForm { frame: ALERT_FRAME, sign: Some(AlertSign { side: 32.0, gap: 20.0 }) }),
                 buttons: ButtonRow { gap: 12.0, order: ButtonOrder::ActionLast },
             },
             slider: SliderForm { knob: v2(17.0, 18.0), shape: KnobShape::Pointer, groove: 5.0 },
@@ -665,7 +665,7 @@ impl Look for MacOs8 {
             tick: TickForm { scale: 1.2, line: 2.0 },
             radio_dot: 6.0,
             place_mark: PlaceMark { width: 0.0, side_height: 0.0, page_height: 0.0, radius: 0.0 },
-            rows: RowForm { list_inset: 0.0, side_margin: V2::ZERO },
+            rows: RowForm { list_inset: 0.0, side_margin: V2::ZERO, merged: false },
             menu: MenuForm { row_margin: 0.0, divider_margin: 0.0, framed: true },
             group: GroupForm {
                 border: LINE,

@@ -184,8 +184,13 @@ impl ScrollForm {
 /// What turns a setting on and off.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum SwitchForm {
-    /// A knob that slides in a track, with its state in words beside it.
-    Track { track: V2, knob: V2 },
+    /// A knob that slides in a track.
+    Track {
+        track: V2,
+        knob: V2,
+        /// Whether its state stands in words beside it.
+        worded: bool,
+    },
     /// A check box.
     CheckBox,
 }

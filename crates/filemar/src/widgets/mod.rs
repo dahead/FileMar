@@ -230,7 +230,7 @@ impl Render for Tooltip {
             .py(px(4.0))
             .rounded(px(p.control_radius()))
             .border_1()
-            .dress(&p.surface(Part::Popup, State::Rest))
+            .dress(&p.surface(Part::Tooltip, State::Rest))
             .text_color(p.text)
             .text_size(px(m::FONT_SMALL))
             .when_some(filemar_ui_base::theme::ui_font(), |d, font| d.font_family(font))

@@ -82,6 +82,18 @@ fn key_down(d: &mut SettingsDialog, e: &KeyDownEvent, _: &mut Window, cx: &mut C
     cx.notify();
 }
 
+/// The page list `nav` on the look's ground for it, which reaches `reach` beyond the list at the left, above and below.
+fn on_ground(nav: Div, reach: f32, p: &Palette) -> Div {
+    let ground = div()
+        .absolute()
+        .top(px(-reach))
+        .bottom(px(-reach))
+        .left(px(-reach))
+        .right(px(-m::SETTINGS_SPACE_M))
+        .dress(&p.surface(Part::PageList, State::Rest));
+    div().relative().flex().flex_none().child(ground).child(nav.relative())
+}
+
 /// The page list `nav` with what tells it from the page.
 fn beside_page(nav: Div, p: &Palette) -> Vec<Div> {
     /// The dialog's padding, which a pane fills.
@@ -89,16 +101,8 @@ fn beside_page(nav: Div, p: &Palette) -> Vec<Div> {
     let divided = |line: Div| line.mx(px(m::SETTINGS_SPACE_M));
     match p.look.sizes().page_list {
         PageListForm::Divided => vec![nav, divided(div().w(px(1.0)).h_full().bg(p.divider))],
-        PageListForm::Pane => {
-            let ground = div()
-                .absolute()
-                .top(px(-REACH))
-                .bottom(px(-REACH))
-                .left(px(-REACH))
-                .right(px(-m::SETTINGS_SPACE_M))
-                .dress(&p.surface(Part::PageList, State::Rest));
-            vec![div().relative().flex().flex_none().child(ground).child(nav.relative()), divided(div())]
-        }
+        PageListForm::Pane => vec![on_ground(nav, REACH, p), divided(div())],
+        PageListForm::Card { inset } => vec![on_ground(nav, REACH - inset, p), divided(div())],
     }
 }
 

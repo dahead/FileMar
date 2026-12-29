@@ -355,7 +355,7 @@ impl Look for Windows10 {
                 let entry = Surface::filled(Self::touch(p.popup, state, p)).inked(p.text).rounded(0.0);
                 if chosen { entry.marked(p.accent) } else { entry }
             }
-            Part::Popup => Surface::filled(p.popup)
+            Part::Popup | Part::Tooltip => Surface::filled(p.popup)
                 .bordered(if stark(p) { p.divider } else { mix(p.popup, p.text, share::MEDIUM) })
                 .rounded(0.0)
                 .shaded([shadow(4.0, 12.0, -2.0, p.brightness.dark_or(0.6, 0.22))]),
@@ -469,7 +469,7 @@ impl Look for Windows10 {
             tick: TickForm { scale: 1.5, line: 1.5 },
             radio_dot: 10.0,
             place_mark: PlaceMark { width: 4.0, side_height: 26.0, page_height: 36.0, radius: 0.0 },
-            rows: RowForm { list_inset: 0.0, side_margin: V2::ZERO },
+            rows: RowForm { list_inset: 0.0, side_margin: V2::ZERO, merged: false },
             menu: MenuForm { row_margin: 0.0, divider_margin: 12.0, framed: false },
             group: GroupForm {
                 border: 0.0,
@@ -481,7 +481,7 @@ impl Look for Windows10 {
                 head: HeadPlace::Above,
             },
             page_list: PageListForm::Pane,
-            switch: SwitchForm::Track { track: v2(44.0, m::SWITCH_HEIGHT), knob: v2(10.0, 10.0) },
+            switch: SwitchForm::Track { track: v2(44.0, m::SWITCH_HEIGHT), knob: v2(10.0, 10.0), worded: true },
             arrows: super::ArrowForm::Lines,
             in_effect: super::EffectMark::Accent,
             item_line: 0.0,

@@ -399,7 +399,7 @@ impl Look for Tahoe {
                 Surface::filled(fill).rounded(CONTROL_RADIUS).inked(fill.text_on()).marked(CLEAR)
             }
             Part::PageEntry => Surface::filled(Self::trace(p, state, 0.0)).rounded(CONTROL_RADIUS).inked(p.text),
-            Part::Popup => Surface::filled(p.brightness.dark_or(p.popup, mix(p.popup, WHITE, 0.5)))
+            Part::Popup | Part::Tooltip => Surface::filled(p.brightness.dark_or(p.popup, mix(p.popup, WHITE, 0.5)))
                 .bordered(alpha(p.text, p.brightness.dark_or(0.16, 0.12)))
                 .rounded(POPUP_RADIUS)
                 .shaded([
@@ -534,13 +534,14 @@ impl Look for Tahoe {
             radio_dot: 6.0,
             // The shown place is told by its ground alone.
             place_mark: PlaceMark { width: 0.0, side_height: 0.0, page_height: 0.0, radius: 0.0 },
-            rows: RowForm { list_inset: 1.0, side_margin: v2(6.0, 1.0) },
+            rows: RowForm { list_inset: 1.0, side_margin: v2(6.0, 1.0), merged: false },
             menu: MenuForm { row_margin: 5.0, divider_margin: 12.0, framed: false },
             group: GroupForm::CARD,
             page_list: PageListForm::Divided,
             switch: SwitchForm::Track {
                 track: v2(SWITCH_TRACK.0, SWITCH_TRACK.1),
                 knob: v2(SWITCH_KNOB.0, SWITCH_KNOB.1),
+                worded: true,
             },
             arrows: super::ArrowForm::Lines,
             in_effect: super::EffectMark::Accent,
