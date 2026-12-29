@@ -228,13 +228,13 @@ impl Look for Windows8 {
         match part {
             Part::TabStrip => Surface::filled(p.window).bordered(alpha(Self::frame_ink(p), 0.25)),
             Part::WindowEdge => Surface::filled(CLEAR).bordered(Self::frame_edge(p)),
-            Part::CaptionButton => Surface::filled(match state {
+            Part::CaptionMinimize | Part::CaptionMaximize => Surface::filled(match state {
                 State::Hovered | State::ChosenHovered => on_frame(p.brightness.dark_or(0.16, 0.35)),
                 State::Pressed => mix(p.window, BLACK, 0.18),
                 State::Rest | State::Chosen | State::Focused | State::Disabled => CLEAR,
             })
             .inked(Self::frame_ink(p)),
-            Part::DialogMaximize => self.surface(Part::CaptionButton, state, p),
+            Part::DialogMaximize => self.surface(Part::CaptionMaximize, state, p),
             Part::DialogTitle | Part::AlertTitle => {
                 Surface::filled(p.window).bordered(Self::frame_edge(p)).inked(Self::frame_ink(p)).rounded(0.0)
             }
@@ -416,6 +416,7 @@ impl Look for Windows8 {
                 close: v2(45.0, 20.0),
                 place: CaptionPlace::AtEnd,
                 marks: CaptionMarks::Symbols,
+                mark: 12.0,
                 gap: 0.0,
                 drop: 0.0,
                 end: FRAME,
@@ -473,6 +474,7 @@ impl Look for Windows8 {
             head_line_inset: 0.0,
             list_head: Some(Rounding::All(0.0)),
             below_tab: 0.0,
+            pane_gap: 0.0,
         }
     }
 

@@ -270,7 +270,7 @@ fn close_button(p: &Palette, on_close: impl Fn(&mut Window, &mut App) + 'static)
         .top(px(form.inset.y))
         .map(|d| match form.place {
             CaptionPlace::AtEnd => d.right(px(form.inset.x)),
-            CaptionPlace::CloseFirst => d.left(px(form.inset.x)),
+            CaptionPlace::CloseFirst | CaptionPlace::AtStart => d.left(px(form.inset.x)),
         })
         .w(px(form.close.x))
         .h(px(form.close.y))

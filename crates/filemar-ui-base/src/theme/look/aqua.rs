@@ -351,7 +351,7 @@ impl Look for Aqua {
                     inner(-1.0, 0.0, 0.0, gray(p, p.window, 0x404040, 0x08090A)),
                 ]),
             Part::WindowEdge => Surface::filled(CLEAR).bordered(p.divider),
-            Part::CaptionButton => Surface::filled(match state {
+            Part::CaptionMinimize | Part::CaptionMaximize => Surface::filled(match state {
                 State::Hovered | State::ChosenHovered => mix(p.window, p.text, 0.10),
                 State::Pressed => mix(p.window, p.text, 0.06),
                 State::Rest | State::Chosen | State::Focused | State::Disabled => CLEAR,
@@ -623,7 +623,7 @@ impl Look for Aqua {
             ),
             (Sky::Day, mix(haze, accent, 0.34), mix(mix(WHITE, accent, 0.10), p.window, 0.12)),
         );
-        Some(Stage { sky, deep, lit, gap: PANE_GAP })
+        Some(Stage { sky, deep, lit })
     }
 
     fn pane_ground(&self, _: &Palette) -> Rgba {
@@ -652,6 +652,7 @@ impl Look for Aqua {
                 close: v2(m::CAPTION_BUTTON_WIDTH, m::TITLE_BAR_HEIGHT),
                 place: CaptionPlace::AtEnd,
                 marks: CaptionMarks::Symbols,
+                mark: 12.0,
                 gap: 0.0,
                 drop: m::TAB_TOP_GAP / 2.0,
                 end: 0.0,
@@ -711,6 +712,7 @@ impl Look for Aqua {
             head_line_inset: 7.0,
             list_head: Some(Rounding::Top(PANE_RADIUS)),
             below_tab: 0.0,
+            pane_gap: PANE_GAP,
         }
     }
 

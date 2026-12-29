@@ -36,6 +36,8 @@ pub enum CaptionPlace {
     AtEnd,
     /// Closing at the left end, the others at the right.
     CloseFirst,
+    /// All at the left end, closing first.
+    AtStart,
 }
 
 /// What the buttons of a window show.

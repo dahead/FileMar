@@ -360,9 +360,11 @@ impl Look for MacOs8 {
                     copy(line, LINE, 0.0),
                 ])
             }
-            Part::CaptionButton | Part::CaptionClose | Part::DialogClose | Part::DialogMaximize => {
-                self.caption(p, state)
-            }
+            Part::CaptionMinimize
+            | Part::CaptionMaximize
+            | Part::CaptionClose
+            | Part::DialogClose
+            | Part::DialogMaximize => self.caption(p, state),
             Part::DialogTitle => {
                 Surface::filled(p.window).bordered(self.outline(p)).inked(self.title_ink(p)).rounded(0.0).shaded([
                     BoxShadow::new(px(-2.0 * LINE), px(0.0), Gray::Shade.of(p).into()).inset(),
@@ -630,6 +632,7 @@ impl Look for MacOs8 {
                 close: v2(CAPTION, CAPTION),
                 place: CaptionPlace::CloseFirst,
                 marks: CaptionMarks::Boxes,
+                mark: 12.0,
                 gap: 5.0,
                 drop: 0.0,
                 end: 0.0,
@@ -694,6 +697,7 @@ impl Look for MacOs8 {
             head_line_inset: 0.0,
             list_head: Some(Rounding::All(0.0)),
             below_tab: 0.0,
+            pane_gap: 0.0,
         }
     }
 

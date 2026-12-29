@@ -255,7 +255,7 @@ impl Look for Windows10 {
         match part {
             Part::TabStrip => Surface::filled(p.window).bordered(alpha(self.title_ink(p), 0.30)),
             Part::WindowEdge => Surface::filled(CLEAR).bordered(self.edge(p)),
-            Part::CaptionButton => {
+            Part::CaptionMinimize | Part::CaptionMaximize => {
                 let ink = self.title_ink(p);
                 Surface::filled(match state {
                     State::Hovered | State::ChosenHovered => mix(p.window, ink, share::LOW),
@@ -275,7 +275,7 @@ impl Look for Windows10 {
             Part::DialogTitle | Part::AlertTitle => {
                 Surface::filled(p.window).bordered(p.window).inked(self.title_ink(p)).rounded(0.0)
             }
-            Part::DialogMaximize => self.surface(Part::CaptionButton, state, p).rounded(0.0),
+            Part::DialogMaximize => self.surface(Part::CaptionMaximize, state, p).rounded(0.0),
             Part::DialogClose => self.surface(Part::CaptionClose, state, p).rounded(0.0),
             // The front tab, the bars and the navigation pane are one gray sheet, the files a white page in it.
             Part::Frame => Surface::filled(p.layer),
@@ -436,6 +436,7 @@ impl Look for Windows10 {
                 close: v2(CAPTION.x, m::TITLE_BAR_HEIGHT),
                 place: CaptionPlace::AtEnd,
                 marks: CaptionMarks::Symbols,
+                mark: 12.0,
                 gap: 0.0,
                 drop: m::TAB_TOP_GAP / 2.0,
                 end: 0.0,
@@ -500,6 +501,7 @@ impl Look for Windows10 {
             head_line_inset: 0.0,
             list_head: Some(Rounding::All(0.0)),
             below_tab: 0.0,
+            pane_gap: 0.0,
         }
     }
 

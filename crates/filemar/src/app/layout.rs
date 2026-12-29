@@ -62,7 +62,7 @@ impl Render for Root {
         let content = self.with_part(workspace::at, window, cx, |w, wcx| w.split.render(&w.tabs, p, wcx));
         // The panes stand in the look's room, if it has one; shells alone fill the window.
         let stage = p.stage().filter(|_| bar_mode.tool_bars());
-        let gap = px(stage.map_or(0.0, |stage| stage.gap));
+        let gap = px(if bar_mode.tool_bars() { p.pane_gap() } else { 0.0 });
         let room = stage.is_some().then(|| self.bars.backdrop(cx));
         let mut root = div()
             .id("root")

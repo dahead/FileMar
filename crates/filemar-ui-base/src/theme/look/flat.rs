@@ -80,7 +80,7 @@ impl Look for Flat {
         match part {
             Part::TabStrip => Surface::filled(strip(p)).bordered(p.divider),
             Part::WindowEdge => Surface::filled(CLEAR).bordered(p.divider),
-            Part::CaptionButton => Surface::filled(match state {
+            Part::CaptionMinimize | Part::CaptionMaximize => Surface::filled(match state {
                 State::Hovered | State::ChosenHovered => mix(p.window, p.text, 0.10),
                 State::Pressed => mix(p.window, p.text, 0.06),
                 State::Rest | State::Chosen | State::Focused | State::Disabled => CLEAR,
@@ -285,6 +285,7 @@ impl Look for Flat {
                 close: v2(m::CAPTION_BUTTON_WIDTH, m::TITLE_BAR_HEIGHT),
                 place: CaptionPlace::AtEnd,
                 marks: CaptionMarks::Symbols,
+                mark: 12.0,
                 gap: 0.0,
                 drop: m::TAB_TOP_GAP / 2.0,
                 end: 0.0,
@@ -344,6 +345,7 @@ impl Look for Flat {
             head_line_inset: 7.0,
             list_head: Some(Rounding::All(0.0)),
             below_tab: 3.0,
+            pane_gap: 0.0,
         }
     }
 

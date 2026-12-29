@@ -39,8 +39,10 @@ pub enum Part {
     WindowEdge,
     /// What lies below the title bar, all together, inside the window's frame.
     WindowBody,
-    /// The buttons that minimize and maximize the window.
-    CaptionButton,
+    /// The button that folds the window away.
+    CaptionMinimize,
+    /// The button that makes the window as large as the screen, or gives it its own size back.
+    CaptionMaximize,
     /// The button that closes the window.
     CaptionClose,
     /// What the bars below the title bar lie on, all together.
@@ -267,8 +269,6 @@ pub struct Stage {
     pub deep: Rgba,
     /// The color of the light.
     pub lit: Rgba,
-    /// Space around and between the panes.
-    pub gap: f32,
 }
 
 /// The arrow at the end of a drop-down.
@@ -328,12 +328,22 @@ pub struct Caption {
     pub close: V2,
     pub place: CaptionPlace,
     pub marks: CaptionMarks,
+    /// Side of the box a button's symbol is drawn in.
+    pub mark: f32,
     /// Space between two buttons.
     pub gap: f32,
     /// How far below the button's middle its glyph stands.
     pub drop: f32,
     /// Space between the last button and the window's edge.
     pub end: f32,
+}
+
+impl Caption {
+    /// What `count` buttons side by side take of the title bar, with their distance from the window's edge.
+    pub fn room(&self, count: usize) -> f32 {
+        let count = count as f32;
+        self.end + count * self.button.x + (count - 1.0).max(0.0) * self.gap
+    }
 }
 
 /// The close button in a dialog's upper corner. It lies wholly in the dialog's padding, so it never covers the
@@ -584,6 +594,8 @@ pub struct Sizes {
     pub list_head: Option<Rounding>,
     /// Space between the front tab and the bars below it.
     pub below_tab: f32,
+    /// Space around and between the panes; 0: they lie edge to edge.
+    pub pane_gap: f32,
 }
 
 /// A way to draw the interface.
@@ -593,7 +605,7 @@ pub trait Look: Sync {
     /// The skin of a list item.
     fn item(&self, form: ItemForm, standing: ItemStanding, p: &Palette) -> ItemSkin;
 
-    /// The room behind the panes; `None`: they lie edge to edge.
+    /// The room behind the panes; `None`: they stand on the window's ground.
     fn stage(&self, p: &Palette) -> Option<Stage>;
 
     /// What a pane's content paints below itself (transparent where the pane shows).
@@ -661,7 +673,7 @@ impl Palette {
 
     /// Space around and between the panes (0: they lie edge to edge).
     pub fn pane_gap(&self) -> f32 {
-        self.stage().map_or(0.0, |stage| stage.gap)
+        self.look.sizes().pane_gap
     }
 
     /// What a pane's content paints below itself.

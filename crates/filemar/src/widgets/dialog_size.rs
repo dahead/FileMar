@@ -12,7 +12,8 @@ use filemar_ui_base::theme::look::{CaptionMarks, CaptionPlace, DressControl as _
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     Context, CursorStyle, Div, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _,
-    Pixels, Point, Size, StatefulInteractiveElement as _, Styled as _, Window, div, px, size,
+    Pixels, Point, Size, StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    size,
 };
 
 /// Which sides of a dialog follow the grip.
@@ -105,6 +106,9 @@ pub(crate) struct Resize {
     start: Size<f32>,
 }
 
+/// Space between the button that closes a dialog and the one beside it.
+const BESIDE_CLOSE: f32 = 4.0;
+
 /// The button left of the X: maximizes the dialog to the window, or gives it its own size back; `toggle` does it.
 pub(crate) fn maximize_button<V: 'static>(
     id: &'static str,
@@ -126,10 +130,11 @@ pub(crate) fn maximize_button<V: 'static>(
         .id(id)
         .absolute()
         .top(px(corner.inset.y))
-        .right(px(match corner.place {
-            CaptionPlace::AtEnd => corner.inset.x + corner.close.x + 4.0,
-            CaptionPlace::CloseFirst => corner.inset.x,
-        }))
+        .map(|d| match corner.place {
+            CaptionPlace::AtEnd => d.right(px(corner.inset.x + corner.close.x + BESIDE_CLOSE)),
+            CaptionPlace::CloseFirst => d.right(px(corner.inset.x)),
+            CaptionPlace::AtStart => d.left(px(corner.inset.x + corner.close.x + BESIDE_CLOSE)),
+        })
         .size(px(side))
         .flex()
         .items_center()
