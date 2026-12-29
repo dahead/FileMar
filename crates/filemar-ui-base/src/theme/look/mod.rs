@@ -1,8 +1,9 @@
 //! How the interface is drawn: a control names the [`Part`] it is and the [`State`] it is in, and the palette's
 //! [`Look`] gives it the [`Surface`] to wear ([`Dress`]). The looks are [`Flat`] (plain surfaces), [`Aqua`]
 //! (metal and glass in front of a [`Stage`] of real depth), [`Windows8`] (square, in a colored window frame),
-//! [`Windows10`] (flat blocks below a title bar in the accent color) and [`MacOs8`] (gray plates in hard light below a
-//! title bar with pinstripes); no control knows which one is on.
+//! [`Windows10`] (flat blocks below a title bar in the accent color), [`MacOs8`] (gray plates in hard light below a
+//! title bar with pinstripes) and [`Tahoe`] (panels and capsules of glass floating on one ground); no control knows
+//! which one is on.
 
 mod aqua;
 mod flat;
@@ -11,6 +12,7 @@ mod macos8;
 mod made;
 mod shade;
 mod surface;
+mod tahoe;
 mod tint;
 mod windows10;
 mod windows8;
@@ -23,6 +25,7 @@ pub use forms::{
 };
 pub use macos8::MacOs8;
 pub use surface::{Dress, DressControl, Rounding, Surface};
+pub use tahoe::Tahoe;
 pub use windows8::Windows8;
 pub use windows10::Windows10;
 

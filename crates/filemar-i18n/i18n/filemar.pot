@@ -5016,6 +5016,9 @@ msgstr ""
 msgid "prefs.look_macos8"
 msgstr ""
 
+msgid "prefs.look_tahoe"
+msgstr ""
+
 msgid "prefs.look_windows10"
 msgstr ""
 

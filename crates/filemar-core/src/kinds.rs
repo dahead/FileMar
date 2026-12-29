@@ -301,6 +301,9 @@ pub enum InterfaceLook {
     MacOs8,
     /// Flat gray panes and solid blocks below a title bar in the accent color, like the apps of Windows 10.
     Windows10,
+    /// Panels and capsules of glass floating on one ground, with the window's buttons as colored lights, like
+    /// macOS 26 Tahoe.
+    Tahoe,
 }
 
 impl Choice for InterfaceLook {
@@ -308,6 +311,7 @@ impl Choice for InterfaceLook {
         InterfaceLook::Flat,
         InterfaceLook::MacOs8,
         InterfaceLook::Aqua,
+        InterfaceLook::Tahoe,
         InterfaceLook::Windows8,
         InterfaceLook::Windows10,
     ];
@@ -319,6 +323,7 @@ impl Choice for InterfaceLook {
             InterfaceLook::MacOs8 => tr_mark!("prefs.look_macos8"),
             InterfaceLook::Windows8 => tr_mark!("prefs.look_windows8"),
             InterfaceLook::Windows10 => tr_mark!("prefs.look_windows10"),
+            InterfaceLook::Tahoe => tr_mark!("prefs.look_tahoe"),
         }
     }
 }

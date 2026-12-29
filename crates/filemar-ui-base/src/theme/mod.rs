@@ -85,6 +85,7 @@ pub fn in_look(colors: &'static Palette, standing: Standing, cx: &gpui::App) -> 
         InterfaceLook::Windows8 => look::Windows8::new(active).palette(colors),
         InterfaceLook::MacOs8 => look::MacOs8::new(standing == Standing::Front).palette(colors),
         InterfaceLook::Windows10 => look::Windows10::new(active).palette(colors),
+        InterfaceLook::Tahoe => look::Tahoe::new(active).palette(colors),
     }
 }
 

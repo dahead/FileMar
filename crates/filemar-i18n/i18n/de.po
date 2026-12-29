@@ -5016,6 +5016,9 @@ msgstr "Flach"
 msgid "prefs.look_macos8"
 msgstr "Mac OS 8"
 
+msgid "prefs.look_tahoe"
+msgstr "macOS Tahoe"
+
 msgid "prefs.look_windows10"
 msgstr "Windows 10"
 
