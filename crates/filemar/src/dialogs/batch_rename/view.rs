@@ -11,6 +11,7 @@ use super::plan::Coverage;
 use super::presets::PresetMenu;
 use crate::app_state::settings_store::SettingsStore;
 use crate::widgets::controls::{self, icon_choices, icon_toggle, label_column, small_button};
+use crate::widgets::corner::{Corner, CornerButton};
 use crate::widgets::dropdown::dropdown;
 use crate::widgets::{CheckState, TextInput, Tooltip, button, check_box, checkbox, drag, primary_button, text_field};
 use crate::widgets::{dialog_size, modal};
@@ -76,13 +77,12 @@ impl Render for BatchRename {
                     }
                 }),
             );
-        let corner = p.look.sizes().dialog;
         let header = div()
             .flex()
             .items_center()
             .gap(px(12.0))
             .mb(px(10.0))
-            .mr(px(corner.taken(corner.close.x + corner.close.y + 8.0)))
+            .mr(px(Corner::of(p).taken(&[CornerButton::Maximize, CornerButton::Close])))
             .child(title)
             .child(preset_menu(self, p, cx));
         frame

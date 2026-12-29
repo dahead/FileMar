@@ -8,6 +8,7 @@ use super::rows::{PropertyField, row};
 use crate::app_state::settings_store::SettingsStore;
 use crate::dialogs::base::DialogEvent;
 use crate::widgets::controls;
+use crate::widgets::corner::{Corner, CornerButton};
 use crate::widgets::dropdown::{dropdown, value_entries};
 use crate::widgets::selectable;
 use crate::widgets::{Tooltip, button, modal, text_field};
@@ -71,11 +72,9 @@ impl Render for Properties {
                 cx.stop_propagation();
             }))
             .child(
-                controls::heading(title, m::FONT_HEADING, p).mb(px(8.0)).pr(px(p
-                    .look
-                    .sizes()
-                    .dialog
-                    .taken(p.look.sizes().dialog.close.x))),
+                controls::heading(title, m::FONT_HEADING, p)
+                    .mb(px(8.0))
+                    .pr(px(Corner::of(p).taken(&[CornerButton::Close]))),
             )
             .child(body)
             .child(footer(self, p, cx))

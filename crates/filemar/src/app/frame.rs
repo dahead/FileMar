@@ -7,7 +7,6 @@ use super::frame;
 use super::nav_pane;
 use super::navigator;
 use super::part::{CommandTarget, WinCx, WinRead, WindowRequest};
-use super::title_bar::Caption;
 use crate::app_state::settings_store::SettingsStore;
 use crate::commands::Cmd;
 use crate::glyphs;
@@ -28,7 +27,7 @@ use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, App, ClickEvent, Context, CursorStyle, Entity, FocusHandle, InteractiveElement as _, IntoElement,
     MouseButton, ParentElement as _, ResizeEdge, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _,
-    Subscription, Window, WindowBounds, WindowHandle, div, px,
+    Subscription, Window, WindowBounds, WindowButton, WindowHandle, div, px,
 };
 use gpui_focus::{FocusTrap, PreviousFocus, Restored};
 
@@ -67,7 +66,7 @@ pub(super) struct Frame {
     /// The title bar was pressed: moving the pointer starts moving the window (Linux; Windows does it itself).
     title_move: bool,
     /// The caption button under the pointer (the close glyph turns white on red).
-    caption_hover: Option<Caption>,
+    caption_hover: Option<WindowButton>,
     /// The name the OS window title last showed (the title is "{name} – filemar"); `None` before it was set.
     shown_name: Option<String>,
     /// The window under a detached tab drag, which shows a gap for the tabs.
@@ -200,11 +199,11 @@ impl Frame {
     pub(super) fn take_title_press(&mut self) -> bool {
         std::mem::take(&mut self.title_move)
     }
-    pub(super) fn caption_hovered(&self, caption: Caption) -> bool {
+    pub(super) fn caption_hovered(&self, caption: WindowButton) -> bool {
         self.caption_hover == Some(caption)
     }
     /// The pointer is over caption button `caption` (`None`: over none); true when that changed.
-    pub(super) fn hover_caption(&mut self, caption: Option<Caption>) -> bool {
+    pub(super) fn hover_caption(&mut self, caption: Option<WindowButton>) -> bool {
         let changed = self.caption_hover != caption;
         self.caption_hover = caption;
         changed

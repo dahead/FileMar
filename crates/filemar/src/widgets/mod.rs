@@ -10,6 +10,7 @@ pub(crate) mod bounded;
 pub(crate) mod color_pick;
 pub(crate) mod context_press;
 pub(crate) mod controls;
+pub(crate) mod corner;
 pub(crate) mod dialog_size;
 pub(crate) mod drag;
 pub(crate) mod dropdown;

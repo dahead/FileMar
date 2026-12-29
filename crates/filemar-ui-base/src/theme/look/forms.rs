@@ -3,7 +3,7 @@
 
 use super::super::metrics as m;
 use crate::geom::V2;
-use gpui::Rgba;
+use gpui::{Rgba, WindowButton, WindowButtonLayout};
 
 /// How the window's title bar holds the tabs.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -38,6 +38,19 @@ pub enum CaptionPlace {
     CloseFirst,
     /// All at the left end, closing first.
     AtStart,
+}
+
+impl CaptionPlace {
+    /// Which of a window's buttons stand at which end of its title bar, from left to right.
+    pub fn layout(self) -> WindowButtonLayout {
+        use WindowButton::{Close, Maximize, Minimize};
+        let (left, right) = match self {
+            CaptionPlace::AtEnd => ([None; 3], [Some(Minimize), Some(Maximize), Some(Close)]),
+            CaptionPlace::CloseFirst => ([Some(Close), None, None], [Some(Maximize), Some(Minimize), None]),
+            CaptionPlace::AtStart => ([Some(Close), Some(Minimize), Some(Maximize)], [None; 3]),
+        };
+        WindowButtonLayout { left, right }
+    }
 }
 
 /// What the buttons of a window show.

@@ -7,10 +7,8 @@
 //! a dialog inside the window with the mouse ([`DialogPlace`]): pressed on its free ground or its title bar, not on
 //! one of its controls.
 
-use crate::glyphs::{Glyph, glyph};
-use filemar_ui_base::theme::look::{
-    Behind, ButtonOrder, CaptionMarks, CaptionPlace, Dress as _, DressControl as _, Part, Pinstripes, State, TitlePlace,
-};
+use super::corner::{Corner, CornerButton};
+use filemar_ui_base::theme::look::{Behind, ButtonOrder, Dress as _, Part, Pinstripes, State, TitlePlace};
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
     AnyElement, AnyView, App, Bounds, Div, HitboxBehavior, InteractiveElement as _, IntoElement, MouseButton,
@@ -350,27 +348,8 @@ fn pinstripes(lines: Pinstripes) -> impl IntoElement {
 /// The X in the dialog's top corner, in its title bar or wholly inside the frame's padding: clear of the title, the content and a
 /// scroll bar at the content's right edge.
 fn close_button(p: &Palette, on_close: impl Fn(&mut Window, &mut App) + 'static) -> impl IntoElement {
-    let form = p.look.sizes().dialog;
-    let ink = p.surface(Part::DialogClose, State::Rest).ink_or(p.text_secondary);
-    div()
-        .id("modal-close")
-        .absolute()
-        .top(px(form.inset.y))
-        .map(|d| match form.place {
-            CaptionPlace::AtEnd => d.right(px(form.inset.x)),
-            CaptionPlace::CloseFirst | CaptionPlace::AtStart => d.left(px(form.inset.x)),
-        })
-        .w(px(form.close.x))
-        .h(px(form.close.y))
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(px(p.control_radius()))
-        .dress_as(Part::DialogClose, State::Rest, p)
-        .children(match p.look.sizes().caption.marks {
-            CaptionMarks::Symbols => Some(glyph(Glyph::Close, form.close.y, ink)),
-            CaptionMarks::Boxes => None,
-        })
+    Corner::of(p)
+        .button("modal-close", CornerButton::Close, false, p)
         .tooltip(super::Tooltip::text(format!(
             "{}  {}",
             filemar_i18n::t("common.close"),

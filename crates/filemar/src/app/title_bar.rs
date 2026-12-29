@@ -9,77 +9,97 @@ use super::part::WinCx;
 use super::window_link;
 use super::window_link::WindowLink;
 use crate::commands::{Cmd, Command};
-use crate::glyphs::{self, Glyph};
+use crate::glyphs;
 use crate::tabs::geometry::Strip;
-use crate::widgets::{Tooltip, modal};
+use crate::widgets::{Tooltip, corner, modal};
 use filemar_i18n::t;
 use filemar_platform::CaptionButtons;
-use filemar_ui_base::theme::look::{
-    CaptionMarks, CaptionPlace, Dress as _, DressControl as _, Part, State, TitleBarForm,
-};
+use filemar_ui_base::theme::look::{self, Dress as _, DressControl as _, Part, State, TitleBarForm};
 use filemar_ui_base::theme::{self, Palette, metrics as m};
 use gpui::{
-    AnyElement, App, ClickEvent, Context, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
-    ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, WindowControlArea, div,
-    prelude::FluentBuilder as _, px,
+    AnyElement, App, ClickEvent, Context, Div, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
+    ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, WindowButton, WindowButtonSide,
+    WindowControlArea, div, prelude::FluentBuilder as _, px,
 };
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum Caption {
-    Minimize,
-    Maximize,
-    Close,
+/// The part a look's own `button` is.
+fn part(button: WindowButton) -> Part {
+    match button {
+        WindowButton::Minimize => Part::CaptionMinimize,
+        WindowButton::Maximize => Part::CaptionMaximize,
+        WindowButton::Close => Part::CaptionClose,
+    }
 }
 
-impl Caption {
-    const ALL: [Caption; 3] = [Caption::Minimize, Caption::Maximize, Caption::Close];
+/// Who shows the window's buttons in the title bar, and how.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Buttons {
+    /// The system shows its own at the left; the title bar leaves them room.
+    Native,
+    /// The look's own, drawn here.
+    Look(look::Caption),
+}
 
-    /// Whether it stands at the start of the title bar.
-    fn at_start(self, place: CaptionPlace) -> bool {
-        match place {
-            CaptionPlace::AtEnd => false,
-            CaptionPlace::CloseFirst => self == Caption::Close,
-            CaptionPlace::AtStart => true,
+impl Buttons {
+    /// As the system and the look of `p` have them.
+    fn of(p: &Palette) -> Self {
+        match filemar_platform::current().capabilities().caption_buttons {
+            CaptionButtons::SystemLeft => Buttons::Native,
+            CaptionButtons::App => Buttons::Look(p.look.sizes().caption),
         }
     }
 
-    /// How many of the window's buttons stand at the start of the title bar.
-    fn count_at_start(place: CaptionPlace) -> usize {
-        Caption::ALL.iter().filter(|caption| caption.at_start(place)).count()
-    }
-
-    /// The part its button is.
-    fn part(self) -> Part {
+    /// The buttons drawn at `side` of the bar, from left to right: none in full screen.
+    fn at(self, side: WindowButtonSide, window: &Window) -> Vec<WindowButton> {
+        if window.is_fullscreen() {
+            return Vec::new();
+        }
         match self {
-            Caption::Minimize => Part::CaptionMinimize,
-            Caption::Maximize => Part::CaptionMaximize,
-            Caption::Close => Part::CaptionClose,
+            Buttons::Native => Vec::new(),
+            Buttons::Look(form) => form.place.layout().on(side),
         }
     }
 
-    /// Its place among those at the same end.
-    fn order(self, place: CaptionPlace) -> u8 {
-        match (place, self) {
-            (CaptionPlace::AtEnd, Caption::Minimize)
-            | (CaptionPlace::CloseFirst, Caption::Maximize)
-            | (CaptionPlace::AtStart, Caption::Close) => 0,
-            (CaptionPlace::AtEnd, Caption::Maximize)
-            | (CaptionPlace::CloseFirst | CaptionPlace::AtStart, Caption::Minimize) => 1,
-            (CaptionPlace::AtEnd | CaptionPlace::CloseFirst, Caption::Close)
-            | (CaptionPlace::AtStart, Caption::Maximize) => 2,
+    /// Space between two buttons.
+    fn gap(self) -> f32 {
+        match self {
+            Buttons::Native => 0.0,
+            Buttons::Look(form) => form.gap,
         }
     }
 
-    /// What its button shows; `maximized`: the window is.
-    fn glyph(self, marks: CaptionMarks, maximized: bool) -> Option<Glyph> {
-        match (marks, self) {
-            (CaptionMarks::Symbols, Caption::Minimize) => Some(Glyph::Minimize),
-            (CaptionMarks::Symbols, Caption::Maximize) if maximized => Some(Glyph::Restore),
-            (CaptionMarks::Symbols, Caption::Maximize) => Some(Glyph::Maximize),
-            (CaptionMarks::Symbols, Caption::Close) => Some(Glyph::Close),
-            (CaptionMarks::Boxes, Caption::Minimize) => Some(Glyph::FoldBox),
-            (CaptionMarks::Boxes, Caption::Maximize) => Some(Glyph::ZoomBox),
-            (CaptionMarks::Boxes, Caption::Close) => None,
+    /// Space between the outermost button and the window's edge.
+    fn edge(self) -> f32 {
+        match self {
+            Buttons::Native => 0.0,
+            Buttons::Look(form) => form.end,
+        }
+    }
+
+    /// Width of one button that does not close.
+    fn width(self) -> f32 {
+        match self {
+            Buttons::Native => 0.0,
+            Buttons::Look(form) => form.button.x,
+        }
+    }
+
+    /// A row for buttons side by side.
+    fn row(self) -> Div {
+        div().flex().flex_none().gap(px(self.gap()))
+    }
+
+    /// Where the tabs begin, and what the buttons at the bar's end take of it.
+    fn beside_tabs(self, window: &Window) -> (f32, f32) {
+        if window.is_fullscreen() {
+            return (m::TITLE_BAR_LEFT_GAP, 0.0);
+        }
+        match self {
+            Buttons::Native => (m::TITLE_BAR_SYSTEM_BUTTONS_GAP, 0.0),
+            Buttons::Look(form) => match form.place.layout().on(WindowButtonSide::Left).len() {
+                0 => (m::TITLE_BAR_LEFT_GAP, 3.0 * m::CAPTION_BUTTON_WIDTH),
+                at_start => (form.room(at_start) + BESIDE_CAPTIONS, 0.0),
+            },
         }
     }
 }
@@ -119,15 +139,7 @@ pub(super) fn tab_area(p: &Palette, window: &Window) -> Strip {
         let right = (width - side).max(side + 2.0 * m::NEW_TAB_BUTTON);
         return Strip { left: side, right, top: head_height(head), bottom: height(p) };
     }
-    let form = p.look.sizes().caption;
-    let at_start = Caption::count_at_start(form.place);
-    // A fullscreen window has no buttons, whoever draws them.
-    let (left, captions) = match filemar_platform::current().capabilities().caption_buttons {
-        _ if window.is_fullscreen() => (m::TITLE_BAR_LEFT_GAP, 0.0),
-        CaptionButtons::App if at_start > 0 => (form.room(at_start) + BESIDE_CAPTIONS, 0.0),
-        CaptionButtons::App => (m::TITLE_BAR_LEFT_GAP, 3.0 * m::CAPTION_BUTTON_WIDTH),
-        CaptionButtons::SystemLeft => (m::TITLE_BAR_SYSTEM_BUTTONS_GAP, 0.0),
-    };
+    let (left, captions) = Buttons::of(p).beside_tabs(window);
     Strip {
         left,
         right: (width - captions - m::TITLE_BAR_RIGHT_GAP).max(left + 2.0 * m::NEW_TAB_BUTTON),
@@ -139,7 +151,6 @@ pub(super) fn tab_area(p: &Palette, window: &Window) -> Strip {
 impl Frame {
     /// The title bar around `tabs` (the workspace's tab bar in [`tab_area`]).
     pub(super) fn title_bar(&self, tabs: AnyElement, p: &'static Palette, wcx: &mut WinCx<'_, '_>) -> AnyElement {
-        let fullscreen = wcx.window.is_fullscreen();
         let maximized = wcx.window.is_maximized();
         let system_caption = system_caption();
         // The title bar is the system's caption area only where no tab, chip or split handle is under the pointer and
@@ -176,50 +187,61 @@ impl Frame {
                 }
             })
             .on_mouse_down(MouseButton::Right, |e: &MouseDownEvent, window, _| window.show_window_menu(e.position));
-        let own_buttons = filemar_platform::current().capabilities().caption_buttons == CaptionButtons::App;
-        let captions: &[Caption] = if own_buttons && !fullscreen { &Caption::ALL } else { &[] };
-        let place = p.look.sizes().caption.place;
-        let mut side = |at_start: bool| -> Vec<AnyElement> {
-            let mut captions: Vec<Caption> =
-                captions.iter().copied().filter(|caption| caption.at_start(place) == at_start).collect();
-            captions.sort_by_key(|caption| caption.order(place));
-            captions.into_iter().map(|c| self.caption_button(c, maximized, p, cx).into_any_element()).collect()
+        let buttons = Buttons::of(p);
+        let mut side = |side: WindowButtonSide| -> Vec<AnyElement> {
+            let shown = buttons.at(side, wcx.window);
+            shown.into_iter().map(|b| self.button(buttons, b, maximized, p, cx)).collect()
         };
-        let (start, end) = (side(true), side(false));
+        let (start, end) = (side(WindowButtonSide::Left), side(WindowButtonSide::Right));
         match p.look.sizes().title_bar {
             TitleBarForm::Joined => {
-                let form = p.look.sizes().caption;
                 // Buttons at the start stand on the middle line of the bar, off the window's edge.
-                let first = div().absolute().left(px(form.end)).top_0().bottom_0().flex().items_center();
-                let first = first.gap(px(form.gap)).children(start);
-                bar.justify_end().child(tabs).child(first).children(end)
+                let first = buttons.row().absolute().left(px(buttons.edge())).top_0().bottom_0().items_center();
+                let last = buttons.row().mr(px(buttons.edge()));
+                bar.justify_end().child(tabs).child(first.children(start)).child(last.children(end))
             }
             TitleBarForm::Headed { head, .. } => {
                 let side = frame::margin(p, wcx.window) - 1.0;
                 // The line the tabs stand on: the upper one around the window's body.
                 let line = div().absolute().bottom_0().left(px(side)).right(px(side)).h(px(1.0));
                 let line = line.bg(p.surface(Part::TabStrip, State::Rest).border);
-                bar.child(self.head(head_height(head), start, end, p, wcx.window)).child(line).child(tabs)
+                bar.child(self.head(head_height(head), buttons, start, end, p, wcx.window)).child(line).child(tabs)
             }
         }
         .into_any_element()
+    }
+
+    /// `button` of the window as `buttons` have it.
+    fn button(
+        &self,
+        buttons: Buttons,
+        button: WindowButton,
+        maximized: bool,
+        p: &Palette,
+        cx: &mut Context<Root>,
+    ) -> AnyElement {
+        match buttons {
+            // The system shows them itself.
+            Buttons::Native => gpui::Empty.into_any_element(),
+            Buttons::Look(form) => self.caption_button(form, button, maximized, p, cx).into_any_element(),
+        }
     }
 
     /// The bar with the window's title above the tabs, `height` high, with the buttons at its `start` and `end`.
     fn head(
         &self,
         height: f32,
+        buttons: Buttons,
         start: Vec<AnyElement>,
         end: Vec<AnyElement>,
         p: &'static Palette,
         window: &Window,
     ) -> impl IntoElement {
-        let gap = p.look.sizes().caption.gap;
+        let gap = buttons.gap();
         let skin = p.surface(Part::DialogTitle, State::Rest);
         // The title stands in the middle of the window, whatever lies beside it.
-        let beside = |buttons: Vec<AnyElement>| div().flex().flex_none().items_center().gap(px(gap)).children(buttons);
-        let form = p.look.sizes().caption;
-        let width = |buttons: &[AnyElement]| buttons.len() as f32 * (form.button.x + form.gap);
+        let beside = |shown: Vec<AnyElement>| buttons.row().items_center().children(shown);
+        let width = |shown: &[AnyElement]| shown.len() as f32 * (buttons.width() + gap);
         let lean = width(&end) - width(&start);
         div()
             .absolute()
@@ -227,7 +249,7 @@ impl Frame {
             .left_0()
             .right_0()
             .h(px(height))
-            .px(px(p.look.sizes().caption.end + frame::margin(p, window)))
+            .px(px(buttons.edge() + frame::margin(p, window)))
             .flex()
             .items_center()
             .gap(px(gap))
@@ -242,26 +264,30 @@ impl Frame {
             .child(beside(end))
     }
 
+    /// What the tooltip of `button` says.
+    fn tip(button: WindowButton, maximized: bool, cx: &App) -> String {
+        match button {
+            WindowButton::Minimize => t("window.minimize").to_owned(),
+            WindowButton::Maximize if maximized => t("window.restore_down").to_owned(),
+            WindowButton::Maximize => t("window.maximize").to_owned(),
+            WindowButton::Close => Command::get(Cmd::CloseWindow).tooltip_as(t("common.close"), cx),
+        }
+    }
+
+    /// The look's own button for `caption`, in the look's `form`.
     fn caption_button(
         &self,
-        caption: Caption,
+        form: look::Caption,
+        caption: WindowButton,
         maximized: bool,
         p: &Palette,
         cx: &mut Context<Root>,
     ) -> impl IntoElement {
-        let close = caption == Caption::Close;
+        let close = caption == WindowButton::Close;
         let hovered = self.caption_hovered(caption);
-        let form = p.look.sizes().caption;
-        let (part, size) = (caption.part(), if close { form.close } else { form.button });
+        let (part, size) = (part(caption), if close { form.close } else { form.button });
         let glyph_color = p.surface(part, if hovered { State::Hovered } else { State::Rest }).mark_or(p.text);
-        let (area, tip) = match caption {
-            Caption::Minimize => (WindowControlArea::Min, t("window.minimize").to_owned()),
-            Caption::Maximize if maximized => (WindowControlArea::Max, t("window.restore_down").to_owned()),
-            Caption::Maximize => (WindowControlArea::Max, t("window.maximize").to_owned()),
-            Caption::Close => {
-                (WindowControlArea::Close, Command::get(Cmd::CloseWindow).tooltip_as(t("common.close"), cx))
-            }
-        };
+        let tip = Self::tip(caption, maximized, cx);
         div()
             .id(("caption", caption as usize))
             .flex()
@@ -273,8 +299,7 @@ impl Frame {
             // Where the button is as high as the bar, its glyph is on the center line of the tabs, which start below
             // the window's edge.
             .pt(px(2.0 * form.drop))
-            .when(close && form.place == CaptionPlace::AtEnd, |d| d.mr(px(form.end)))
-            .window_control_area(area)
+            .window_control_area(caption.control_area())
             .dress_as(part, State::Rest, p)
             .tooltip(Tooltip::text(tip))
             .on_hover(cx.listener(move |root, over: &bool, window, cx| {
@@ -291,12 +316,19 @@ impl Frame {
             // never toggled on its own: only a double click maximized. `WindowControlArea::Max` stays for the
             // system's hit test, which shows the snap layouts on hover.
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .on_click(cx.listener(move |root, _, window, cx| match caption {
-                // Into the taskbar, also while filemar runs in the background (like Teams or Slack).
-                Caption::Minimize => window.minimize_window(),
-                Caption::Maximize => toggle_maximized(window),
-                Caption::Close => root.with_part(window_link::at, window, cx, WindowLink::close),
-            }))
-            .children(caption.glyph(form.marks, maximized).map(|glyph| glyphs::glyph(glyph, form.mark, glyph_color)))
+            .on_click(cx.listener(move |root, _, window, cx| root.press_button(caption, window, cx)))
+            .children(corner::mark(form.marks, caption, maximized).map(|g| glyphs::glyph(g, form.mark, glyph_color)))
+    }
+}
+
+impl Root {
+    /// What a click on `button` of the window does.
+    fn press_button(&mut self, button: WindowButton, window: &mut Window, cx: &mut Context<Self>) {
+        match button {
+            // Into the taskbar, also while filemar runs in the background (like Teams or Slack).
+            WindowButton::Minimize => window.minimize_window(),
+            WindowButton::Maximize => toggle_maximized(window),
+            WindowButton::Close => self.with_part(window_link::at, window, cx, WindowLink::close),
+        }
     }
 }

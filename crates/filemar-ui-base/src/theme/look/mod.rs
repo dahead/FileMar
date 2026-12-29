@@ -472,14 +472,6 @@ pub enum TitlePlace {
     Start,
 }
 
-impl DialogCorner {
-    /// What buttons `width` wide in the corner take from the dialog's first line: nothing where they lie in a title
-    /// bar.
-    pub fn taken(&self, width: f32) -> f32 {
-        if self.title_bar > 0.0 { 0.0 } else { width }
-    }
-}
-
 /// The letters of titles.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Titles {
