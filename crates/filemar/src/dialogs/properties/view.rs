@@ -54,7 +54,7 @@ impl Render for Properties {
         if self.page_is_file() {
             body = body.child(hash_row(self, p, window, cx));
         }
-        modal::dialog_frame(m::PROPERTIES_WIDTH, p)
+        modal::dialog_frame(m::PROPERTIES_WIDTH, p, cx)
             .id("properties")
             .track_focus(self.focus())
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
@@ -74,7 +74,7 @@ impl Render for Properties {
             .child(
                 controls::heading(title, m::FONT_HEADING, p)
                     .mb(px(8.0))
-                    .pr(px(Corner::of(p).taken(&[CornerButton::Close]))),
+                    .pr(px(Corner::of(p, cx).taken(&[CornerButton::Close]))),
             )
             .child(body)
             .child(footer(self, p, cx))

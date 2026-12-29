@@ -149,7 +149,7 @@ impl Render for OpenWith {
         } else {
             crate::widgets::controls::disabled_button("open", t("common.open"), p)
         };
-        modal::dialog_frame(m::DIALOG_WIDTH, p)
+        modal::dialog_frame(m::DIALOG_WIDTH, p, cx)
             .id("open-with")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key_down))

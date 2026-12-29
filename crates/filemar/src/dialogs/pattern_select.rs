@@ -115,7 +115,7 @@ impl Render for PatternSelect {
             });
         });
         let status_color = if self.match_count() == Some(0) { Tone::Error.color(p) } else { p.text_secondary };
-        modal::dialog_frame(m::CONFIRM_WIDTH, p)
+        modal::dialog_frame(m::CONFIRM_WIDTH, p, cx)
             .id("pattern_select")
             .on_key_down(cx.listener(|_, e: &KeyDownEvent, _, cx| {
                 if Key::of(&e.keystroke) == Some(Key::Escape) {

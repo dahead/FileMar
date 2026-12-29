@@ -97,15 +97,15 @@ impl DialogMove {
 }
 
 /// The surface of a dialog: raised, `width` wide, Fluent padding, below its title bar in the looks that have one.
-pub(crate) fn dialog_frame(width: f32, p: &Palette) -> Div {
-    framed(DialogKind::Window, width, p)
+pub(crate) fn dialog_frame(width: f32, p: &Palette, cx: &App) -> Div {
+    framed(DialogKind::Window, width, p, cx)
 }
 
 /// The surface of a question, with the look's sign beside its `content` if the look has one.
-pub(crate) fn question_frame(width: f32, content: Div, p: &Palette) -> Div {
-    let Some(form) = p.look.sizes().dialog.alert else { return dialog_frame(width, p).child(content) };
-    let Some(sign) = form.sign else { return framed(DialogKind::Question, width, p).child(content) };
-    framed(DialogKind::Question, width + sign.side + sign.gap, p)
+pub(crate) fn question_frame(width: f32, content: Div, p: &Palette, cx: &App) -> Div {
+    let Some(form) = p.look.sizes().dialog.alert else { return dialog_frame(width, p, cx).child(content) };
+    let Some(sign) = form.sign else { return framed(DialogKind::Question, width, p, cx).child(content) };
+    framed(DialogKind::Question, width + sign.side + sign.gap, p, cx)
         .child(div().flex().gap(px(sign.gap)).child(caution(sign.side)).child(content.flex_1().min_w_0()))
 }
 
@@ -153,7 +153,7 @@ fn caution(side: f32) -> impl IntoElement {
     .flex_none()
 }
 
-fn framed(kind: DialogKind, width: f32, p: &Palette) -> Div {
+fn framed(kind: DialogKind, width: f32, p: &Palette, cx: &App) -> Div {
     let (body, title) = kind.parts();
     div()
         .relative()
@@ -168,7 +168,7 @@ fn framed(kind: DialogKind, width: f32, p: &Palette) -> Div {
         .text_color(p.text)
         .text_size(px(m::FONT_BODY))
         .child(ground())
-        .children((p.look.sizes().dialog.title_bar > 0.0).then(|| title_bar(title, p)))
+        .children((p.look.sizes().dialog.title_bar > 0.0).then(|| title_bar(title, p, cx)))
 }
 
 /// The buttons at the bottom of a dialog, right-aligned, `gap` between them. Pass them in reading order: the
@@ -211,6 +211,7 @@ pub(crate) fn overlay(
     place: DialogPlace,
     p: &Palette,
     window: &Window,
+    cx: &App,
     on_outside: impl Fn(&mut Window, &mut App) + 'static,
     on_close: Option<impl Fn(&mut Window, &mut App) + 'static>,
     on_grab: impl Fn(Point<Pixels>, &mut Window, &mut App) + 'static,
@@ -243,7 +244,7 @@ pub(crate) fn overlay(
                     .max_h_full()
                     .flex()
                     .child(view)
-                    .children(on_close.map(|on_close| close_button(p, on_close))),
+                    .children(on_close.map(|on_close| close_button(p, cx, on_close))),
             )
             .children(following),
     )
@@ -251,7 +252,7 @@ pub(crate) fn overlay(
 
 /// The title bar above a dialog in the looks that have one, as wide as the frame around it. It names the program: the
 /// dialog's own title stands in its content.
-fn title_bar(part: Part, p: &Palette) -> impl IntoElement {
+fn title_bar(part: Part, p: &Palette, cx: &App) -> impl IntoElement {
     /// The dialog's own border, inside which its children are placed.
     const BORDER: f32 = 1.0;
     /// Space between the lines and the close box, and the title bar's end.
@@ -263,7 +264,7 @@ fn title_bar(part: Part, p: &Palette) -> impl IntoElement {
     // A question has a frame of its own and no close box.
     let (frame, corner) = match form.alert.filter(|_| part == Part::AlertTitle) {
         Some(alert) => (alert.frame, 0.0),
-        None => (form.frame, form.frame + form.inset.x + form.close.x),
+        None => (form.frame, form.frame + Corner::of(p, cx).beside_title()),
     };
     let skin = p.surface(part, State::Rest);
     div()
@@ -347,8 +348,8 @@ fn pinstripes(lines: Pinstripes) -> impl IntoElement {
 
 /// The X in the dialog's top corner, in its title bar or wholly inside the frame's padding: clear of the title, the content and a
 /// scroll bar at the content's right edge.
-fn close_button(p: &Palette, on_close: impl Fn(&mut Window, &mut App) + 'static) -> impl IntoElement {
-    Corner::of(p)
+fn close_button(p: &Palette, cx: &App, on_close: impl Fn(&mut Window, &mut App) + 'static) -> impl IntoElement {
+    Corner::of(p, cx)
         .button("modal-close", CornerButton::Close, false, p)
         .tooltip(super::Tooltip::text(format!(
             "{}  {}",

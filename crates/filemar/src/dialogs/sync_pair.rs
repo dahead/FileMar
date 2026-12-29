@@ -258,7 +258,7 @@ impl Render for SyncPairDialog {
             DialogMode::Edit => t("cloud.edit_pair_title"),
             DialogMode::New => t("cloud.new_pair_title"),
         };
-        modal::dialog_frame(m::CONFIRM_WIDTH + 140.0, p)
+        modal::dialog_frame(m::CONFIRM_WIDTH + 140.0, p, cx)
             .id("sync_pair")
             .on_key_down(cx.listener(|_, e: &KeyDownEvent, _, cx| {
                 if Key::of(&e.keystroke) == Some(Key::Escape) {

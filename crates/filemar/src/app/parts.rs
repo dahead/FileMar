@@ -49,7 +49,7 @@ impl Render for Part {
             match kind {
                 Kind::TitleBar => {
                     // The workspace's tab bar inside the frame's title bar.
-                    let (area, font) = (super::title_bar::tab_area(p, window), root.bars.frame().font());
+                    let (area, font) = (super::title_bar::tab_area(p, window, cx), root.bars.frame().font());
                     let tabs = root
                         .with_part(workspace::at, window, cx, |w, wcx| super::tab_bar::render(w, area, font, p, wcx));
                     root.with_part(frame::at, window, cx, |f, wcx| f.title_bar(tabs, p, wcx))

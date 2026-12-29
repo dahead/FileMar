@@ -18,8 +18,8 @@ use filemar_ui_base::theme::look::{self, Dress as _, DressControl as _, Part, St
 use filemar_ui_base::theme::{self, Palette, metrics as m};
 use gpui::{
     AnyElement, App, ClickEvent, Context, Div, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
-    ParentElement as _, StatefulInteractiveElement as _, Styled as _, Window, WindowButton, WindowButtonSide,
-    WindowControlArea, div, prelude::FluentBuilder as _, px,
+    ParentElement as _, StatefulInteractiveElement as _, Styled as _, SystemWindowButtons, Window, WindowButton,
+    WindowButtonLook, WindowButtonMetrics, WindowButtonSide, WindowControlArea, div, prelude::FluentBuilder as _, px,
 };
 
 /// The part a look's own `button` is.
@@ -38,15 +38,30 @@ enum Buttons {
     Native,
     /// The look's own, drawn here.
     Look(look::Caption),
+    /// The system's, which maynard draws where the system has them, in a bar `bar` high.
+    System { buttons: SystemWindowButtons, bar: f32 },
 }
 
 impl Buttons {
     /// As the system and the look of `p` have them.
-    fn of(p: &Palette) -> Self {
-        match filemar_platform::current().capabilities().caption_buttons {
-            CaptionButtons::SystemLeft => Buttons::Native,
-            CaptionButtons::App => Buttons::Look(p.look.sizes().caption),
+    fn of(p: &Palette, cx: &App) -> Self {
+        let sizes = p.look.sizes();
+        match (filemar_platform::current().capabilities().caption_buttons, sizes.buttons) {
+            (CaptionButtons::SystemLeft, _) => Buttons::Native,
+            (CaptionButtons::App, look::WindowButtons::Own { caption, .. }) => Buttons::Look(caption),
+            (CaptionButtons::App, look::WindowButtons::System) => {
+                let bar = match sizes.title_bar {
+                    TitleBarForm::Joined => p.title_bar_height(),
+                    TitleBarForm::Headed { head, .. } => head_height(head),
+                };
+                Buttons::System { buttons: cx.window_buttons(), bar }
+            }
         }
+    }
+
+    /// The sizes of the system's buttons in a bar `bar` high.
+    fn metrics(buttons: SystemWindowButtons, bar: f32) -> WindowButtonMetrics {
+        buttons.manner.metrics(px(bar))
     }
 
     /// The buttons drawn at `side` of the bar, from left to right: none in full screen.
@@ -57,6 +72,7 @@ impl Buttons {
         match self {
             Buttons::Native => Vec::new(),
             Buttons::Look(form) => form.place.layout().on(side),
+            Buttons::System { buttons, .. } => buttons.layout.on(side),
         }
     }
 
@@ -65,6 +81,7 @@ impl Buttons {
         match self {
             Buttons::Native => 0.0,
             Buttons::Look(form) => form.gap,
+            Buttons::System { buttons, bar } => f32::from(Self::metrics(buttons, bar).gap),
         }
     }
 
@@ -73,6 +90,7 @@ impl Buttons {
         match self {
             Buttons::Native => 0.0,
             Buttons::Look(form) => form.end,
+            Buttons::System { buttons, bar } => f32::from(Self::metrics(buttons, bar).edge),
         }
     }
 
@@ -81,12 +99,16 @@ impl Buttons {
         match self {
             Buttons::Native => 0.0,
             Buttons::Look(form) => form.button.x,
+            Buttons::System { buttons, bar } => f32::from(Self::metrics(buttons, bar).button.width),
         }
     }
 
     /// A row for buttons side by side.
     fn row(self) -> Div {
-        div().flex().flex_none().gap(px(self.gap()))
+        match self {
+            Buttons::Native | Buttons::Look(_) => div().flex().flex_none().gap(px(self.gap())),
+            Buttons::System { buttons, bar } => gpui::window_button_row(buttons.manner, px(bar)).h_full(),
+        }
     }
 
     /// Where the tabs begin, and what the buttons at the bar's end take of it.
@@ -100,6 +122,15 @@ impl Buttons {
                 0 => (m::TITLE_BAR_LEFT_GAP, 3.0 * m::CAPTION_BUTTON_WIDTH),
                 at_start => (form.room(at_start) + BESIDE_CAPTIONS, 0.0),
             },
+            Buttons::System { buttons, bar } => {
+                let metrics = Self::metrics(buttons, bar);
+                let room = |side| f32::from(metrics.row(buttons.layout.on(side).len()));
+                let left = match room(WindowButtonSide::Left) {
+                    0.0 => m::TITLE_BAR_LEFT_GAP,
+                    taken => taken + BESIDE_CAPTIONS,
+                };
+                (left, room(WindowButtonSide::Right))
+            }
         }
     }
 }
@@ -130,7 +161,7 @@ pub(super) fn height_in(window: &Window, cx: &App) -> f32 {
 
 /// The strip the tab bar takes in the title bar (window points): between the left gap and the caption buttons, or
 /// the row of its own below the title.
-pub(super) fn tab_area(p: &Palette, window: &Window) -> Strip {
+pub(super) fn tab_area(p: &Palette, window: &Window, cx: &App) -> Strip {
     let width = f32::from(window.viewport_size().width);
     if let TitleBarForm::Headed { head, .. } = p.look.sizes().title_bar {
         /// Space between the window's frame and the tabs.
@@ -139,7 +170,7 @@ pub(super) fn tab_area(p: &Palette, window: &Window) -> Strip {
         let right = (width - side).max(side + 2.0 * m::NEW_TAB_BUTTON);
         return Strip { left: side, right, top: head_height(head), bottom: height(p) };
     }
-    let (left, captions) = Buttons::of(p).beside_tabs(window);
+    let (left, captions) = Buttons::of(p, cx).beside_tabs(window);
     Strip {
         left,
         right: (width - captions - m::TITLE_BAR_RIGHT_GAP).max(left + 2.0 * m::NEW_TAB_BUTTON),
@@ -187,10 +218,11 @@ impl Frame {
                 }
             })
             .on_mouse_down(MouseButton::Right, |e: &MouseDownEvent, window, _| window.show_window_menu(e.position));
-        let buttons = Buttons::of(p);
+        let buttons = Buttons::of(p, cx);
+        let active = wcx.window.is_window_active();
         let mut side = |side: WindowButtonSide| -> Vec<AnyElement> {
             let shown = buttons.at(side, wcx.window);
-            shown.into_iter().map(|b| self.button(buttons, b, maximized, p, cx)).collect()
+            shown.into_iter().map(|b| self.button(buttons, b, maximized, active, p, cx)).collect()
         };
         let (start, end) = (side(WindowButtonSide::Left), side(WindowButtonSide::Right));
         match p.look.sizes().title_bar {
@@ -211,12 +243,13 @@ impl Frame {
         .into_any_element()
     }
 
-    /// `button` of the window as `buttons` have it.
+    /// `button` of the window as `buttons` have it; `active`: the window is the active one.
     fn button(
         &self,
         buttons: Buttons,
         button: WindowButton,
         maximized: bool,
+        active: bool,
         p: &Palette,
         cx: &mut Context<Root>,
     ) -> AnyElement {
@@ -224,6 +257,17 @@ impl Frame {
             // The system shows them itself.
             Buttons::Native => gpui::Empty.into_any_element(),
             Buttons::Look(form) => self.caption_button(form, button, maximized, p, cx).into_any_element(),
+            Buttons::System { buttons, bar } => {
+                let look = WindowButtonLook { ink: p.text.into(), height: px(bar), maximized, active, in_corner: None };
+                // A press never reaches the title bar behind, whose window move swallowed the click; the area
+                // stays for the system's hit test, which shows the snap layouts over the button that maximizes.
+                gpui::window_button(button, buttons.manner, look)
+                    .window_control_area(button.control_area())
+                    .tooltip(Tooltip::text(Self::tip(button, maximized, cx)))
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .on_click(cx.listener(move |root, _, window, cx| root.press_button(button, window, cx)))
+                    .into_any_element()
+            }
         }
     }
 

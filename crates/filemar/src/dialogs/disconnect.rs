@@ -122,7 +122,7 @@ impl Render for Disconnect {
         }
         let close = widgets::primary_button("disconnect_close", t("common.close"), p)
             .on_click(cx.listener(|_, _, _, cx| cx.emit(DisconnectEvent::Close)));
-        modal::dialog_frame(m::CONFIRM_WIDTH + 60.0, p)
+        modal::dialog_frame(m::CONFIRM_WIDTH + 60.0, p, cx)
             .id("disconnect")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|_, e: &KeyDownEvent, _, cx| {

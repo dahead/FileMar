@@ -99,7 +99,7 @@ impl Render for ScanFolder {
         if self.thumbnails {
             parts = parts.child(sizes);
         }
-        modal::dialog_frame(m::CONFIRM_WIDTH + 60.0, p)
+        modal::dialog_frame(m::CONFIRM_WIDTH + 60.0, p, cx)
             .id("scan_folder")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| match Key::of(&e.keystroke) {

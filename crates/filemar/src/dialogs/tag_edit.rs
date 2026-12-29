@@ -123,7 +123,7 @@ impl Render for TagEdit {
         // An empty field says nothing yet: the reason shows once something was typed.
         let shown = problem.filter(|&p| p != TagNameProblem::Invalid(TagNameError::Empty));
         let label = |text: &'static str| div().mt(px(12.0)).mb(px(4.0)).child(t(text));
-        modal::dialog_frame(m::CONFIRM_WIDTH, p)
+        modal::dialog_frame(m::CONFIRM_WIDTH, p, cx)
             .id("tag_edit")
             .on_key_down(cx.listener(|_, e: &KeyDownEvent, _, cx| {
                 if Key::of(&e.keystroke) == Some(Key::Escape) {

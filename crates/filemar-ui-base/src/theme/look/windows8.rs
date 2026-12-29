@@ -8,10 +8,10 @@ use super::made::Made;
 use super::shade::{alpha, around, ring, shadow};
 use super::tint::{Step, gray, menu_button, settled, sky_turn, slope, tone};
 use super::{
-    Caption, CaptionMarks, CaptionPlace, DialogCorner, DropMark, GroupForm, ItemForm, ItemSkin, ItemStanding,
-    KnobShape, Look, MenuForm, PageListForm, PairPlate, Part, PlaceMark, ProgressForm, Radii, Rounding, RowForm,
+    Caption, CaptionMarks, CaptionPlace, DialogForm, DropMark, GroupForm, ItemForm, ItemSkin, ItemStanding, KnobShape,
+    Look, MenuForm, OwnCorner, PageListForm, PairPlate, Part, PlaceMark, ProgressForm, Radii, Rounding, RowForm,
     ScrollForm, ScrollThumb, Sizes, SliderForm, SortMark, Stage, State, Surface, SwitchForm, TabForm, TickForm,
-    TitleBarForm, TitlePlace, Titles,
+    TitleBarForm, TitlePlace, Titles, WindowButtons,
 };
 use crate::color::{Oklch, RgbaExt as _, hex, hex_alpha};
 use crate::geom::{V2, v2};
@@ -411,20 +411,24 @@ impl Look for Windows8 {
             radii: Radii { control: 0.0, overlay: 0.0, tab: 0.0, panel: 0.0, pill: 0.0 },
             title_bar: TitleBarForm::Joined,
             window_frame: FRAME,
-            caption: Caption {
-                button: v2(29.0, 20.0),
-                close: v2(45.0, 20.0),
-                place: CaptionPlace::AtEnd,
-                marks: CaptionMarks::Symbols,
-                mark: 12.0,
-                gap: 0.0,
-                drop: 0.0,
-                end: FRAME,
+            buttons: WindowButtons::Own {
+                caption: Caption {
+                    button: v2(29.0, 20.0),
+                    close: v2(45.0, 20.0),
+                    place: CaptionPlace::AtEnd,
+                    marks: CaptionMarks::Symbols,
+                    mark: 12.0,
+                    gap: 0.0,
+                    drop: 0.0,
+                    end: FRAME,
+                },
+                corner: OwnCorner {
+                    close: v2(45.0, 20.0),
+                    place: CaptionPlace::AtEnd,
+                    inset: v2(0.0, LINE - DIALOG_TITLE),
+                },
             },
-            dialog: DialogCorner {
-                close: v2(45.0, 20.0),
-                place: CaptionPlace::AtEnd,
-                inset: v2(0.0, LINE - DIALOG_TITLE),
+            dialog: DialogForm {
                 title_bar: DIALOG_TITLE,
                 frame: FRAME,
                 title: TitlePlace::Middle,

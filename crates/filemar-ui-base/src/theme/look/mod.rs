@@ -402,14 +402,28 @@ impl Caption {
     }
 }
 
-/// The close button in a dialog's upper corner. It lies wholly in the dialog's padding, so it never covers the
-/// content or a scroll bar at its edge.
+/// The look's own buttons in a dialog's upper corner. The one that closes lies wholly in the dialog's padding, so it
+/// never covers the content or a scroll bar at its edge.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct DialogCorner {
+pub struct OwnCorner {
     pub close: V2,
     pub place: CaptionPlace,
     /// Its distance from the dialog's side and upper edge; negative: outside, in the title bar.
     pub inset: V2,
+}
+
+/// Whose buttons a window and its dialogs show.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum WindowButtons {
+    /// The system's: where it has them, drawn the way it draws them.
+    System,
+    /// The look's own.
+    Own { caption: Caption, corner: OwnCorner },
+}
+
+/// How dialogs are framed.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DialogForm {
     /// Height of the title bar above the dialog, 0 for none.
     pub title_bar: f32,
     /// Width of the frame that lies around the dialog and its title bar.
@@ -597,8 +611,8 @@ pub struct Sizes {
     /// The colored frame around what lies below the title bar, at the left, right and lower edge of a window that is
     /// not maximized.
     pub window_frame: f32,
-    pub caption: Caption,
-    pub dialog: DialogCorner,
+    pub buttons: WindowButtons,
+    pub dialog: DialogForm,
     pub slider: SliderForm,
     pub scroll: ScrollForm,
     pub progress: ProgressForm,

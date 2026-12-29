@@ -9,10 +9,11 @@ use super::made::Made;
 use super::shade::{around, ring};
 use super::tint::{Step, accent, gray, settled, slope};
 use super::{
-    AlertForm, AlertSign, ArrowForm, Behind, ButtonOrder, ButtonRow, Caption, CaptionMarks, CaptionPlace, DialogCorner,
+    AlertForm, AlertSign, ArrowForm, Behind, ButtonOrder, ButtonRow, Caption, CaptionMarks, CaptionPlace, DialogForm,
     DropMark, EffectMark, GroupForm, HeadPlace, ItemForm, ItemSkin, ItemStanding, KnobShape, ListSheet, Look, MenuForm,
-    PageListForm, PairPlate, Part, Pinstripes, PlaceMark, ProgressForm, Radii, Rounding, RowForm, ScrollForm, Sizes,
-    SliderForm, SortMark, Stage, State, Surface, SwitchForm, TabForm, TickForm, TitleBarForm, TitlePlace, Titles,
+    OwnCorner, PageListForm, PairPlate, Part, Pinstripes, PlaceMark, ProgressForm, Radii, Rounding, RowForm,
+    ScrollForm, Sizes, SliderForm, SortMark, Stage, State, Surface, SwitchForm, TabForm, TickForm, TitleBarForm,
+    TitlePlace, Titles, WindowButtons,
 };
 use crate::color::{RgbaExt as _, hex, hex_alpha};
 use crate::geom::{V2, v2};
@@ -627,20 +628,24 @@ impl Look for MacOs8 {
             radii: Radii { control: 0.0, overlay: 0.0, tab: 0.0, panel: 0.0, pill: 0.0 },
             title_bar: TitleBarForm::Headed { head: TITLE_BAR, tabs: 32.0 },
             window_frame: FRAME,
-            caption: Caption {
-                button: v2(CAPTION, CAPTION),
-                close: v2(CAPTION, CAPTION),
-                place: CaptionPlace::CloseFirst,
-                marks: CaptionMarks::Boxes,
-                mark: 12.0,
-                gap: 5.0,
-                drop: 0.0,
-                end: 0.0,
+            buttons: WindowButtons::Own {
+                caption: Caption {
+                    button: v2(CAPTION, CAPTION),
+                    close: v2(CAPTION, CAPTION),
+                    place: CaptionPlace::CloseFirst,
+                    marks: CaptionMarks::Boxes,
+                    mark: 12.0,
+                    gap: 5.0,
+                    drop: 0.0,
+                    end: 0.0,
+                },
+                corner: OwnCorner {
+                    close: v2(CAPTION, CAPTION),
+                    place: CaptionPlace::CloseFirst,
+                    inset: v2(1.0, 5.0 - TITLE_BAR),
+                },
             },
-            dialog: DialogCorner {
-                close: v2(CAPTION, CAPTION),
-                place: CaptionPlace::CloseFirst,
-                inset: v2(1.0, 5.0 - TITLE_BAR),
+            dialog: DialogForm {
                 title_bar: TITLE_BAR,
                 frame: FRAME,
                 title: TitlePlace::Middle,

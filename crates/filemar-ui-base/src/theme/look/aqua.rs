@@ -7,10 +7,10 @@ use super::made::Made;
 use super::shade::{alpha, beside, hollow, inner, line_below, ring, shadow};
 use super::tint::{Step, accent, gray, menu_button, slope};
 use super::{
-    Caption, CaptionMarks, CaptionPlace, DialogCorner, DropMark, GroupForm, ItemForm, ItemSkin, ItemStanding,
-    KnobShape, Look, MenuForm, PageListForm, PairPlate, Part, PlaceMark, ProgressForm, Radii, Rounding, RowForm,
+    Caption, CaptionMarks, CaptionPlace, DialogForm, DropMark, GroupForm, ItemForm, ItemSkin, ItemStanding, KnobShape,
+    Look, MenuForm, OwnCorner, PageListForm, PairPlate, Part, PlaceMark, ProgressForm, Radii, Rounding, RowForm,
     ScrollForm, ScrollThumb, Seat, Sizes, SliderForm, SortMark, Stage, State, Surface, SwitchForm, TabForm, TickForm,
-    TitleBarForm, TitlePlace, Titles,
+    TitleBarForm, TitlePlace, Titles, WindowButtons,
 };
 use crate::color::{Oklch, RgbaExt as _, SIGNAL_RED, hex, hex_alpha};
 use crate::geom::{V2, v2};
@@ -647,20 +647,20 @@ impl Look for Aqua {
             radii: Radii { control: 4.0, overlay: 8.0, tab: 8.0, panel: 6.0, pill: ROUND },
             title_bar: TitleBarForm::Joined,
             window_frame: 0.0,
-            caption: Caption {
-                button: v2(m::CAPTION_BUTTON_WIDTH, m::TITLE_BAR_HEIGHT),
-                close: v2(m::CAPTION_BUTTON_WIDTH, m::TITLE_BAR_HEIGHT),
-                place: CaptionPlace::AtEnd,
-                marks: CaptionMarks::Symbols,
-                mark: 12.0,
-                gap: 0.0,
-                drop: m::TAB_TOP_GAP / 2.0,
-                end: 0.0,
+            buttons: WindowButtons::Own {
+                caption: Caption {
+                    button: v2(m::CAPTION_BUTTON_WIDTH, m::TITLE_BAR_HEIGHT),
+                    close: v2(m::CAPTION_BUTTON_WIDTH, m::TITLE_BAR_HEIGHT),
+                    place: CaptionPlace::AtEnd,
+                    marks: CaptionMarks::Symbols,
+                    mark: 12.0,
+                    gap: 0.0,
+                    drop: m::TAB_TOP_GAP / 2.0,
+                    end: 0.0,
+                },
+                corner: OwnCorner { close: v2(20.0, 20.0), place: CaptionPlace::AtEnd, inset: v2(4.0, 4.0) },
             },
-            dialog: DialogCorner {
-                close: v2(20.0, 20.0),
-                place: CaptionPlace::AtEnd,
-                inset: v2(4.0, 4.0),
+            dialog: DialogForm {
                 title_bar: 0.0,
                 frame: 0.0,
                 title: TitlePlace::Middle,

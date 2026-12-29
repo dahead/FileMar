@@ -10,8 +10,8 @@ use super::modal::{self, BACKDROP_PADDING};
 use filemar_i18n::t;
 use filemar_ui_base::theme::{Palette, metrics as m};
 use gpui::{
-    Context, CursorStyle, Div, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _,
-    Pixels, Point, Size, StatefulInteractiveElement as _, Styled as _, Window, div, px, size,
+    App, Context, CursorStyle, Div, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
+    ParentElement as _, Pixels, Point, Size, StatefulInteractiveElement as _, Styled as _, Window, div, px, size,
 };
 
 /// Which sides of a dialog follow the grip.
@@ -55,9 +55,9 @@ impl DialogSize {
 
     /// The dialog's surface in a window of `viewport`: as wide (and for [`Resizes::Both`] as high) as shown, room
     /// for the grip and the maximize button.
-    pub(crate) fn frame(self, viewport: Size<Pixels>, p: &Palette) -> Div {
+    pub(crate) fn frame(self, viewport: Size<Pixels>, p: &Palette, cx: &App) -> Div {
         let shown = self.shown(viewport, p);
-        let frame = modal::dialog_frame(shown.width, p).relative();
+        let frame = modal::dialog_frame(shown.width, p, cx).relative();
         match self.resizes {
             Resizes::Both => frame.h(px(shown.height)),
             Resizes::Width => frame,
@@ -113,7 +113,7 @@ pub(crate) fn maximize_button<V: 'static>(
     toggle: fn(&mut V, &mut Context<V>),
 ) -> impl IntoElement {
     let tip = if dialog.maximized() { t("window.restore_down") } else { t("window.maximize") };
-    Corner::of(p)
+    Corner::of(p, cx)
         .button(id, CornerButton::Maximize, dialog.maximized(), p)
         .tooltip(Tooltip::text(tip))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())

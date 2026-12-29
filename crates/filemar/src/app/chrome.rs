@@ -46,7 +46,9 @@ impl Root {
         });
         // The System theme follows the OS: when that changes between light and dark, everything is drawn anew.
         let appearance = cx.observe_window_appearance(window, |_, window, _| window.refresh());
-        self.link.set_observers(vec![bounds, activation, appearance]);
+        // The desktop's settings may move the system's window buttons, which some looks show.
+        let buttons = window.observe_button_layout_changed(|window, _| window.refresh());
+        self.link.set_observers(vec![bounds, activation, appearance, buttons]);
         // Windows: GPUI's drop target takes file paths only; virtual files (Outlook attachments) come through
         // the platform's wrapper in front of it.
         if let Some(native) = super::frame::native_window(window) {

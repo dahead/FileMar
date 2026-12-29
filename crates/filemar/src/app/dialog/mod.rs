@@ -82,6 +82,7 @@ impl DialogHost {
             slot.place,
             p,
             window,
+            cx,
             move |window, cx| {
                 let _ = root.update(cx, |root, cx| {
                     root.with_part(dialog::at, window, cx, |d, wcx| d.backdrop_click(wcx));

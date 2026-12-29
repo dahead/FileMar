@@ -176,8 +176,8 @@ impl<A: Copy + 'static> Render for Confirm<A> {
             )
             .child(div().mt(px(p.look.sizes().titles.below)).text_color(p.text_secondary).child(self.text.clone()))
             .child(modal::button_row(buttons.collect::<Vec<_>>(), p));
-        modal::question_frame(self.width, content, p).id("confirm").track_focus(&self.focus).on_key_down(cx.listener(
-            |this, e: &KeyDownEvent, window, cx| match Key::of(&e.keystroke) {
+        modal::question_frame(self.width, content, p, cx).id("confirm").track_focus(&self.focus).on_key_down(
+            cx.listener(|this, e: &KeyDownEvent, window, cx| match Key::of(&e.keystroke) {
                 // Enter on a focused button clicks that button.
                 Some(Key::Enter) if !focus::on_button(window) => {
                     cx.stop_propagation();
@@ -192,7 +192,7 @@ impl<A: Copy + 'static> Render for Confirm<A> {
                     }
                 }
                 _ => {}
-            },
-        ))
+            }),
+        )
     }
 }

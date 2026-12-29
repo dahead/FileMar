@@ -301,7 +301,7 @@ impl Render for TabSessions {
         } else {
             crate::widgets::controls::disabled_button("save", t("common.save"), p)
         };
-        let mut frame = modal::dialog_frame(m::DIALOG_WIDTH + 160.0, p)
+        let mut frame = modal::dialog_frame(m::DIALOG_WIDTH + 160.0, p, cx)
             .id("tab-sessions")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|_, e: &KeyDownEvent, _, cx| {

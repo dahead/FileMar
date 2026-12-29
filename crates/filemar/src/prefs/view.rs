@@ -41,7 +41,7 @@ impl Render for SettingsDialog {
             .mr(px(-m::SETTINGS_SPACE_L))
             .pr(px(scroll::room(p).max(m::SETTINGS_SPACE_L)))
             .children(column);
-        modal::dialog_frame(width, p)
+        modal::dialog_frame(width, p, cx)
             .id("settings")
             .h(px(height))
             .track_focus(self.focus())

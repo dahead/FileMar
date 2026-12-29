@@ -147,7 +147,9 @@ const FIELD_SYMBOL: f32 = 10.;
 /// Largest side of a disc.
 const DISC: f32 = 24.;
 /// What a disc leaves of a bar's height above and below itself together, at least.
-const DISC_CLEAR: f32 = 6.;
+const DISC_CLEAR: f32 = 4.;
+/// The part of a disc's side its symbol takes.
+const DISC_SYMBOL: f32 = 0.4;
 /// Side of a light.
 const LIGHT: f32 = 12.;
 /// Space between two lights.
@@ -213,11 +215,12 @@ impl WindowButtonManner {
         match self {
             WindowButtonManner::Fields if button == WindowButton::Close => {
                 let red: Hsla = rgb(FIELD_CLOSE).into();
-                base.text_color(symbol)
+                rounded_with(base, look.in_corner)
+                    .text_color(symbol)
                     .hover(move |s| s.bg(red).text_color(white()))
                     .active(move |s| s.bg(red.opacity(0.9)).text_color(white()))
             }
-            WindowButtonManner::Fields => base
+            WindowButtonManner::Fields => rounded_with(base, look.in_corner)
                 .text_color(symbol)
                 .hover(move |s| s.bg(ink.opacity(0.08)))
                 .active(move |s| s.bg(ink.opacity(0.05))),
@@ -246,7 +249,7 @@ impl WindowButtonManner {
     fn symbol(self, button: WindowButton, maximized: bool, button_size: Size<Pixels>) -> Div {
         let side = match self {
             WindowButtonManner::Fields => px(FIELD_SYMBOL),
-            WindowButtonManner::Discs => px((f32::from(button_size.width) / 3.).round()),
+            WindowButtonManner::Discs => px((f32::from(button_size.width) * DISC_SYMBOL).round()),
             WindowButtonManner::Lights => button_size.width,
         };
         let drawn = canvas(
@@ -273,6 +276,15 @@ impl WindowButtonManner {
             // The symbols of all lights show while the pointer is over one of them.
             WindowButtonManner::Lights => holder.invisible().group_hover(ROW, |s| s.visible()),
         }
+    }
+}
+
+/// `base` with the rounding of the `corner` it lies in.
+fn rounded_with(base: Stateful<Div>, corner: Option<(WindowButtonSide, Pixels)>) -> Stateful<Div> {
+    match corner {
+        None => base,
+        Some((WindowButtonSide::Left, radius)) => base.rounded_tl(radius),
+        Some((WindowButtonSide::Right, radius)) => base.rounded_tr(radius),
     }
 }
 
@@ -309,6 +321,9 @@ pub struct WindowButtonLook {
     pub maximized: bool,
     /// Whether the window is the active one.
     pub active: bool,
+    /// The rounded upper corner of a dialog the button lies in, with the corner's radius: a
+    /// button that fills its place to the edge is rounded with it.
+    pub in_corner: Option<(WindowButtonSide, Pixels)>,
 }
 
 /// The group the buttons of a row belong to.
@@ -384,7 +399,7 @@ impl Pen {
     fn frame(&self, at: f32, offset_y: f32, side: f32, stroke: f32, window: &mut Window) {
         window.paint_quad(quad(
             self.bounds(at, offset_y, side, side),
-            px(stroke),
+            px(1.),
             transparent_black(),
             px(stroke),
             self.color,

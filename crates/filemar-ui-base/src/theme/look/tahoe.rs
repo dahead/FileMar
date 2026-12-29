@@ -9,10 +9,10 @@ use super::made::Made;
 use super::shade::{alpha, around, hollow, inner, ring, shadow};
 use super::tint::{menu_button, slope};
 use super::{
-    AlertForm, Behind, ButtonOrder, ButtonRow, Caption, CaptionMarks, CaptionPlace, DialogCorner, DropMark, GroupForm,
-    ItemForm, ItemSkin, ItemStanding, KnobShape, Look, MenuForm, PageListForm, PairPlate, Part, PlaceMark,
+    AlertForm, Behind, ButtonOrder, ButtonRow, Caption, CaptionMarks, CaptionPlace, DialogForm, DropMark, GroupForm,
+    ItemForm, ItemSkin, ItemStanding, KnobShape, Look, MenuForm, OwnCorner, PageListForm, PairPlate, Part, PlaceMark,
     ProgressForm, Radii, RowForm, ScrollForm, ScrollThumb, Sizes, SliderForm, SortMark, Stage, State, Surface,
-    SwitchForm, TabForm, TickForm, TitleBarForm, TitlePlace, Titles,
+    SwitchForm, TabForm, TickForm, TitleBarForm, TitlePlace, Titles, WindowButtons,
 };
 use crate::color::{Oklch, RgbaExt as _, hex, hex_alpha};
 use crate::geom::v2;
@@ -541,20 +541,20 @@ impl Look for Tahoe {
             },
             title_bar: TitleBarForm::Joined,
             window_frame: 0.0,
-            caption: Caption {
-                button: v2(LIGHT, LIGHT),
-                close: v2(LIGHT, LIGHT),
-                place: CaptionPlace::AtStart,
-                marks: CaptionMarks::Symbols,
-                mark: 10.0,
-                gap: 8.0,
-                drop: 0.0,
-                end: 14.0,
+            buttons: WindowButtons::Own {
+                caption: Caption {
+                    button: v2(LIGHT, LIGHT),
+                    close: v2(LIGHT, LIGHT),
+                    place: CaptionPlace::AtStart,
+                    marks: CaptionMarks::Symbols,
+                    mark: 10.0,
+                    gap: 8.0,
+                    drop: 0.0,
+                    end: 14.0,
+                },
+                corner: OwnCorner { close: v2(20.0, 20.0), place: CaptionPlace::AtEnd, inset: v2(7.0, 7.0) },
             },
-            dialog: DialogCorner {
-                close: v2(20.0, 20.0),
-                place: CaptionPlace::AtEnd,
-                inset: v2(7.0, 7.0),
+            dialog: DialogForm {
                 title_bar: 0.0,
                 frame: 0.0,
                 title: TitlePlace::Middle,

@@ -8,10 +8,10 @@ use super::made::Made;
 use super::shade::{alpha, around, ring, shadow};
 use super::tint::{Step, gray, settled, tone};
 use super::{
-    Caption, CaptionMarks, CaptionPlace, DialogCorner, DropMark, GroupForm, HeadPlace, ItemForm, ItemSkin,
-    ItemStanding, KnobShape, Look, MenuForm, PageListForm, PairPlate, Part, PlaceMark, ProgressForm, Radii, Rounding,
+    Caption, CaptionMarks, CaptionPlace, DialogForm, DropMark, GroupForm, HeadPlace, ItemForm, ItemSkin, ItemStanding,
+    KnobShape, Look, MenuForm, OwnCorner, PageListForm, PairPlate, Part, PlaceMark, ProgressForm, Radii, Rounding,
     RowForm, ScrollForm, ScrollThumb, Sizes, SliderForm, SortMark, Stage, State, Surface, SwitchForm, TabForm,
-    TickForm, TitleBarForm, TitlePlace, Titles,
+    TickForm, TitleBarForm, TitlePlace, Titles, WindowButtons,
 };
 use crate::color::{Oklch, RgbaExt as _, hex, hex_alpha};
 use crate::geom::{V2, v2};
@@ -431,20 +431,20 @@ impl Look for Windows10 {
             title_bar: TitleBarForm::Joined,
             window_frame: 0.0,
             // As high as the bar, so that their glyphs stand on the line of the tabs.
-            caption: Caption {
-                button: v2(CAPTION.x, m::TITLE_BAR_HEIGHT),
-                close: v2(CAPTION.x, m::TITLE_BAR_HEIGHT),
-                place: CaptionPlace::AtEnd,
-                marks: CaptionMarks::Symbols,
-                mark: 12.0,
-                gap: 0.0,
-                drop: m::TAB_TOP_GAP / 2.0,
-                end: 0.0,
+            buttons: WindowButtons::Own {
+                caption: Caption {
+                    button: v2(CAPTION.x, m::TITLE_BAR_HEIGHT),
+                    close: v2(CAPTION.x, m::TITLE_BAR_HEIGHT),
+                    place: CaptionPlace::AtEnd,
+                    marks: CaptionMarks::Symbols,
+                    mark: 12.0,
+                    gap: 0.0,
+                    drop: m::TAB_TOP_GAP / 2.0,
+                    end: 0.0,
+                },
+                corner: OwnCorner { close: CAPTION, place: CaptionPlace::AtEnd, inset: v2(0.0, EDGE - DIALOG_TITLE) },
             },
-            dialog: DialogCorner {
-                close: CAPTION,
-                place: CaptionPlace::AtEnd,
-                inset: v2(0.0, EDGE - DIALOG_TITLE),
+            dialog: DialogForm {
                 title_bar: DIALOG_TITLE,
                 frame: EDGE,
                 title: TitlePlace::Start,

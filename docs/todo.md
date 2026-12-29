@@ -60,13 +60,13 @@ Reported on 2026-12-24 on macOS; it is the same on Linux and Windows. Meant for 
 
 ## 104. Native close, minimize and maximize buttons on each system
 
-Wished for on 2026-12-25: windows and dialogs show the close, minimize and maximize buttons the way each system does,
-in its look, order and place.
+What is left of the wish of 2026-12-25. Built on 2026-12-29: in the look Flat, maynard draws the buttons of the window and
+of the dialogs the way the system has them (Windows: fields at the right; Linux: discs where the desktop's setting puts
+them; macOS: lights at the left in dialogs, the system's own in the window), and dialogs are moved with the mouse.
 
-- **macOS:** the main window has the system's own buttons on the left, but every dialog (properties, settings and all
-  others) shows filemar's own X on the right.
-- **Windows and Linux:** filemar draws the buttons of the main window and the X of the dialogs itself.
-- **Where it belongs:** in maynard, in its window class, so filemar no longer draws the buttons itself.
+- **Not tried:** Windows and macOS were only seen in a build on Linux that pretended to be them.
+- **Other dialogs:** the questions of file operations (copy to, move to) and the color dialog are not hosted like the
+  others, so they keep their own buttons and cannot be moved.
 
 ## 106. Automatic view
 

@@ -39,7 +39,7 @@ impl Render for BatchRename {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = filemar_ui_base::theme::palette(SettingsStore::read(cx).appearance.theme, window, cx);
         let size = self.layout().size();
-        let frame = size.frame(window.viewport_size(), p).id("batch-rename").track_focus(self.focus()).on_key_down(
+        let frame = size.frame(window.viewport_size(), p, cx).id("batch-rename").track_focus(self.focus()).on_key_down(
             cx.listener(|this, e: &KeyDownEvent, window, cx| match Key::of(&e.keystroke) {
                 Some(Key::Escape) if !this.running() => {
                     cx.stop_propagation();
@@ -82,7 +82,7 @@ impl Render for BatchRename {
             .items_center()
             .gap(px(12.0))
             .mb(px(10.0))
-            .mr(px(Corner::of(p).taken(&[CornerButton::Maximize, CornerButton::Close])))
+            .mr(px(Corner::of(p, cx).taken(&[CornerButton::Maximize, CornerButton::Close])))
             .child(title)
             .child(preset_menu(self, p, cx));
         frame

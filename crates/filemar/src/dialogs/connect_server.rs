@@ -442,7 +442,7 @@ impl Render for ConnectServer {
             }),
         );
         let drives = self.letters.is_some();
-        let mut frame = modal::dialog_frame(m::CONFIRM_WIDTH + 60.0, p)
+        let mut frame = modal::dialog_frame(m::CONFIRM_WIDTH + 60.0, p, cx)
             .id("connect_server")
             .on_key_down(cx.listener(|_, e: &KeyDownEvent, _, cx| {
                 if Key::of(&e.keystroke) == Some(Key::Escape) {

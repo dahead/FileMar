@@ -272,7 +272,7 @@ impl Render for DiskUsage {
         let screen = window.viewport_size();
         let width = (f32::from(screen.width) - 80.0).min(1100.0);
         let height = (f32::from(screen.height) - 120.0).min(760.0);
-        let mut frame = modal::dialog_frame(width, p)
+        let mut frame = modal::dialog_frame(width, p, cx)
             .id("disk-usage")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|_, e: &KeyDownEvent, _, cx| {

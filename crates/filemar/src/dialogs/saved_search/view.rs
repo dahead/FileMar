@@ -203,7 +203,7 @@ impl Render for SavedSearchDialog {
                 }
             }),
         );
-        size.frame(window.viewport_size(), p)
+        size.frame(window.viewport_size(), p, cx)
             .id("saved_search")
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| {
                 if Key::of(&e.keystroke) == Some(Key::Escape) {
