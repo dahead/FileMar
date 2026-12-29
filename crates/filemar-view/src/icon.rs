@@ -85,6 +85,12 @@ impl Arrival {
     pub fn of_thumbnail(self, asked: Asked) -> Arrival {
         Arrival { asked: Some(asked), ..self }
     }
+
+    /// Whether it is a thumbnail asked for after `time` that came promptly ([`metrics::PROMPT_THUMBNAIL`]): one
+    /// that was made before and only had to be read.
+    fn was_prompt_since(self, time: f64) -> bool {
+        self.asked.is_some_and(|asked| asked.0 > time && self.came <= asked.after(metrics::PROMPT_THUMBNAIL))
+    }
 }
 
 /// What the icon cache has of a file's thumbnail.
@@ -144,7 +150,8 @@ impl Occasion {
 
 /// How the icons of the items a list shows come into view once it shows other items. Icons the cache already had
 /// are there at once. Those that arrive afterwards are held back until the icons in view are all there, for a limited
-/// time, and then fade in together; those that arrive later fade in in groups ([`metrics::ICON_BEAT`]). The drawn
+/// time, and then fade in together; those that arrive later fade in in groups ([`metrics::ICON_BEAT`]), except for a
+/// thumbnail scrolled into view that comes promptly ([`metrics::PROMPT_THUMBNAIL`]), which is there at once. The drawn
 /// fallback of an icon that is not there stays away while the list gathers and fades in with the others. What stands
 /// in for a thumbnail waits longer ([`metrics::STAND_IN_DELAY`]), so it does not flash up before a picture that comes
 /// soon. Times are those of the animation clock.
@@ -213,7 +220,13 @@ impl IconReveal {
 
     /// How visible (0…1) an image that arrived at `arrived` is at `time`.
     fn image(self, arrived: Arrival, time: f64) -> f32 {
-        self.shown_since(arrived.came, self.fade_start(arrived), time)
+        match self {
+            // Scrolled into view and read at once: there without a fade, like one the cache already had.
+            IconReveal::Revealed { at, .. } if arrived.was_prompt_since(at) => 1.0,
+            IconReveal::Unshown(_) | IconReveal::Gathering { .. } | IconReveal::Revealed { .. } => {
+                self.shown_since(arrived.came, self.fade_start(arrived), time)
+            }
+        }
     }
 
     /// How visible (0…1) at `time` is what stands in for `missing`, which is not there.

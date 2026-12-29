@@ -71,6 +71,9 @@ pub const ICON_GATHER: Duration = Duration::from_millis(180);
 pub const VIEW_GATHER: Duration = Duration::from_millis(60);
 /// Icons that arrive later begin to fade in at multiples of this time, so those that come one by one form groups.
 pub const ICON_BEAT: Duration = Duration::from_millis(120);
+/// A thumbnail scrolled into view that comes within this time after it was asked for only had to be read, and is
+/// shown at once instead of fading in.
+pub const PROMPT_THUMBNAIL: Duration = Duration::from_millis(150);
 /// How long after a thumbnail was asked for its place stays empty before the type's icon stands in for it.
 pub const STAND_IN_DELAY: Duration = Duration::from_millis(450);
 /// How long a folder is read before its tab shows that it loads.
