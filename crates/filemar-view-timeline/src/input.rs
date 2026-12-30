@@ -3,13 +3,14 @@
 //! timeline); dragging across empty sky selects every item of the towers in the range, a click on an axis label
 //! every item of its time range (gliding to its start where that lies out of view); the wheel (also with Ctrl)
 //! zooms around the pointer, through the units at the ends of the pitch, Shift+wheel and sideways turns scroll
-//! along the axis. The arrows along the axis go to the neighboring tower at the same height, the arrows across it
-//! up and down a tower; Home / End and Page Up / Page Down go by towers. Other keys are the list's.
+//! along the axis. The arrows along the axis go to the neighboring column (a narrow tower is one) at the same height, the
+//! arrows across it up and down a column; Page Up / Page Down go by towers, Home / End to the first and the last column.
+//! Other keys are the list's.
 
 use super::Timeline;
 use super::frame::Reach;
 use super::{Hit, TowersBuild};
-use crate::model::{Ix, SkyPos, TowerIx};
+use crate::model::{ColumnIx, Ix, Pitch, SkyPos};
 use crate::theme as tm;
 use filemar_core::keys::Key;
 use filemar_fs::listing::Row;
@@ -29,13 +30,15 @@ use gpui::{
 /// Where a key moves the keyboard's item.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum TowerMove {
-    /// That many towers along the axis (negative: towards the oldest), keeping the height in the tower.
-    Along(isize),
-    /// That many segments up its tower (negative: down).
+    /// That many columns along the axis (negative: towards the oldest), keeping the height in the column.
+    Columns(isize),
+    /// That many towers along the axis (negative: towards the oldest), keeping the column and the height in it.
+    Towers(isize),
+    /// That many segments up its column (negative: down).
     Across(isize),
-    /// To the oldest tower.
+    /// To the first column of the oldest tower.
     First,
-    /// To the newest tower.
+    /// To the last column of the newest tower.
     Last,
 }
 
@@ -44,12 +47,12 @@ impl TowerMove {
     fn of(key: Key, orientation: Orientation, page: usize) -> Option<TowerMove> {
         use Orientation::{Horizontal, Vertical};
         Some(match (key, orientation) {
-            (Key::ArrowLeft, Horizontal) | (Key::ArrowUp, Vertical) => TowerMove::Along(-1),
-            (Key::ArrowRight, Horizontal) | (Key::ArrowDown, Vertical) => TowerMove::Along(1),
+            (Key::ArrowLeft, Horizontal) | (Key::ArrowUp, Vertical) => TowerMove::Columns(-1),
+            (Key::ArrowRight, Horizontal) | (Key::ArrowDown, Vertical) => TowerMove::Columns(1),
             (Key::ArrowDown, Horizontal) | (Key::ArrowLeft, Vertical) => TowerMove::Across(-1),
             (Key::ArrowUp, Horizontal) | (Key::ArrowRight, Vertical) => TowerMove::Across(1),
-            (Key::PageUp, _) => TowerMove::Along(-(page as isize)),
-            (Key::PageDown, _) => TowerMove::Along(page as isize),
+            (Key::PageUp, _) => TowerMove::Towers(-(page as isize)),
+            (Key::PageDown, _) => TowerMove::Towers(page as isize),
             (Key::Home, _) => TowerMove::First,
             (Key::End, _) => TowerMove::Last,
             _ => return None,
@@ -61,6 +64,8 @@ impl TowerMove {
 const LINES_PER_NOTCH: f32 = 3.0;
 /// Touchpad travel (pixels) that zooms as much as one wheel notch.
 const PIXELS_PER_NOTCH: f32 = 50.0;
+/// The least way a line of a wheel notch scrolls (pixels).
+const LINE_MIN: f32 = 8.0;
 /// Edge scrolling while a range is dragged: the edge's width and the speed (pixels per second).
 const EDGE: f32 = 24.0;
 const EDGE_SPEED: f32 = 900.0;
@@ -208,9 +213,7 @@ impl Timeline {
                     vcx.core.select().set_cursor(Some(last));
                     self.follows_cursor(vcx.core);
                     // A range starting out of view (the coarser label kept at the edge) comes into view.
-                    if let Some(i) = self.sky.tower_of(range.start()) {
-                        self.show_tower(vcx, i);
-                    }
+                    self.show_segment(vcx, range.start());
                 }
             }
             PressOn::Sky | PressOn::Hit(Hit::Gap(_)) if !press.command => vcx.core.select().clear(),
@@ -228,28 +231,26 @@ impl Timeline {
             return false;
         };
         let sky = &self.sky;
-        let Some((order, last)) = self.order(&vcx.read()).zip(sky.last_tower()) else { return true };
+        let Some((order, last)) = self.order(&vcx.read()).zip(sky.last_column()) else { return true };
         vcx.request(ListRequest::EndTypeAhead);
         let current = vcx.core.sel().cursor().and_then(|c| order.pos_of(c));
-        let target = match (current.and_then(|pos| Some((pos, sky.tower_of(pos)?))), to) {
-            // Without an item to start from: going back starts at the newest tower, anything else at the oldest.
-            (None, TowerMove::Along(d)) if d < 0 => sky[last].positions().start(),
+        let target = match (current.and_then(|pos| Some((pos, sky.column_of(pos)?))), to) {
+            // Without an item to start from: going back starts at the newest column, anything else at the oldest.
+            (None, TowerMove::Columns(d) | TowerMove::Towers(d)) if d < 0 => sky[last].positions().start(),
             (None, TowerMove::Last) => sky[last].positions().start(),
-            (None, TowerMove::Along(_) | TowerMove::Across(_) | TowerMove::First) => SkyPos::default(),
-            (Some((pos, i)), TowerMove::Across(d)) => {
-                let r = sky[i].positions();
-                let level = pos.since(r.start()).saturating_add_signed(d);
-                r.start().forward(level.min(r.len() - 1))
+            (None, TowerMove::Columns(_) | TowerMove::Towers(_) | TowerMove::Across(_) | TowerMove::First) => {
+                SkyPos::default()
             }
-            (Some((pos, i)), TowerMove::Along(_) | TowerMove::First | TowerMove::Last) => {
-                let tower = match to {
-                    TowerMove::Along(d) => TowerIx::new(i.as_usize().saturating_add_signed(d)).min(last),
-                    TowerMove::First => TowerIx::default(),
-                    TowerMove::Last | TowerMove::Across(_) => last,
-                };
+            (Some((pos, i)), _) => {
                 let level = pos.since(sky[i].positions().start());
-                let t = sky[tower].positions();
-                t.start().forward(level.min(t.len() - 1))
+                let (column, level) = match to {
+                    TowerMove::Columns(d) => (ColumnIx::new(i.as_usize().saturating_add_signed(d)).min(last), level),
+                    TowerMove::Towers(d) => (sky.column_beside(i, d), level),
+                    TowerMove::Across(d) => (i, level.saturating_add_signed(d)),
+                    TowerMove::First => (ColumnIx::default(), level),
+                    TowerMove::Last => (last, level),
+                };
+                sky[column].positions().reaching(level)
             }
         };
         let item = order.by_pos[target];
@@ -463,12 +464,13 @@ impl ViewMouse for Timeline {
                 ScrollDelta::Pixels(_) => wy / PIXELS_PER_NOTCH,
             };
             if notches != 0.0 {
-                self.zoom_at(vcx, tm::ZOOM_STEP.powf(notches), f.along(p));
+                self.zoom_at(vcx, tm::ZOOM_STEP.powf(notches), p);
             }
             return false;
         }
-        // A notch moves one tower; touchpads keep their own distance.
-        let d = e.delta.pixel_delta(gpui::px(self.sky.pitch().max(8.0) / LINES_PER_NOTCH * 3.0));
+        // Each line of a notch moves one tower, or a part of a wide one; touchpads keep their own distance.
+        let line = self.sky.pitch().clamp(LINE_MIN, Pitch::SPREAD.px());
+        let d = e.delta.pixel_delta(gpui::px(line));
         let (dx, dy) = (f32::from(d.x), f32::from(d.y));
         let along = if dx.abs() > dy.abs() { dx } else { dy };
         self.stop_glide();

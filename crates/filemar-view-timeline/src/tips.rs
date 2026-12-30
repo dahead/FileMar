@@ -4,7 +4,7 @@
 //! text in the view.
 
 use super::{Hit, Timeline, TowersBuild};
-use crate::model::{self, Ix, TimeUnit, TowerIx};
+use crate::model::{self, ColumnIx, Ix, TimeUnit, TowerIx};
 use crate::theme as tm;
 use filemar_fs::listing::ItemIx;
 use filemar_fs::time::Timestamp;
@@ -14,22 +14,22 @@ use filemar_ui_base::geom::{Rect, v2};
 use filemar_view::view_cx::ViewRead;
 use filemar_view::view_roles::TIP_SEPARATOR;
 
-/// A mark with a tooltip: the dots of the jump before a tower, or the fade of a cut tower.
+/// A mark with a tooltip: the dots of the jump before a tower, or the fade of a cut column.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum MarkTip {
     Gap(TowerIx),
-    Cut(TowerIx),
+    Cut(ColumnIx),
 }
 
 impl MarkTip {
     /// The mark's number among the tooltips of the view, for the towers of `build`: another mark, or the same mark
     /// of towers built anew, is another tooltip.
     pub(crate) fn piece(self, build: TowersBuild) -> u64 {
-        let (kind, tower) = match self {
-            MarkTip::Gap(tower) => (1u64, tower),
-            MarkTip::Cut(tower) => (2, tower),
+        let (kind, place) = match self {
+            MarkTip::Gap(tower) => (1u64, tower.as_usize()),
+            MarkTip::Cut(column) => (2, column.as_usize()),
         };
-        kind << 56 | (build.count() & 0xFF_FFFF) << 32 | tower.as_usize() as u64
+        kind << 56 | (build.count() & 0xFF_FFFF) << 32 | place as u64
     }
 }
 
@@ -38,14 +38,13 @@ impl Timeline {
     /// of the axis.
     pub(super) fn gap_rect(&self, i: TowerIx) -> Option<Rect> {
         let (prev, t) = (self.sky.tower(i.prev()?)?, self.sky.tower(i)?);
-        Some(self.frame.rect(prev.u + self.bar(), t.u, -tm::GAP_HOT, tm::GAP_HOT))
+        Some(self.frame.rect(prev.u + self.sky.bar(), t.u, -tm::GAP_HOT, tm::GAP_HOT))
     }
 
-    /// The fade of cut tower `i` on screen, with the mark above it.
-    fn fade_rect(&self, i: TowerIx) -> Option<Rect> {
-        let u = self.sky.tower(i)?.u;
-        let st = self.stand(i, 1.0);
-        Some(self.frame.rect(u, u + self.bar(), st.h - st.fade(), st.mark().hi))
+    /// The fade of cut column `i` on screen, with the mark above it.
+    fn fade_rect(&self, i: ColumnIx) -> Rect {
+        let (lane, st) = (self.lane_of(i), self.stand(i, 1.0));
+        self.frame.rect(lane.lo, lane.hi, st.h - st.fade(), st.mark().hi)
     }
 }
 
@@ -95,7 +94,7 @@ impl Timeline {
         }
         Some(match self.hover.hovered()? {
             Hit::Gap(i) => (self.gap_rect(i)?, MarkTip::Gap(i)),
-            Hit::Cut { tower, .. } => (self.fade_rect(tower)?, MarkTip::Cut(tower)),
+            Hit::Cut { column, .. } => (self.fade_rect(column), MarkTip::Cut(column)),
             Hit::Segment(_) | Hit::Label(..) => return None,
         })
     }
@@ -121,10 +120,9 @@ impl Timeline {
                     TimeUnit::Hours => tn!("timeline.empty_hours", n, buf),
                 }
             }
-            Some(Hit::Cut { tower, .. }) => {
-                let Some(t) = self.sky.tower(tower) else { return String::new() };
-                let hidden = t.positions().end().since(self.first_hidden(tower, self.stand(tower, 1.0)));
-                format::decimal(f64::from(t.units / self.sky.reference().max(1e-3)), 1, &mut buf);
+            Some(Hit::Cut { column, .. }) => {
+                let hidden = self.hidden(column, self.stand(column, 1.0)).len();
+                format::decimal(f64::from(self.sky[column].height() / self.sky.reference().max(1e-3)), 1, &mut buf);
                 let mut text = tf!("timeline.cut_taller", buf);
                 if hidden > 0 {
                     buf.clear();

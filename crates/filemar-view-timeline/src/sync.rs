@@ -6,7 +6,7 @@
 use super::Frame;
 use super::Timeline;
 use super::fx::Travel;
-use crate::model::{self, StackClass, When};
+use crate::model::{self, Room, StackClass, When};
 use crate::theme as tm;
 use crate::{Anchor, ItemsKey, ScaledFor};
 use filemar_fs::listing::{ItemIx, Row};
@@ -118,14 +118,16 @@ impl Timeline {
             // Spread over the view, also when it grows or shrinks or more items stream in.
             self.scale.pitch = self.fit_pitch(unit);
         }
-        self.sky.place(self.scale.pitch, self.scale.pitch * tm::JUMP_SHARE);
-        frame.unit = (frame.sky / self.sky.reference().max(1.0)).min(tm::UNIT_MAX);
+        self.sky.place(self.scale.pitch);
+        let picture = tm::DETAIL_THUMB_SIZES[tm::DETAIL_THUMB_SIZES.len() - 1] + 2.0 * tm::DETAIL_PAD;
+        let room = Room { bar: self.sky.bar(), sky: frame.sky, shape: frame.segment_shape(), picture };
+        frame.unit = self.sky.fit(room);
         let landing = self.scale.pending_anchor.map(|anchor| anchor.at);
         if let Some(Anchor { when, at }) = self.scale.pending_anchor.take()
             && let Some(i) = self.sky.tower_near_time(when)
         {
             // The new unit lands with the anchor's tower where the anchor was.
-            let u = self.sky[i].u + self.bar() / 2.0;
+            let u = self.sky[i].u + self.sky.bar() / 2.0;
             let offset = frame.start() + self.lead() + u - at;
             self.set_offset(vcx, offset);
         }
@@ -189,16 +191,17 @@ impl Timeline {
         let Some(z) = self.motion.zoom else { return false };
         let (pitch, done) = z.at(filemar_ui_base::anim::now());
         self.scale.pitch = pitch;
+        self.sky.place(pitch);
         if done {
             self.motion.zoom = None;
         }
         let start = self.frame.start();
         let lead = self.lead();
-        self.set_offset(vcx, start + lead + z.anchor * pitch - z.at);
+        self.set_offset(vcx, start + lead + self.sky.lane_of(z.anchor) - z.at);
         !done
     }
 
-    /// Scrolls the cursor item's tower into view when the cursor moved (keys, a selection made elsewhere), gliding
+    /// Scrolls the cursor item's column into view when the cursor moved (keys, a selection made elsewhere), gliding
     /// where it is far. Returns whether a glide started (another frame is needed).
     fn follow(&mut self, vcx: &mut ViewMut<'_>) -> bool {
         // A refresh that renumbers the items finds the followed file again by its name.
@@ -212,8 +215,7 @@ impl Timeline {
             _ => self.follows_cursor(vcx.core),
         }
         let Some(pos) = vcx.core.sel().cursor().and_then(|item| self.pos_of(&vcx.read(), item)) else { return false };
-        let Some(i) = self.sky.tower_of(pos) else { return false };
-        let glide = self.show_tower(vcx, i);
+        let glide = self.show_segment(vcx, pos);
         // A jump shows in this frame already.
         let (lead, offset) = (self.lead(), self.offset(&vcx.read()));
         let f = &mut self.frame;

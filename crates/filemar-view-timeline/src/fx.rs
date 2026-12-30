@@ -142,7 +142,7 @@ impl Timeline {
             .and_then(|p| self.sky.tower_of(p))
             .or_else(|| self.sky.last_tower());
         let at = landing
-            .or_else(|| tower.map(|i| f.zero + self.sky[i].u + self.bar() / 2.0))
+            .or_else(|| tower.map(|i| f.zero + self.sky[i].u + self.sky.bar() / 2.0))
             .unwrap_or((f.start() + f.end()) / 2.0)
             .clamp(f.start(), f.end());
         let now = filemar_ui_base::anim::now();

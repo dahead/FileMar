@@ -1,7 +1,7 @@
 //! The index spaces of the skyline: a segment's position in the skyline's order ([`SkyPos`]: by tower, class and
-//! time) and a tower's place along the axis ([`TowerIx`], oldest first), a stretch of either ([`Span`]) and a
-//! table with one entry per position ([`PosVec`]). A row of the shown list is the listing's `Row`; the skyline
-//! leads from one to the other.
+//! time), a tower's place along the axis ([`TowerIx`], oldest first) and that of a tower's column ([`ColumnIx`]), a
+//! stretch of any of them ([`Span`]) and a table with one entry per position ([`PosVec`]). A row of the shown list is
+//! the listing's `Row`; the skyline leads from one to the other.
 
 use std::ops::{Index, Range};
 
@@ -38,6 +38,10 @@ ix!(
     /// The place of a tower along the axis, counted from the oldest.
     TowerIx
 );
+ix!(
+    /// The place of a column along the axis: the columns of the oldest tower, then those of the next.
+    ColumnIx
+);
 
 impl SkyPos {
     /// The position `count` after this one.
@@ -46,6 +50,13 @@ impl SkyPos {
     }
 
     /// How many positions this one lies after `first` (none when it lies before it).
+    pub(crate) fn since(self, first: Self) -> usize {
+        self.as_usize().saturating_sub(first.as_usize())
+    }
+}
+
+impl ColumnIx {
+    /// How many columns this one lies after `first` (none when it lies before it).
     pub(crate) fn since(self, first: Self) -> usize {
         self.as_usize().saturating_sub(first.as_usize())
     }
@@ -96,6 +107,11 @@ impl<I: Ix> Span<I> {
 
     pub(crate) fn is_empty(self) -> bool {
         self.len() == 0
+    }
+
+    /// The index `count` after the first, or the last one where the span ends before it.
+    pub(crate) fn reaching(self, count: usize) -> I {
+        I::new(self.start.as_usize() + count.min(self.len().saturating_sub(1)))
     }
 
     pub(crate) fn contains(self, i: I) -> bool {

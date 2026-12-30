@@ -141,7 +141,7 @@ impl Timeline {
         }
         let f = self.frame;
         let Reach { lo: u0, hi: u1 } = f.lane_range();
-        let w = self.bar();
+        let w = sky.bar();
         let side = (sky.pitch() - w).max(0.0) * tm::BACKDROP_SIDE;
         for g in sky.groups_of(sky.visible(u0 - w, u1)) {
             let (Some(first), Some(last)) = (sky.towers_of(g).first(), sky.towers_of(g).last()) else { continue };
@@ -158,7 +158,7 @@ impl Timeline {
     pub(super) fn paint_ground_rest(&self, pt: &mut Painter, c: &SkyColors) {
         let f = self.frame;
         let Reach { lo: u0, hi: u1 } = f.lane_range();
-        let (w, p) = (self.bar(), self.sky.pitch());
+        let (w, p) = (self.sky.bar(), self.sky.pitch());
         let strip = |pt: &mut Painter, a: f32, b: f32| {
             pt.rect(f.rect(a - p / 2.0, b + p / 2.0, -1e5, 0.0).intersect(f.area), 0.0, c.ground_rest);
         };

@@ -87,7 +87,7 @@ impl Timeline {
             Some(Hit::Segment(pos) | Hit::Cut { pos, .. }) => {
                 let Some(i) = self.sky.tower_of(pos) else { return };
                 let tower = self.sky[i];
-                let along = f.zero + tower.u + self.bar() / 2.0;
+                let along = f.zero + tower.u + self.sky.bar() / 2.0;
                 let hot = if f.orientation == Orientation::Vertical {
                     let right = f.axis - tm::LABEL_OFFSET + 3.0;
                     Rect::from_min_max(v2(right - 1.0, along - small / 2.0), v2(right, along + small / 2.0))

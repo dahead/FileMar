@@ -1,11 +1,12 @@
-//! The camera glide of the timeline: bringing a tower into view farther away than [`tm::GLIDE_FAR`] of the view
+//! The camera glide of the timeline: bringing a column into view farther away than [`tm::GLIDE_FAR`] of the view
 //! (Home / End, Page Up / Page Down, a label whose range starts out of view) glides there with the time travel's
 //! light streaks, weaker, instead of jumping; a short way stays a jump, and with reduced motion every way does
 //! (and the streaks are left out). The wheel, the scroll bar, a zoom and a new folder or unit stop a glide where it
 //! is.
 
 use super::Timeline;
-use crate::model::TowerIx;
+use super::frame::Reach;
+use crate::model::SkyPos;
 use crate::theme as tm;
 use filemar_core::step::Step;
 use filemar_view::view_cx::ViewMut;
@@ -20,18 +21,19 @@ pub(super) struct Glide {
 }
 
 impl Timeline {
-    /// Brings tower `i` into view with the least scroll (as far as the skyline reaches), gliding where the way is
-    /// long. Returns whether a glide started (another frame is needed).
-    pub(super) fn show_tower(&mut self, vcx: &mut ViewMut<'_>, i: TowerIx) -> bool {
-        let Some(tower) = self.sky.tower(i) else { return false };
-        let (u, bar) = (tower.u, self.bar());
+    /// Brings the column of the segment at `pos` into view with the least scroll (as far as the skyline reaches),
+    /// gliding where the way is long. Returns whether a glide started (another frame is needed).
+    pub(super) fn show_segment(&mut self, vcx: &mut ViewMut<'_>, pos: SkyPos) -> bool {
+        let Some(i) = self.sky.column_of(pos) else { return false };
+        let Reach { lo, hi } = self.lane_of(i);
         let view = self.frame.length() - 2.0 * tm::LANE_PAD;
         // Where the view goes: a glide under way counts with its end.
         let offset = self.motion.glide.map_or_else(|| self.offset(&vcx.read()), |g| g.to);
-        let to = if u < offset {
-            u
-        } else if u + bar > offset + view {
-            u + bar - view
+        let to = if lo < offset {
+            lo
+        } else if hi > offset + view {
+            // A column wider than the view shows its start.
+            (hi - view).min(lo)
         } else {
             return false;
         };

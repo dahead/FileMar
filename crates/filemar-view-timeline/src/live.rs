@@ -21,21 +21,25 @@ use filemar_view::item_fingerprint::{Arrivals, ItemFingerprint};
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use gpui::Rgba;
 
-/// A deleted segment crumbling: where it stood (its tower's time, its extent away from the axis) and its color.
+/// A deleted segment crumbling: where it stood (its tower's time, its extent along the axis from the tower's start and
+/// away from the axis) and its color.
 #[derive(Clone, Copy)]
 struct Fall {
     start: f64,
     time: When,
+    lane: Reach,
     v: Reach,
     color: Rgba,
     seed: u32,
 }
 
-/// A segment flying into a folder: where it started and the folder.
+/// A segment flying into a folder: where it started (its tower's time, its middle along the axis from the tower's start
+/// and away from the axis) and the folder.
 #[derive(Clone, Copy)]
 struct Flight {
     start: f64,
     time: When,
+    u: f32,
     v: f32,
     color: Rgba,
     folder: ItemRef,
@@ -138,11 +142,13 @@ impl Timeline {
                 continue;
             }
             let Some(pos) = self.pos_of(&vcx.read(), item) else { continue };
-            let Some(i) = self.sky.tower_of(pos) else { continue };
-            let tower = self.sky[i];
-            if tower.u + self.bar() < u0 || tower.u > u1 {
+            let Some(i) = self.sky.column_of(pos) else { continue };
+            let tower = self.sky[self.sky[i].tower];
+            let Reach { lo: a, hi: b } = self.lane_of(i);
+            if b < u0 || a > u1 {
                 continue;
             }
+            let lane = Reach { lo: a - tower.u, hi: b - tower.u };
             let Reach { lo: v0, hi: v1 } = self.span(pos, self.stand(i, 1.0));
             let color = match self.sky.class(pos) {
                 StackClass::Folder => self.folder_color(&vcx.read(), item, &colors),
@@ -151,11 +157,13 @@ impl Timeline {
             match target {
                 Some(folder) => {
                     let folder = vcx.core.content().item_ref(folder);
-                    flights.push(Flight { start: now, time: tower.when, v: (v0 + v1) / 2.0, color, folder })
+                    let (u, v) = ((lane.lo + lane.hi) / 2.0, (v0 + v1) / 2.0);
+                    flights.push(Flight { start: now, time: tower.when, u, v, color, folder })
                 }
                 None => falls.push(Fall {
                     start: now,
                     time: tower.when,
+                    lane,
                     v: Reach { lo: v0, hi: v1 },
                     color,
                     seed: item.as_u32(),
@@ -174,26 +182,26 @@ impl Timeline {
     pub(super) fn paint_live(&self, vcx: &ViewRead<'_>, pt: &mut Painter, c: &SkyColors, now: f64) {
         let live = &self.scenery.live;
         let f = self.frame;
-        let w = self.bar();
         for &Grow { item: r, start } in &live.grows {
             let Some(pos) = vcx.core.content().resolve(r).and_then(|item| self.pos_of(vcx, item)) else { continue };
-            let Some(i) = self.sky.tower_of(pos) else { continue };
+            let Some(i) = self.sky.column_of(pos) else { continue };
             let st = self.stand(i, 1.0);
             let Reach { lo: v0, hi: v1 } = self.span(pos, st);
             if v0 >= st.hidden_from() {
                 continue;
             }
-            let u = self.sky[i].u;
+            let Reach { lo: a, hi: b } = self.lane_of(i);
+            let (middle, w) = ((a + b) / 2.0, b - a);
             let e = (now - start) as f32;
             let k = 1.0 - (1.0 - (e / tm::LIVE_GROW).clamp(0.0, 1.0)).powi(3);
             let front = v0 + (v1 - v0) * k;
             if k < 1.0 {
                 // The part not grown yet is still sky.
-                pt.rect(f.rect(u, u + w, front, v1), 0.0, self.sky_color(c, u + w / 2.0, (front + v1) / 2.0));
+                pt.rect(f.rect(a, b, front, v1), 0.0, self.sky_color(c, middle, (front + v1) / 2.0));
             }
             let s = (e / tm::LIVE_SPARK).clamp(0.0, 1.0);
             if s < 1.0 {
-                let at = f.point(u + w / 2.0, front);
+                let at = f.point(middle, front);
                 let a = 1.0 - s;
                 pt.circle_filled(at, 3.0 + w * 0.3 * s, faded(c.flash, 0.25 * a));
                 pt.circle_filled(at, 1.5 + 1.5 * a, faded(c.flash, 0.95 * a));
@@ -203,10 +211,10 @@ impl Timeline {
             }
         }
         for fall in &live.falls {
-            paint_fall(pt, &f, self, fall, w, now);
+            paint_fall(pt, &f, self, fall, now);
         }
         for flight in &live.flights {
-            self.paint_flight(vcx, pt, &f, c, flight, w, now);
+            self.paint_flight(vcx, pt, &f, c, flight, now);
         }
     }
 
@@ -215,18 +223,9 @@ impl Timeline {
         clippy::too_many_arguments,
         reason = "a paint helper gets each value it draws with; a struct for one call site would add nothing"
     )]
-    fn paint_flight(
-        &self,
-        vcx: &ViewRead<'_>,
-        pt: &mut Painter,
-        f: &Frame,
-        c: &SkyColors,
-        fl: &Flight,
-        w: f32,
-        now: f64,
-    ) {
+    fn paint_flight(&self, vcx: &ViewRead<'_>, pt: &mut Painter, f: &Frame, c: &SkyColors, fl: &Flight, now: f64) {
         let Some(u) = lane_u(&self.sky, fl.time) else { return };
-        let from = (u + w / 2.0, fl.v);
+        let from = (u + fl.u, fl.v);
         let to = vcx
             .core
             .content()
@@ -261,9 +260,10 @@ impl Timeline {
 }
 
 /// A deleted segment's pieces falling to the ground, drifting a little and fading.
-fn paint_fall(pt: &mut Painter, f: &Frame, tl: &super::Timeline, fall: &Fall, w: f32, now: f64) {
+fn paint_fall(pt: &mut Painter, f: &Frame, tl: &super::Timeline, fall: &Fall, now: f64) {
     let Some(u) = lane_u(&tl.sky, fall.time) else { return };
     let k = ((now - fall.start) as f32 / tm::LIVE_CRUMBLE).clamp(0.0, 1.0);
+    let (u, w) = (u + fall.lane.lo, fall.lane.hi - fall.lane.lo);
     let Reach { lo: v0, hi: v1 } = fall.v;
     let (cols, max_rows) = tm::LIVE_PIECES;
     let rows = (((v1 - v0) / 4.0).ceil() as u32).clamp(1, max_rows);

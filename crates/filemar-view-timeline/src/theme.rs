@@ -10,18 +10,6 @@ use filemar_ui_base::theme::{Palette, mix};
 use gpui::{Rgba, hsla};
 use std::time::Duration;
 
-/// Distance between two towers along the axis where nothing else decides it, and the range the wheel zooms it in
-/// (beyond it the next finer or coarser unit takes over).
-pub(crate) const PITCH: f32 = 22.0;
-pub(crate) const PITCH_MIN: f32 = 5.0;
-pub(crate) const PITCH_MAX: f32 = 90.0;
-/// The least pitch the automatic unit spreads its towers at: a finer unit needing less does not fit the view.
-pub(crate) const PITCH_COMFORT: f32 = 14.0;
-/// A tower's width as a share of the pitch, and its least width.
-pub(crate) const BAR_SHARE: f32 = 0.58;
-pub(crate) const BAR_MIN: f32 = 2.0;
-/// Extra space where empty units are skipped, as a share of the pitch.
-pub(crate) const JUMP_SHARE: f32 = 0.7;
 /// Space before the first and after the last tower.
 pub(crate) const LANE_PAD: f32 = 48.0;
 /// Room for the axis labels below the axis (horizontal view, without the scroll bar) and left of it (vertical).
@@ -29,30 +17,40 @@ pub(crate) const LABEL_ROOM: f32 = 56.0;
 pub(crate) const LABEL_ROOM_VERTICAL: f32 = 170.0;
 /// Space above the tallest tower.
 pub(crate) const TOP_PAD: f32 = 32.0;
-/// Height of one unit (a file) at most, and of a tower with items at least.
-pub(crate) const UNIT_MAX: f32 = 16.0;
+/// Height of a column with items at least.
 pub(crate) const TOWER_MIN: f32 = 3.0;
+/// What suits a segment's shape: its width on screen per pixel of its height (like a photo's).
+pub(crate) const SEGMENT_SHAPE: f32 = 4.0 / 3.0;
+/// The gap between two segments of a column, and between two columns of a tower.
+pub(crate) const SEGMENT_GAP: f32 = 1.0;
 /// Units of a file: one, plus one per doubling of its size in steps of `SIZE_STEP` bytes (4 KB: 2, 1 MB: 9,
 /// 1 GB: 19), so sizes from bytes to gigabytes all show. A folder: one, plus `FOLDER_UNITS` per doubling of its
 /// entry count (10 entries: 6, 100: 11).
 pub(crate) const SIZE_STEP: f64 = 4096.0;
 pub(crate) const FOLDER_UNITS: f32 = 1.5;
+/// A column this many times as tall as the reference height is cut at it (one just filling the sky is not).
+pub(crate) const CUT_FROM: f32 = 1.001;
 /// A tower cut at the reference height fades out over this many pixels at its top.
 pub(crate) const CUT_FADE: f32 = 28.0;
 /// The mark above a cut tower whose fade hides a selected item or the keyboard's item: its distance from the tower
 /// and its height.
 pub(crate) const HIDDEN_GAP: f32 = 2.0;
 pub(crate) const HIDDEN_MARK: f32 = 3.0;
+/// A tower takes the pointer at least this wide.
+pub(crate) const HOVER_BAR: f32 = 6.0;
 /// The hovered segment: the strength of the light over it and the width of its outline.
 pub(crate) const HOVER_LIGHT: f32 = 0.4;
 pub(crate) const HOVER_LINE: f32 = 1.0;
-/// Segments at least this tall show the gap between them; smaller ones melt into their class's run.
+/// Segments at least this tall show the gap above them; smaller ones melt into their class's run.
 pub(crate) const SEGMENT_MIN: f32 = 3.0;
 /// Stars per million square pixels of sky, and how much slower than the skyline they move (depth).
 pub(crate) const STARS_PER_MPX: f32 = 260.0;
 pub(crate) const STAR_PARALLAX: f32 = 0.12;
-/// Axis labels: least space between two, and the distance of the first row from the axis.
+/// Axis labels: least space between two (and between two of the coarser unit in the vertical view), the distance of the
+/// coarser unit's first one from the view's edge, and that of the first row from the axis.
 pub(crate) const LABEL_GAP: f32 = 12.0;
+pub(crate) const LABEL_GAP_VERTICAL: f32 = 4.0;
+pub(crate) const LABEL_EDGE: f32 = 8.0;
 pub(crate) const LABEL_OFFSET: f32 = 8.0;
 /// Distance of the coarser unit's labels (vertical view) and of the tallest tower (vertical view) from the edges.
 pub(crate) const MARGIN: f32 = 10.0;
@@ -68,7 +66,8 @@ pub(crate) const GROW_STAGGER: f32 = 0.22;
 pub(crate) const TRAVEL: f32 = GROW + GROW_STAGGER;
 /// Light streaks of the travel at most.
 pub(crate) const STREAK_COUNT: usize = 48;
-/// A hovered tower's glow fades in.
+/// How far a hovered tower's glow reaches beyond it, and how long it takes to fade in.
+pub(crate) const GLOW_FRAME: f32 = 3.0;
 pub(crate) const GLOW: Duration = Duration::from_millis(120);
 /// Pointer movement (pixels) after which a press drags instead of clicking.
 pub(crate) const DRAG_THRESHOLD: f32 = 4.0;
@@ -77,17 +76,20 @@ pub(crate) const RENAME_WIDTH: f32 = 240.0;
 /// Folders whose entries are counted at most.
 pub(crate) const SCAN_FOLDERS: usize = 2000;
 
-/// Semantic zoom: towers at least this wide (only near the largest pitch) show the content of their segments, a
-/// segment with room for an icon of `DETAIL_ICON` inside `DETAIL_PAD` its icon and, where at least `DETAIL_NAME_MIN`
-/// is left beside or below it, its name; images and videos at least `DETAIL_THUMB_MIN` on both sides fill it with
-/// their thumbnail, asked for in the smallest of `DETAIL_THUMB_SIZES` that covers it (few sizes in the cache).
+/// Semantic zoom: towers at least this wide show the content of their segments, a segment with room for an icon of the
+/// smallest of `DETAIL_ICON_SIZES` inside `DETAIL_PAD` its icon (the largest that `DETAIL_ICON_ROOM` times fits both its
+/// sides) and, where at least `DETAIL_NAME_MIN` is left beside or below it, its name; images and videos at least
+/// `DETAIL_THUMB_MIN` on both sides fill it with their thumbnail, asked for in the smallest of `DETAIL_THUMB_SIZES` that
+/// lets a photo of `DETAIL_PHOTO_SHAPE` (its longer side per its shorter one) fill it (few sizes in the cache).
 pub(crate) const DETAIL_BAR: f32 = 34.0;
 pub(crate) const DETAIL_PAD: f32 = 3.0;
-pub(crate) const DETAIL_ICON: f32 = 16.0;
+pub(crate) const DETAIL_ICON_SIZES: [f32; 5] = [16.0, 32.0, 48.0, 64.0, 96.0];
+pub(crate) const DETAIL_ICON_ROOM: f32 = 3.0;
 pub(crate) const DETAIL_GAP: f32 = 4.0;
 pub(crate) const DETAIL_NAME_MIN: f32 = 24.0;
 pub(crate) const DETAIL_THUMB_MIN: f32 = 24.0;
-pub(crate) const DETAIL_THUMB_SIZES: [f32; 5] = [32.0, 48.0, 64.0, 96.0, 128.0];
+pub(crate) const DETAIL_THUMB_SIZES: [f32; 9] = [32.0, 48.0, 64.0, 96.0, 128.0, 192.0, 256.0, 384.0, 512.0];
+pub(crate) const DETAIL_PHOTO_SHAPE: f32 = 1.5;
 /// The plaque on the ground that sums up the hovered tower or axis label: its padding, corner radius and the space
 /// between its parts.
 pub(crate) const PLAQUE_PAD_X: f32 = 8.0;

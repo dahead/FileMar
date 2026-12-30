@@ -4,10 +4,12 @@
 //! folder: of its entry count), the axis labels on the ground below. Empty units take no room. The view scales itself:
 //! a folder comes in with the unit that tells its items apart best while the whole skyline still fits the view, its
 //! towers spread over the width; the wheel changes the pitch and goes on to the next finer or coarser unit at its ends
-//! (kept until the tab opens another folder, saved with a folder's view), keeping the skyline's length. Near the
-//! largest pitch the segments show their icon, name or thumbnail ([`detail`]); the hovered tower or axis label is
-//! summed up on a plaque on the ground ([`plaque`]); the watcher's changes grow, crumble and fly ([`live`]); Alt+hover
-//! and type-ahead light up their matches ([`spot`]). The scenery stands still ([`scenery`]): the sky goes from deep
+//! (kept until the tab opens another folder, saved with a folder's view), keeping the skyline's length: days grow wide
+//! and then part into hours, which grow wider still. Towers wide enough show their segments' icon, name or thumbnail
+//! ([`detail`]) and stack them, each tower in its own columns and height, so that they get as large as its room allows;
+//! the hovered tower or axis label is summed up on a plaque on the ground ([`plaque`]); the watcher's changes grow,
+//! crumble and fly ([`live`]); Alt+hover and type-ahead light up their matches ([`spot`]). The scenery stands still
+//! ([`scenery`]): the sky goes from deep
 //! night on the oldest side to dawn on the newest, the coarser unit stands as faint silhouettes behind the towers,
 //! weekend days and night hours darken the ground, and files changed within the last day have a lit window. The dots of
 //! a jump and the fade of a cut tower have tooltips ([`tips`]); a far way to the keyboard's item or a label's range
@@ -43,7 +45,7 @@ use frame::{Frame, Hit, Stand};
 use zoom::Zoom;
 
 use crate::model::Skyline;
-use crate::model::{AxisTime, PosVec, Shape, SkyPos, StackClass, Stretch, TimeUnit, When};
+use crate::model::{AxisTime, Pitch, PosVec, Shape, SkyPos, StackClass, Stretch, TimeUnit, When};
 use crate::theme as tm;
 use filemar_core::settings::ColumnId;
 use filemar_core::settings::ModeId;
@@ -227,7 +229,7 @@ struct Towers {
     built_unit: Option<TimeUnit>,
     /// The build of the towers standing now.
     placed: TowersBuild,
-    /// Scratch: where each row stands on the axis and in its tower.
+    /// Where each row of the towers standing now stands on the axis, and (scratch) in its tower.
     times: Vec<When>,
     classes: Vec<StackClass>,
     /// Scratch: the items' known times ascending.
@@ -245,11 +247,11 @@ struct Scale {
     scaled_for: Option<ScaledFor>,
     /// Where a new unit lands.
     pending_anchor: Option<Anchor>,
-    pitch: f32,
+    pitch: Pitch,
     /// The pitch spreads the towers over the view (until the user zooms).
     fitted: bool,
     /// The pitch a new unit reached by zooming starts with (the skyline keeps its length).
-    pending_pitch: Option<f32>,
+    pending_pitch: Option<Pitch>,
     /// The unit changes because the user asked for it (by zooming), not because another fits the items better.
     unit_requested: bool,
 }
@@ -263,7 +265,7 @@ impl Default for Scale {
             automatic: TimeUnit::Months,
             scaled_for: None,
             pending_anchor: None,
-            pitch: tm::PITCH,
+            pitch: Pitch::START,
             fitted: true,
             pending_pitch: None,
             unit_requested: false,

@@ -1,11 +1,11 @@
 //! One frame of the timeline: the sky by age with its stars, the coarser unit's silhouettes, the towers in view with
 //! their segments (each item in its class's tint, a folder shaped like one in its folder color, the selected ones in
-//! the accent, the hovered one lit and outlined, a tower cut at the reference height fading out at its top with a
-//! mark above it where the fade hides a selected item, near the largest pitch the segments' content, the lit windows
-//! of recent files), the watcher's changes, the ground with its weekend and night strips, the axis, its labels and
-//! the hovered range's plaque, the range being dragged, the transitions and the scroll bar. Only what is in view is
-//! touched: the towers come from binary searches, a tower whose segments are too thin to tell apart is drawn as its
-//! runs of one class.
+//! the accent, the hovered one lit and outlined, a column cut at the reference height fading out at its top with a
+//! mark above it where the fade hides a selected item, in wide towers the segments' content, the lit windows of recent
+//! files), the watcher's changes, the ground with its weekend and night strips, the axis, its labels and the hovered
+//! range's plaque, the range being dragged, the transitions and the scroll bar. Only what is in view is touched: the
+//! towers come from binary searches, a column whose segments are too thin to tell apart is drawn as its runs of one
+//! class.
 
 use super::Timeline;
 use super::frame::Reach;
@@ -13,7 +13,7 @@ use super::scenery::WindowAt;
 use super::spot::Light;
 use super::{Frame, Hit, Stand, fx, scenery};
 use crate::model::StackClass;
-use crate::model::{SkyPos, TowerIx};
+use crate::model::{ColumnIx, SkyPos};
 use crate::theme::{self as tm, SkyColors};
 use filemar_fs::listing::ItemIx;
 use filemar_ui_base::axis::Orientation;
@@ -127,39 +127,49 @@ impl Timeline {
         let f = self.frame;
         let Reach { lo: u0, hi: u1 } = f.lane_range();
         let Some(order) = self.order(vcx) else { return };
-        let w = self.bar();
-        let detailed = f.unit >= tm::SEGMENT_MIN;
-        let content = detailed && self.detailed();
+        let w = self.sky.bar();
+        let content = self.detailed();
         let any_selected = vcx.core.has_selection();
         let selected = if vcx.core.viewport().inactive() { mix(c.selected, c.label, 0.5) } else { c.selected };
         let spot = light.0 > 0.0;
         let window = |lit: bool, sky: Rgba| light.tint(c.window, lit, c, sky);
-        for i in self.sky.visible(u0 - w, u1) {
+        for k in self.sky.visible(u0 - w, u1).flat_map(|i| self.sky[i].columns()) {
+            let column = self.sky[k];
+            let i = column.tower;
             let tower = self.sky[i];
+            let Reach { lo: a, hi: b } = self.lane_of(k);
             let grow = self.scenery.fx.grow(f.zero + tower.u + w / 2.0, &f, now);
-            let st = self.stand(i, grow);
+            let st = self.stand(k, grow);
             let (h, cut, s) = (st.h, st.cut, st.scale);
-            if h < 0.5 {
+            if h < 0.5 || b < u0 || a > u1 {
                 continue;
             }
             let glow =
                 if self.scenery.fx.glow_tower == Some(i) { self.scenery.fx.glow.get(now, glow_duration) } else { 0.0 };
             let lit = |col: Rgba| if glow > 0.0 { mix(col, c.flash, 0.28 * glow) } else { col };
             if glow > 0.0 {
-                pt.rect(f.rect(tower.u - 3.0, tower.u + w + 3.0, 0.0, h + 3.0), 3.0, faded(c.selected, 0.13 * glow));
+                // A frame of light around the tower: each of its columns lights its own part.
+                let columns = tower.columns();
+                let (first, last) = (k == columns.start(), Some(k) == columns.last());
+                let from = if first { a - tm::GLOW_FRAME } else { a };
+                let to = if last { b + tm::GLOW_FRAME } else { b + tm::SEGMENT_GAP };
+                let radius = if first && last { tm::GLOW_FRAME } else { 0.0 };
+                pt.rect(f.rect(from, to, 0.0, h + tm::GLOW_FRAME), radius, faded(c.selected, 0.13 * glow));
             }
-            let (a, b) = (tower.u, tower.u + w);
-            // What the spotlight dims fades towards the sky behind the tower.
-            let sky = self.sky_color(c, a + w / 2.0, h / 2.0);
+            // What the spotlight dims fades towards the sky behind the column.
+            let sky = self.sky_color(c, (a + b) / 2.0, h / 2.0);
             let windows = self.tower_lit(i);
+            // Segments tall enough to tell apart, the lightest ones too or, where they show their content, on average.
+            let unit = f.unit * column.scale;
+            let detailed = unit >= tm::SEGMENT_MIN || content && unit * column.segment() >= tm::DETAIL_ICON_SIZES[0];
             if detailed {
-                for pos in tower.positions() {
+                for pos in column.positions() {
                     let v0 = self.sky.base(pos) * s;
                     if v0 >= h {
                         break;
                     }
                     let v1 = ((self.sky.base(pos) + self.sky.weight(pos)) * s).min(h);
-                    let gap = if v1 - v0 >= tm::SEGMENT_MIN && v1 < h { 1.0 } else { 0.0 };
+                    let gap = if v1 - v0 >= tm::SEGMENT_MIN && v1 < h { tm::SEGMENT_GAP } else { 0.0 };
                     let item = order.by_pos[pos];
                     let class = self.sky.class(pos);
                     let color = match class {
@@ -187,7 +197,7 @@ impl Timeline {
                     }
                 }
             } else {
-                for run in self.sky.runs_of(&tower) {
+                for run in self.sky.runs_of(&column) {
                     let v0 = run.base * s;
                     if v0 >= h {
                         break;
@@ -197,7 +207,7 @@ impl Timeline {
                 }
                 if windows {
                     // Too thin to tell apart: the lit windows over their runs, at least a line each.
-                    for pos in tower.positions().filter(|&pos| self.window_at(pos)) {
+                    for pos in column.positions().filter(|&pos| self.window_at(pos)) {
                         let v0 = self.sky.base(pos) * s;
                         let v1 = (v0 + (self.sky.weight(pos) * s).max(1.5)).min(h);
                         if v0 < h {
@@ -209,7 +219,7 @@ impl Timeline {
                 }
                 if spot {
                     // Too thin to tell apart: the lit ones over their dimmed runs, at least a line each.
-                    for pos in tower.positions().filter(|&pos| self.lit(pos)) {
+                    for pos in column.positions().filter(|&pos| self.lit(pos)) {
                         let v0 = self.sky.base(pos) * s;
                         let v1 = (v0 + (self.sky.weight(pos) * s).max(1.5)).min(h);
                         if v0 < h {
@@ -222,7 +232,7 @@ impl Timeline {
                     }
                 }
                 if any_selected {
-                    for pos in tower.positions() {
+                    for pos in column.positions() {
                         if vcx.core.sel().is_selected(order.by_pos[pos]) {
                             let v0 = self.sky.base(pos) * s;
                             let v1 = (v0 + (self.sky.weight(pos) * s).max(1.5)).min(h);
@@ -234,22 +244,16 @@ impl Timeline {
                 }
             }
             if cut {
-                // Taller than the view fits: the tower fades into the sky, as if it went on.
-                let fade = tm::CUT_FADE.min(h / 2.0);
-                let sky = self.sky_color(c, a + w / 2.0, h);
-                pt.gradient(f.rect(a, b, h - fade, h), f.sky_angle(), sky, faded(sky, 0.0));
-                // A lit item the fade hides shows as a mark above the tower, a selected one too.
-                let mut hidden = tower.positions().from(self.first_hidden(i, st));
+                // Taller than the view fits: the column fades into the sky, as if it went on.
+                let sky = self.sky_color(c, (a + b) / 2.0, h);
+                pt.gradient(f.rect(a, b, h - st.fade(), h), f.sky_angle(), sky, faded(sky, 0.0));
+                // A lit item the fade hides shows as a mark above the column, a selected one too.
+                let mut hidden = self.hidden(k, st);
                 if spot && hidden.any(|pos| self.lit(pos)) {
                     let Reach { lo: m0, hi: m1 } = st.mark();
                     pt.rect(f.rect(a, b, m0, m1), 1.0, faded(c.flash, light.0));
                 }
-                if any_selected
-                    && tower
-                        .positions()
-                        .from(self.first_hidden(i, st))
-                        .any(|pos| vcx.core.sel().is_selected(order.by_pos[pos]))
-                {
+                if any_selected && self.hidden(k, st).any(|pos| vcx.core.sel().is_selected(order.by_pos[pos])) {
                     let Reach { lo: m0, hi: m1 } = st.mark();
                     pt.rect(f.rect(a, b, m0, m1), 1.0, selected);
                 }
@@ -259,7 +263,7 @@ impl Timeline {
             }
             if glow > 0.0
                 && let Some(Hit::Segment(pos)) = self.hover.hovered()
-                && tower.positions().contains(pos)
+                && column.positions().contains(pos)
             {
                 // The hovered segment (its tooltip's), lit and outlined; a thin one at least two pixels.
                 let Reach { lo: v0, hi: v1 } = self.span(pos, st);
@@ -268,7 +272,7 @@ impl Timeline {
                 let line = v2(tm::HOVER_LINE, tm::HOVER_LINE);
                 pt.stroke(Rect::from_min_max(r.min - line, r.max + line), 1.0, tm::HOVER_LINE, faded(c.axis, glow));
             }
-            self.paint_marks(vcx, pt, &f, i, st, c);
+            self.paint_marks(vcx, pt, &f, k, st, c);
         }
     }
 
@@ -280,31 +284,32 @@ impl Timeline {
         }
     }
 
-    /// The keyboard's item and a folder a drag would drop into: a ring around their segment, or around the tower's
-    /// mark where the fade of a cut tower hides it.
-    fn paint_marks(&self, vcx: &ViewRead<'_>, pt: &mut Painter, f: &Frame, i: TowerIx, st: Stand, c: &SkyColors) {
-        let tower = self.sky[i];
+    /// The keyboard's item and a folder a drag would drop into, where column `i` holds them: a ring around their
+    /// segment, or around the column's mark where the fade of a cut column hides it.
+    fn paint_marks(&self, vcx: &ViewRead<'_>, pt: &mut Painter, f: &Frame, i: ColumnIx, st: Stand, c: &SkyColors) {
+        let positions = self.sky[i].positions();
+        let Reach { lo: a, hi: b } = self.lane_of(i);
         let ring = |pt: &mut Painter, pos: SkyPos, color: Rgba| {
             let Reach { lo: v0, hi: v1 } = self.span(pos, st);
-            let r = f.rect(tower.u, tower.u + self.bar(), v0, v1.max(v0 + 2.0));
+            let r = f.rect(a, b, v0, v1.max(v0 + 2.0));
             pt.stroke(Rect::from_min_max(r.min - v2(2.0, 2.0), r.max + v2(2.0, 2.0)), 2.0, 1.5, color);
         };
         if vcx.core.viewport().keyboard_focus()
             && let Some(pos) = vcx.core.sel().cursor().and_then(|c| self.pos_of(vcx, c))
-            && tower.positions().contains(pos)
+            && positions.contains(pos)
         {
             ring(pt, pos, c.accent);
         }
         if let Some(row) = vcx.core.viewport().drop_row()
             && let Some(pos) = self.sky.pos_of_row(row)
-            && tower.positions().contains(pos)
+            && positions.contains(pos)
         {
             ring(pt, pos, c.selected);
         }
     }
 }
 
-/// A folder segment from `v0` to `v1` up the tower spanning `a..b` along the axis, shaped like a folder seen from the
+/// A folder segment `up` its column spanning `along` the axis, shaped like a folder seen from the
 /// side: its body, and its tab over the first part of its top with a notch beside it, so folders stand apart from
 /// the files' plain blocks. A segment too small for the shape is a plain block.
 fn paint_folder(pt: &mut Painter, f: &Frame, along: Reach, up: Reach, color: Rgba) {

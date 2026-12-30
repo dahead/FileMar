@@ -2,7 +2,7 @@
 //! places, and what lies under the pointer.
 
 use super::Timeline;
-use crate::model::{SkyPos, Stretch, TowerIx, When};
+use crate::model::{ColumnIx, SkyPos, Span, Stretch, TowerIx, When};
 use crate::theme as tm;
 use filemar_ui_base::axis::{Axis, Orientation};
 use filemar_ui_base::geom::{Rect, V2, v2};
@@ -16,8 +16,8 @@ pub(super) enum Hit {
     Label(Stretch),
     /// The dots of the jump over empty units before tower `.0`.
     Gap(TowerIx),
-    /// The fade of a cut tower (or the mark above it), and its highest segment still seen (what a press takes).
-    Cut { tower: TowerIx, pos: SkyPos },
+    /// The fade of a cut column (or the mark above it), and its highest segment still seen (what a press takes).
+    Cut { column: ColumnIx, pos: SkyPos },
 }
 
 impl Hit {
@@ -130,13 +130,21 @@ impl Frame {
         }
     }
 
+    /// The shape that suits a segment: its width along the axis per pixel away from it.
+    pub(super) fn segment_shape(&self) -> f32 {
+        match self.orientation {
+            Orientation::Horizontal => tm::SEGMENT_SHAPE,
+            Orientation::Vertical => 1.0 / tm::SEGMENT_SHAPE,
+        }
+    }
+
     /// The lane positions in view.
     pub(super) fn lane_range(&self) -> Reach {
         Reach { lo: self.start() - self.zero, hi: self.end() - self.zero }
     }
 }
 
-/// How a tower stands on screen: its height, whether it is cut at the reference height, and pixels per unit of its
+/// How a column stands on screen: its height, whether it is cut at the reference height, and pixels per unit of its
 /// segments.
 #[derive(Clone, Copy)]
 pub(super) struct Stand {
@@ -146,17 +154,17 @@ pub(super) struct Stand {
 }
 
 impl Stand {
-    /// How far the fade of a cut tower reaches down from its top.
+    /// How far the fade of a cut column reaches down from its top.
     pub(super) fn fade(&self) -> f32 {
         tm::CUT_FADE.min(self.h / 2.0)
     }
 
-    /// A segment starting this high is hidden by the fade of a cut tower (none in a tower that is not cut).
+    /// A segment starting this high is hidden by the fade of a cut column (none in a column that is not cut).
     pub(super) fn hidden_from(&self) -> f32 {
         if self.cut { self.h - self.fade() / 2.0 } else { f32::INFINITY }
     }
 
-    /// The mark above a cut tower that stands for its hidden segments (selected ones, the keyboard's item).
+    /// The mark above a cut column that stands for its hidden segments (selected ones, the keyboard's item).
     pub(super) fn mark(&self) -> Reach {
         let lo = self.h + tm::HIDDEN_GAP;
         Reach { lo, hi: lo + tm::HIDDEN_MARK }
@@ -164,23 +172,29 @@ impl Stand {
 }
 
 impl Timeline {
-    /// A tower's width.
-    pub(super) fn bar(&self) -> f32 {
-        (self.sky.pitch() * tm::BAR_SHARE).max(tm::BAR_MIN)
-    }
-
-    /// How tower `i` stands on screen, grown by `grow`.
-    pub(super) fn stand(&self, i: TowerIx, grow: f32) -> Stand {
-        let units = self.sky[i].units;
-        let cut = units > self.sky.reference();
-        let h = (units.min(self.sky.reference()) * self.frame.unit).max(tm::TOWER_MIN).min(self.frame.sky) * grow;
-        // A tower raised to the least height spreads its segments over it.
-        let scale = if units * self.frame.unit < tm::TOWER_MIN { h / units.max(1e-3) } else { self.frame.unit * grow };
+    /// How column `i` stands on screen, grown by `grow`.
+    pub(super) fn stand(&self, i: ColumnIx, grow: f32) -> Stand {
+        let (column, reference) = (self.sky[i], self.sky.reference());
+        let unit = self.frame.unit * column.scale;
+        let cut = column.height() > reference * tm::CUT_FROM;
+        let h = (column.height().min(reference) * self.frame.unit).max(tm::TOWER_MIN).min(self.frame.sky) * grow;
+        // A column raised to the least height spreads its segments over it.
+        let scale = if column.units * unit < tm::TOWER_MIN { h / column.units.max(1e-3) } else { unit * grow };
         Stand { h, cut, scale }
     }
 
-    /// Where the segment at position `pos` of a tower standing as `st` lies across the axis (at least a pixel); one
-    /// the fade of a cut tower hides is the tower's mark above it.
+    /// The lane positions column `i` covers: its share of its tower, with a gap to the next one.
+    pub(super) fn lane_of(&self, i: ColumnIx) -> Reach {
+        let tower = self.sky[self.sky[i].tower];
+        let columns = tower.columns();
+        let width = self.sky.bar() / columns.len() as f32;
+        let lo = tower.u + width * i.since(columns.start()) as f32;
+        let gap = if Some(i) == columns.last() { 0.0 } else { tm::SEGMENT_GAP };
+        Reach { lo, hi: lo + width - gap }
+    }
+
+    /// Where the segment at position `pos` of a column standing as `st` lies across the axis (at least a pixel); one
+    /// the fade of a cut column hides is the column's mark above it.
     pub(super) fn span(&self, pos: SkyPos, st: Stand) -> Reach {
         let v0 = self.sky.base(pos) * st.scale;
         if v0 >= st.hidden_from() {
@@ -190,23 +204,28 @@ impl Timeline {
         Reach { lo: v0, hi: v1.max(v0 + 1.0) }
     }
 
-    /// The first position of tower `i` the fade hides (the end of the tower's positions where it hides none).
-    pub(super) fn first_hidden(&self, i: TowerIx, st: Stand) -> SkyPos {
-        self.sky.first_above(self.sky[i].positions(), st.hidden_from() / st.scale)
+    /// The segments of column `i`, standing as `st`, the fade hides.
+    pub(super) fn hidden(&self, i: ColumnIx, st: Stand) -> Span<SkyPos> {
+        self.sky.above(i, st.hidden_from() / st.scale)
     }
 
-    /// The segment at position `pos` on screen (at full height); a hidden one is its tower's mark.
+    /// The segment at position `pos` on screen (at full height); a hidden one is its column's mark.
     pub(super) fn segment_rect(&self, pos: SkyPos) -> Option<Rect> {
-        let i = self.sky.tower_of(pos)?;
-        let Reach { lo: v0, hi: v1 } = self.span(pos, self.stand(i, 1.0));
-        let u = self.sky[i].u;
-        Some(self.frame.rect(u, u + self.bar(), v0, v1))
+        let i = self.sky.column_of(pos)?;
+        let (lane, up) = (self.lane_of(i), self.span(pos, self.stand(i, 1.0)));
+        Some(self.frame.rect(lane.lo, lane.hi, up.lo, up.hi))
     }
 
-    /// Where the tower at screen position `along` stands on the axis, else the nearest one.
-    pub(super) fn when_at(&self, along: f32) -> Option<When> {
-        let u = along - self.frame.zero;
-        Some(self.sky[self.sky.tower_near(u)?].when)
+    /// Where the item at window point `p` stands on the axis: the segment there, else one from the middle of the column
+    /// nearest to it along the axis.
+    pub(super) fn when_at(&self, p: V2) -> Option<When> {
+        let near = || {
+            let (u, _) = self.frame.uv(p);
+            let positions = self.sky[self.sky.column_at(self.sky.tower_near(u)?, u)].positions();
+            Some(positions.reaching(positions.len() / 2))
+        };
+        let pos = self.hit(p).and_then(Hit::segment).or_else(near)?;
+        self.towers.times.get(self.sky.row_at(pos)?.as_usize()).copied()
     }
 
     /// What lies under window point `p` in the last paint.
@@ -219,27 +238,31 @@ impl Timeline {
         }
         let (u, v) = self.frame.uv(p);
         // The bar with a little room around a thin one.
-        let slack = ((tm::BAR_MIN * 3.0 - self.bar()) / 2.0).max(0.0);
+        let bar = self.sky.bar();
+        let slack = ((tm::HOVER_BAR - bar) / 2.0).max(0.0);
         if v.abs() <= tm::GAP_HOT
             && let Some(next) = self.sky.tower_after(u)
             && let Some(prev) = next.prev()
             && self.sky.tower(next).is_some_and(|t| t.after_jump)
-            && u > self.sky[prev].u + self.bar() + slack
+            && u > self.sky[prev].u + bar + slack
         {
             return Some(Hit::Gap(next));
         }
         let i = self.sky.tower_at(u)?;
-        let du = u - self.sky[i].u;
-        let st = self.stand(i, 1.0);
+        if u - self.sky[i].u > bar + slack {
+            return None;
+        }
+        let column = self.sky.column_at(i, u);
+        let st = self.stand(column, 1.0);
         let top = if st.cut { st.mark().hi } else { st.h } + 1.0;
-        if du > self.bar() + slack || v < 0.0 || v > top {
+        if v < 0.0 || v > top {
             return None;
         }
         let cut = st.cut && v >= st.h - st.fade();
-        // In the fade of a cut tower: its highest segment still seen, not one the fade hides.
+        // In the fade of a cut column: its highest segment still seen, not one the fade hides.
         let v = v.min(st.hidden_from() - 0.5);
-        let units = (v / st.scale).min(self.sky[i].units);
-        let pos = self.sky.segment_at(i, units)?;
-        Some(if cut { Hit::Cut { tower: i, pos } } else { Hit::Segment(pos) })
+        let units = (v / st.scale).min(self.sky[column].units);
+        let pos = self.sky.segment_at(column, units)?;
+        Some(if cut { Hit::Cut { column, pos } } else { Hit::Segment(pos) })
     }
 }

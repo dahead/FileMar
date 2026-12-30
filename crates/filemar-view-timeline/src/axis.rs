@@ -1,19 +1,31 @@
-//! The axis of the timeline: a label under (or, vertical, beside) each tower where there is room, the coarser
-//! unit's labels in a second row whose first label stays at the edge until the next one pushes it away, two small
-//! dots where empty units are skipped, and the range being dragged. A click on a
-//! label selects every item of its time range.
+//! The axis of the timeline: a label under (or, vertical, beside) each tower where there is room, held in view while a
+//! part of a wide tower is, the coarser unit's labels in a second row whose first label stays at the edge until the next
+//! one pushes it away, two small dots where empty units are skipped, and the range being dragged. A click on a label
+//! selects every item of its time range.
 
 use super::Hit;
 use super::Timeline;
 use super::frame::Reach;
 use crate::AxisLabel;
-use crate::model::{self, AxisTime, LabelRow, Stretch, UnitSpan, When};
+use crate::model::{self, AxisTime, LabelRow, Stretch, Tower, UnitSpan, When};
 use crate::theme::{self as tm, SkyColors};
 use filemar_ui_base::axis::Orientation;
 use filemar_ui_base::geom::{Rect, v2};
 use filemar_ui_base::text::{Painter, Size, faded};
 
 impl Timeline {
+    /// Where the middle of `tower`'s label comes to stand along the axis, `length` long: the middle of the tower, or as
+    /// near to it as the label is in view where the tower has room for it.
+    fn label_middle(&self, tower: &Tower, length: f32) -> f32 {
+        let (f, bar, half) = (self.frame, self.sky.bar(), length / 2.0);
+        let start = f.zero + tower.u;
+        let middle = start + bar / 2.0;
+        if bar <= length {
+            return middle;
+        }
+        middle.max(f.start() + half).min(f.end() - half).max(start + half).min(start + bar - half)
+    }
+
     pub(super) fn paint_axis(&mut self, pt: &mut Painter, c: &SkyColors, buf: &mut String) {
         let mut labels = std::mem::take(&mut self.axis.labels);
         labels.clear();
@@ -25,7 +37,7 @@ impl Timeline {
         let format = filemar_ui_base::format::date_format();
         let (body, small) = (pt.line_height(Size::Body), pt.line_height(Size::Small));
         let Reach { lo: u0, hi: u1 } = f.lane_range();
-        let w = self.bar();
+        let w = self.sky.bar();
         let unit = self.scale.unit;
         let visible = self.sky.visible(u0 - w, u1 + w);
         let hovered = |stretch: Stretch| self.hover.hovered() == Some(Hit::Label(stretch));
@@ -33,7 +45,6 @@ impl Timeline {
         let mut last_end = f32::MIN;
         for i in visible {
             let tower = self.sky[i];
-            let along = f.zero + tower.u + w / 2.0;
             if tower.after_jump
                 && let Some(prev) = i.prev()
             {
@@ -53,6 +64,8 @@ impl Timeline {
             let color = if hovered(stretch) { c.accent } else { c.label };
             let line = pt.shape(buf, Size::Small, color);
             let lw = f32::from(line.width());
+            let length = if f.orientation == Orientation::Vertical { small } else { lw };
+            let along = self.label_middle(&tower, length);
             let (lo, hi, hot) = if f.orientation == Orientation::Vertical {
                 let x = f.axis - tm::LABEL_OFFSET;
                 let hot = Rect::from_min_max(v2(x - lw - 3.0, along - small / 2.0), v2(x + 3.0, along + small / 2.0));
@@ -76,7 +89,8 @@ impl Timeline {
             }
             labels.push(AxisLabel { rect: hot, stretch });
         }
-        // The coarser unit: one label per group of towers, kept at the view's edge while its group is in view.
+        // The coarser unit: one label per group of towers, kept at the view's edge while its group is in view, where it
+        // does not touch the one before.
         if let Some(coarse) = unit.coarser() {
             let mut groups: Vec<(AxisTime, f32, f32)> = Vec::new();
             for i in visible {
@@ -90,6 +104,7 @@ impl Timeline {
                     _ => groups.push((g, a, b)),
                 }
             }
+            let mut last_end = f32::MIN;
             for (k, &(g, a, b)) in groups.iter().enumerate() {
                 let stretch = Stretch::Unit(UnitSpan { start: g, unit: coarse });
                 model::unit_label(g, coarse, LabelRow::Major, &format, buf);
@@ -102,16 +117,25 @@ impl Timeline {
                     let tick = f.rect(a - 4.0 - f.zero, a - 3.0 - f.zero, -6.0, 6.0);
                     pt.rect(tick, 0.0, faded(c.axis, 0.6));
                 }
+                // Its place along the axis: at its group's start or the view's edge, pushed away by the next group.
+                let edge = a.max(f.start() + tm::LABEL_EDGE);
+                let (length, gap, back) = match f.orientation {
+                    Orientation::Vertical => (body, tm::LABEL_GAP_VERTICAL, a - body / 2.0),
+                    Orientation::Horizontal => (lw, tm::LABEL_GAP, a.min(b - lw)),
+                };
+                let at = edge.min(next - length - gap).max(back).max(last_end + gap);
+                if at > edge.max(b - length) {
+                    continue;
+                }
+                last_end = at + length;
                 let hot = if f.orientation == Orientation::Vertical {
-                    let y = (a + body / 2.0).max(f.start() + body / 2.0 + 6.0).min(next - body / 2.0 - 4.0).max(a);
                     let x = f.area.left() + tm::MARGIN;
-                    pt.line(&line, x, y, Size::Body);
-                    Rect::from_min_max(v2(x - 3.0, y - body / 2.0), v2(x + lw + 3.0, y + body / 2.0))
+                    pt.line(&line, x, at + body / 2.0, Size::Body);
+                    Rect::from_min_max(v2(x - 3.0, at), v2(x + lw + 3.0, at + body))
                 } else {
                     let y = f.axis + tm::LABEL_OFFSET + small + 4.0 + body / 2.0;
-                    let x = a.max(f.start() + 8.0).min(next - lw - tm::LABEL_GAP).max(a.min(b - lw));
-                    pt.line(&line, x, y, Size::Body);
-                    Rect::from_min_max(v2(x - 3.0, y - body / 2.0), v2(x + lw + 3.0, y + body / 2.0))
+                    pt.line(&line, at, y, Size::Body);
+                    Rect::from_min_max(v2(at - 3.0, y - body / 2.0), v2(at + lw + 3.0, y + body / 2.0))
                 };
                 labels.push(AxisLabel { rect: hot, stretch });
             }
