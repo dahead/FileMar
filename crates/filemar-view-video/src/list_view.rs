@@ -4,10 +4,10 @@
 //! settings, the place of the rename field on a tile, what the hover preview needs (its workers' answers, a
 //! repaint for every move of the pointer over a video, and its end when the folder or the view is left) and
 //! playback: a plain click on a video's tile plays the video there beside selecting it, the round button of the
-//! tile in the player pauses the video or lets it go on (the press is the button's alone, so it neither selects
+//! tile in the player pauses the video or lets it go on (a single press is the button's alone, so it neither selects
 //! nor opens the item), a plain click on the paused tile lets it go on too, one on the progress line of the
-//! playing tile jumps to that place, Esc and a double click (which opens the video in its program) end it,
-//! the list's tab giving way to another one pauses it, and leaving the folder or the view ends it.
+//! playing tile jumps to that place, Esc and a double click (which opens the video in its program, also on the
+//! button) end it, the list's tab giving way to another one pauses it, and leaving the folder or the view ends it.
 
 use super::{PREFS, VideoWall};
 use crate::model::{TILE_SIZES, VideoKey, VideoPrefs};
@@ -20,6 +20,7 @@ use filemar_fs::listing::{ItemIx, Row};
 use filemar_ui_base::geom::{Rect, V2};
 use filemar_ui_base::keys::Pressed;
 use filemar_view::media_tiles::{self, ButtonSign, TileWidth};
+use filemar_view::rows::Click;
 use filemar_view::view_cx::{ViewMut, ViewRead};
 use filemar_view::view_host::{FrameSize, VideoPosition};
 use filemar_view::view_link::ViewMsg;
@@ -50,14 +51,17 @@ impl ViewPaint for VideoWall {
 impl ViewMouse for VideoWall {
     fn press_to(&mut self, vcx: &mut ViewMut<'_>, e: &MouseDownEvent, _: &mut App) -> PressTo {
         if e.button == MouseButton::Left {
-            // A press on a tile's button is the button's alone: it neither selects nor opens nor drags the item.
-            if let Some(key) = self.button_under(vcx, V2::from_point(e.position)) {
-                self.pressed = Some(key);
-                return PressTo::Taken;
-            }
-            // A double click opens the video in its program: the tile does not play beside that.
-            if e.click_count >= 2 {
-                self.player.stop();
+            match Click::of(e.click_count) {
+                // A press on a tile's button is the button's alone: it neither selects nor opens nor drags the item.
+                Click::Single => {
+                    if let Some(key) = self.button_under(vcx, V2::from_point(e.position)) {
+                        self.pressed = Some(key);
+                        return PressTo::Taken;
+                    }
+                }
+                // A double click opens the video in its program, also on the button, which the first click may have
+                // brought up under the pointer: the tile does not play beside that.
+                Click::Double => self.player.stop(),
             }
         }
         PressTo::Rows

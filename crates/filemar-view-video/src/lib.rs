@@ -7,7 +7,8 @@
 //! A plain click on a video's tile selects it, as in every view, and plays the video there, without sound. Only
 //! the tile of the video in the player has a round button in its middle: the pause sign while the pointer is over
 //! the running video, the play sign of a paused one; a click on it pauses the video or lets it go on, and so does
-//! a click on the paused tile beside it.
+//! a click on the paused tile beside it. A double click opens the video in its program, as in every view, also on
+//! the button, and ends it in its tile.
 //! A click on the line along the playing tile's lower edge jumps to that place, Esc ends the video, and so does
 //! leaving the folder or scrolling the tile out of view; the list's tab giving way to another one pauses it
 //! ([`player`]). The view scans nothing: items, order and selection

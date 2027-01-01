@@ -6,8 +6,9 @@
 //! click on a track's tile selects it, as in every view, and plays the track from its start through the
 //! program's one player. Only the tile of the track in the player has a round button in its middle: the pause
 //! sign while it plays, the play sign while it is paused; a click on it pauses the track or lets it go on, and so
-//! does a click on the paused tile beside it. A double click opens the item in its program, as in every view, and
-//! takes back what its first click did to the player ([`ByClick`]). Esc ends the track, and so does leaving the folder or the view or closing the tab ([`Started`]);
+//! does a click on the paused tile beside it. A double click opens the item in its program, as in every view, also
+//! on the button, and takes back what its first click did to the player ([`ByClick`]). Esc ends the track, and so
+//! does leaving the folder or the view or closing the tab ([`Started`]);
 //! showing another tab pauses it, scrolling changes nothing. The tile of the track in
 //! the player shows along its lower edge the spectrum of what sounds just now ([`meter`]) above a progress line, or,
 //! as the user chooses, the track's waveform as its progress line; a click there jumps to that place in the track.

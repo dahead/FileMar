@@ -4,12 +4,12 @@
 //! are the zoom, which steps through the view's tile widths and keeps the chosen one in the view's section of the
 //! settings, the place of the rename field on a tile, its workers' answers, and the player: a plain click on a
 //! track's tile plays it from the start beside selecting it, the round button of the tile in the player pauses
-//! the track or lets it go on (the press is the button's alone, so it neither selects nor opens the item), a
+//! the track or lets it go on (a single press is the button's alone, so it neither selects nor opens the item), a
 //! plain click on the paused tile lets it go on too, one into the waveform or the spectrum of the track in the
-//! player jumps to that place, Esc ends what plays, a double click (which opens the item in its program) ends the
-//! track its first click started and pauses any other, the list's tab giving way to another one pauses the track
-//! the view started, and leaving the folder or the view ends it (by dropping its `Started`). Its one command flips
-//! between spectrum and waveform.
+//! player jumps to that place, Esc ends what plays, a double click (which opens the item in its program, also on
+//! the button) ends the track its first click started and pauses any other, the list's tab giving way to another
+//! one pauses the track the view started, and leaving the folder or the view ends it (by dropping its `Started`).
+//! Its one command flips between spectrum and waveform.
 
 use super::{AudioWall, ByClick, PREFS, Started};
 use crate::model::{AudioPrefs, SoundPicture, TILE_SIZES, TrackKey, VolumeWheel, WheelTurn};
@@ -54,15 +54,11 @@ impl ViewPaint for AudioWall {
 impl ViewMouse for AudioWall {
     fn press_to(&mut self, vcx: &mut ViewMut<'_>, e: &MouseDownEvent, _: &mut App) -> PressTo {
         if e.button == MouseButton::Left {
-            // A press on a tile's button is the button's alone: it neither selects nor opens nor drags the item.
-            if let Some(key) = self.button_under(vcx, V2::from_point(e.position)) {
-                self.pressed = Some(key);
-                return PressTo::Taken;
-            }
-            // A double click opens the item in its program: the player does not sound beside that. The track its
-            // first click started ends, any other one pauses.
-            let audio = vcx.host().audio();
+            // A double click opens the item in its program, also on the button, which the first click may have
+            // brought up under the pointer: the player does not sound beside that. The track its first click
+            // started ends, any other one pauses.
             if e.click_count >= 2 {
+                let audio = vcx.host().audio();
                 match self.by_click.take() {
                     Some(ByClick::Started) => {
                         audio.stop();
@@ -75,6 +71,10 @@ impl ViewMouse for AudioWall {
                     }
                 }
                 vcx.notify();
+            } else if let Some(key) = self.button_under(vcx, V2::from_point(e.position)) {
+                // A press on a tile's button is the button's alone: it neither selects nor opens nor drags the item.
+                self.pressed = Some(key);
+                return PressTo::Taken;
             }
         }
         PressTo::Rows
